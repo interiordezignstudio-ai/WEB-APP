@@ -12,7 +12,8 @@
         if (sk === null) { sk = 'soft'; localStorage.setItem('ids_skin', 'soft'); localStorage.setItem('ids_style', 'refined'); }
         if (sk === 'soft') document.documentElement.setAttribute('data-skin', 'soft');
         if (localStorage.getItem('ids_navlabels') !== 'off') document.documentElement.setAttribute('data-navlabels', 'on');
-        if (!localStorage.getItem('ids_session')) document.documentElement.classList.add('locked');
+        var ssn = null; try { ssn = sessionStorage.getItem('ids_session'); } catch (e2) { /* ignore */ }
+        if (!localStorage.getItem('ids_session') && !ssn) document.documentElement.classList.add('locked');
         document.documentElement.setAttribute('data-style', sk === 'soft' ? 'refined' : (localStorage.getItem('ids_style') || 'refined'));
         if (localStorage.getItem('ids_nav') === 'hidden') document.documentElement.setAttribute('data-nav', 'hidden');
       } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); document.documentElement.setAttribute('data-style', 'refined'); }
@@ -3562,6 +3563,10 @@
     .lk-note { font-size: 12px; color: var(--text-muted); margin-top: 12px; text-align: center; line-height: 1.5; }
     .lk-who { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--bg-sunken); margin-bottom: 4px; }
     .lk-link { background: none; border: 0; color: var(--accent-terracotta-dark); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 6px; display: block; margin: 8px auto 0; }
+
+    .lk-remember { display: flex !important; gap: 10px; align-items: flex-start; margin: 14px 0 0 !important; font-size: 13.5px !important; color: var(--text-main) !important; cursor: pointer; }
+    .lk-remember input { width: 18px; height: 18px; margin-top: 1px; flex: 0 0 18px; accent-color: var(--teal, #0F4C4F); }
+    .lk-remember small { display: block; color: var(--text-muted); font-size: 11.5px; margin-top: 2px; line-height: 1.4; }
 </style>
 </head>
 <body>
@@ -10591,8 +10596,20 @@
       }
       function securityOn() { return (state.staff || []).some(st => hasPw(st) && isTeamManager(st)); }
       function idleMinutes() { const v = Number((state.security || {}).idleMin); return Number.isFinite(v) && v >= 0 ? v : 60; }
-      function readSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; } }
-      function writeSession(ss) { try { if (ss) localStorage.setItem(SESSION_KEY, JSON.stringify(ss)); else localStorage.removeItem(SESSION_KEY); } catch (e) { /* ignore */ } }
+      // "Remember me" → kept on this device (localStorage, no idle lock); otherwise only until the app is closed (sessionStorage)
+      function readSession() {
+        try { const a = localStorage.getItem(SESSION_KEY); if (a) return JSON.parse(a); } catch (e) { /* ignore */ }
+        try { const b2 = sessionStorage.getItem(SESSION_KEY); if (b2) return JSON.parse(b2); } catch (e) { /* ignore */ }
+        return null;
+      }
+      function writeSession(ss) {
+        try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* ignore */ }
+        try { sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* ignore */ }
+        if (!ss) return;
+        try { (ss.remember ? localStorage : sessionStorage).setItem(SESSION_KEY, JSON.stringify(ss)); } catch (e) { /* ignore */ }
+      }
+      const rememberPref = () => { try { return localStorage.getItem('ids_remember') !== '0'; } catch (e) { return true; } };
+      const lastUser = () => { try { return localStorage.getItem('ids_last_user') || ''; } catch (e) { return ''; } };
       function appLocked() { return document.documentElement.classList.contains('locked'); }
       const unlockQueue = [];
       function afterUnlock(fn) { if (!appLocked()) fn(); else unlockQueue.push(fn); }
@@ -10603,7 +10620,8 @@
         if (!st) return false;
         if (!securityOn()) return false;
         if (pwFp(st) !== ss.fp && !(ss.noPw && !hasPw(st))) return false; // password changed (here or on another device)
-        const idle = idleMinutes(); if (idle && Date.now() - (ss.last || 0) > idle * 60000) return false;
+        if (ss.lockedNow) return false;
+        const idle = idleMinutes(); if (!ss.remember && idle && Date.now() - (ss.last || 0) > idle * 60000) return false;
         return true;
       }
       function lockApp(mode, msg) {
@@ -10613,7 +10631,9 @@
         try { document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open')); } catch (e) { /* ignore */ }
       }
       function unlockAs(st, noPw) {
-        writeSession({ email: st.email, user: st.username || '', fp: pwFp(st), at: Date.now(), last: Date.now(), noPw: !!noPw });
+        const remember = rememberPref();
+        writeSession({ email: st.email, user: st.username || '', fp: pwFp(st), at: Date.now(), last: Date.now(), noPw: !!noPw, remember });
+        try { if (remember) localStorage.setItem('ids_last_user', st.username || st.email); else localStorage.removeItem('ids_last_user'); } catch (e) { /* ignore */ }
         state.activeStaffEmail = st.email;
         commitState();
         document.documentElement.classList.remove('locked');
@@ -10658,8 +10678,9 @@
           box.innerHTML = `${lockLogoHtml()}<h2>${lkMode.kind === 'switch' ? 'Switch team member' : escapeHtml(studio)}</h2>
             <div class="lk-sub">${lkMode.kind === 'switch' ? 'Enter their password to continue as them.' : 'Sign in to continue'}</div>
             ${target ? `<div class="lk-who"><span class="staff-avatar">${escapeHtml(target.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase())}</span><div><strong>${escapeHtml(target.name)}</strong><div class="hub-muted" style="font-size:12.5px;">${escapeHtml(target.email)}</div></div></div>`
-              : `<label for="lk-email">Username or email</label><input class="input" id="lk-email" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. girish  or  name@interiordezign.in" value="${escapeHtml(lkMode.prefill || '')}" />`}
+              : `<label for="lk-email">Username or email</label><input class="input" id="lk-email" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. girish  or  name@interiordezign.in" value="${escapeHtml(lkMode.prefill || lastUser())}" />`}
             <label for="lk-pw">Password</label><input class="input" id="lk-pw" type="password" autocomplete="current-password" />
+            <label class="lk-remember"><input type="checkbox" id="lk-remember" ${rememberPref() ? 'checked' : ''} /> <span><b>Remember me</b> on this device<small>Stay signed in until you sign out. Untick on a shared or someone else’s device.</small></span></label>
             <button type="button" class="btn btn-primary" data-lk-go>${lkMode.kind === 'switch' ? 'Switch' : 'Sign in'}</button>
             <div class="lk-err" id="lk-err">${escapeHtml(err)}</div>
             ${lkMode.kind === 'switch' ? '<button type="button" class="lk-link" data-lk-cancel>Cancel</button>' : `<div class="lk-note">Forgot your password, or don’t have one yet? Ask the studio admin to set it in Team &amp; Roles.</div>
@@ -10688,6 +10709,7 @@
         lkMode = { kind: 'reset', google: gmail, choices };
         renderLock('');
       }
+      document.addEventListener('change', e => { if (e.target.id === 'lk-remember') { try { localStorage.setItem('ids_remember', e.target.checked ? '1' : '0'); if (!e.target.checked) localStorage.removeItem('ids_last_user'); } catch (err) { /* ignore */ } } });
       async function lockSubmit() {
         const errEl = document.getElementById('lk-err'); const say = m => { if (errEl) errEl.textContent = m; };
         if (Date.now() < lkWaitUntil) { say(`Too many tries — wait ${Math.ceil((lkWaitUntil - Date.now()) / 1000)} s`); return; }
@@ -10730,7 +10752,7 @@
         if (e.target.closest('[data-lk-cancel]') && lkMode.kind === 'reset') { lockApp({ kind: 'login' }); return; }
         if (e.target.closest('[data-lk-cancel]')) { const ss = readSession(); if (ss && sessionValid()) { document.documentElement.classList.remove('locked'); } else lockApp({ kind: 'login' }); return; }
         if (e.target.closest('[data-sign-out]')) { writeSession(null); lockApp({ kind: 'login' }, ''); showToast('Signed out'); return; }
-        if (e.target.closest('[data-lock-now]')) { const ss = readSession(); if (ss) { ss.last = 0; writeSession(ss); } lockApp({ kind: 'login', prefill: ss ? ss.email : '' }); return; }
+        if (e.target.closest('[data-lock-now]')) { const ss = readSession(); if (ss) { ss.lockedNow = true; writeSession(ss); } lockApp({ kind: 'login', prefill: ss ? (ss.user || ss.email) : '' }); return; }
       });
       document.addEventListener('keydown', e => { if (e.key === 'Enter' && appLocked() && e.target.closest && e.target.closest('#lock-screen')) { e.preventDefault(); lockSubmit(); } });
       // switching person always needs that person's password
