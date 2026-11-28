@@ -10637,10 +10637,12 @@
         writeSession({ email: st.email, user: st.username || '', fp: pwFp(st), at: Date.now(), last: Date.now(), noPw: !!noPw, remember });
         try { if (remember) localStorage.setItem('ids_last_user', st.username || st.email); else localStorage.removeItem('ids_last_user'); } catch (e) { /* ignore */ }
         state.activeStaffEmail = st.email;
+        state.activeTab = 'dashboard'; // every sign-in starts on Home
         commitState();
         document.documentElement.classList.remove('locked');
         lkFails = 0;
-        try { renderAll(); } catch (e) { /* ignore */ }
+        try { if (typeof switchTab === 'function') switchTab('dashboard'); else renderAll(); } catch (e) { try { renderAll(); } catch (e2) { /* ignore */ } }
+        try { if (typeof scrollMainTop === 'function') scrollMainTop(); } catch (e) { /* ignore */ }
         showToast(`Signed in as ${st.name}`);
         while (unlockQueue.length) { try { unlockQueue.shift()(); } catch (e) { /* ignore */ } }
       }
