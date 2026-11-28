@@ -32,7 +32,7 @@
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&display=swap" rel="stylesheet" />
   <title>Interior Dezign Studio — Baner, Pune</title>
   <script>
     // PDF library: loads in the background from a primary CDN, with a backup CDN.
@@ -3617,6 +3617,85 @@
     html[data-skin="soft"]:not([data-theme="dark"]) .btn-primary:disabled, html[data-skin="soft"]:not([data-theme="dark"]) .btn:disabled { background: #E2E4DA; color: #6B736C; }
     .btn-wa-solid { background-color: #12803F; }
     .btn-wa-solid:hover { background-color: #0F6F37; }
+
+    /* ===== Soft · "drawing table" refinement (frontend-design pass) ===== */
+    html[data-skin="soft"] {
+      --font-display: "Bricolage Grotesque", "DM Sans", -apple-system, sans-serif;
+      --brass: #9C7A43;
+      --brass-soft: rgba(156, 122, 67, 0.35);
+    }
+    html[data-skin="soft"][data-theme="dark"] { --brass: #C9A56A; --brass-soft: rgba(201, 165, 106, 0.35); }
+
+    /* type: one characterful grotesk for headings & figures, DM Sans for reading */
+    html[data-skin="soft"] .page-title { font-family: var(--font-display); font-weight: 600; font-size: 34px; letter-spacing: -0.025em; font-variation-settings: "opsz" 64; }
+    html[data-skin="soft"] .font-serif, html[data-skin="soft"] .modal-header h3, html[data-skin="soft"] .lk-card h2, html[data-skin="soft"] .brand-name { font-family: var(--font-display) !important; letter-spacing: -0.015em; }
+    html[data-skin="soft"] .kpi-value, html[data-skin="soft"] .hub-kpi-val { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+    html[data-skin="soft"] .home-card-head h2, html[data-skin="soft"] .hub-card-title, html[data-skin="soft"] .card > h3 { font-family: var(--font-display); font-size: 17px !important; letter-spacing: -0.01em; }
+
+    /* sentence case everywhere: no tracked-out capitals */
+    html[data-skin="soft"] :is(.form-label, .kpi-label, .pop-title, .nav-section, .brand-sub, th, .mt-group h4, .mm-sec h4, .ld-h, .badge, .hub-row-meta, .disc-day, .boq-grp-name, .hub-step-label, .lf-meta, .sel-st, .ms-tag, small)
+      { text-transform: none !important; letter-spacing: 0 !important; }
+    html[data-skin="soft"] [style*="text-transform:uppercase"]:not(#print-preview-body *), html[data-skin="soft"] [style*="text-transform: uppercase"]:not(#print-preview-body *) { text-transform: none !important; letter-spacing: 0 !important; }
+    html[data-skin="soft"] .brand-sub { font-size: 12px !important; }
+    html[data-skin="soft"] .pop-title { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    html[data-skin="soft"] th { font-size: 12.5px; font-weight: 600; }
+
+    /* the one bold element: Home figures as a drawing title block with brass dimension lines */
+    html[data-skin="soft"] #dash-kpis {
+      gap: 0; padding: 6px; background: var(--bg-card); border-radius: 24px; box-shadow: var(--raise); border: 1px solid rgba(255, 255, 255, 0.9);
+    }
+    html[data-skin="soft"][data-theme="dark"] #dash-kpis { border-color: rgba(255, 255, 255, 0.05); }
+    html[data-skin="soft"] #dash-kpis .kpi-card {
+      background: transparent !important; box-shadow: none !important; border: 0 !important; border-radius: 18px !important; padding: 18px 24px 20px; position: relative; text-align: left; transform: none;
+    }
+    html[data-skin="soft"] #dash-kpis .kpi-card:hover { background: var(--bg-sunken) !important; transform: none; }
+    html[data-skin="soft"] #dash-kpis .kpi-card + .kpi-card::before {
+      content: ""; position: absolute; left: -4px; top: 18px; bottom: 18px; width: 9px; pointer-events: none;
+      background: linear-gradient(var(--brass), var(--brass)) center / 1px 100% no-repeat, linear-gradient(var(--brass), var(--brass)) top / 9px 1px no-repeat, linear-gradient(var(--brass), var(--brass)) bottom / 9px 1px no-repeat;
+      opacity: 0.75;
+    }
+    html[data-skin="soft"] #dash-kpis .kpi-label { font-size: 13.5px; font-weight: 500; color: var(--text-muted); }
+    html[data-skin="soft"] #dash-kpis .kpi-value { font-size: 46px; line-height: 1; margin: 10px 0 8px; font-variation-settings: "opsz" 96; }
+    html[data-skin="soft"] #dash-kpis .kpi-foot { font-size: 13px; color: var(--text-muted); }
+    @media (max-width: 767px) {
+      html[data-skin="soft"] #dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      html[data-skin="soft"] #dash-kpis .kpi-card { padding: 14px 16px 16px; }
+      html[data-skin="soft"] #dash-kpis .kpi-value { font-size: 34px; }
+      html[data-skin="soft"] #dash-kpis .kpi-card:nth-child(odd)::before { display: none; }
+      html[data-skin="soft"] #dash-kpis .kpi-card:nth-child(n+3) { box-shadow: inset 0 1px 0 var(--brass-soft) !important; border-radius: 0 0 18px 18px !important; }
+    }
+    /* the page header sits on the same left line as the title block */
+    html[data-skin="soft"] #view-dashboard .page-header { margin-bottom: 18px; }
+    html[data-skin="soft"] #dash-welcome { font-size: 40px; }
+
+    /* one orchestrated moment: arriving after sign-in */
+    @keyframes ids-arrive { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    html[data-skin="soft"].arrive #dash-welcome, html[data-skin="soft"].arrive #dash-scope-desc, html[data-skin="soft"].arrive #dash-kpis .kpi-card { animation: ids-arrive .6s cubic-bezier(.2, .7, .2, 1) both; }
+    html[data-skin="soft"].arrive #dash-scope-desc { animation-delay: .06s; }
+    html[data-skin="soft"].arrive #dash-kpis .kpi-card:nth-child(1) { animation-delay: .12s; }
+    html[data-skin="soft"].arrive #dash-kpis .kpi-card:nth-child(2) { animation-delay: .18s; }
+    html[data-skin="soft"].arrive #dash-kpis .kpi-card:nth-child(3) { animation-delay: .24s; }
+    html[data-skin="soft"].arrive #dash-kpis .kpi-card:nth-child(4) { animation-delay: .30s; }
+
+    /* hierarchy in corners: panels 24, cards 22, inner tiles 14, controls pill */
+    html[data-skin="soft"] .hub-kpi, html[data-skin="soft"] .ob-card, html[data-skin="soft"] .final-nums > div { border-radius: 14px; }
+
+    /* quality floor */
+    html[data-skin="soft"] :focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; border-radius: 10px; }
+    @media (prefers-reduced-motion: reduce) {
+      html[data-skin="soft"] *, html[data-skin="soft"] *::before, html[data-skin="soft"] *::after { animation: none !important; transition: none !important; }
+    }
+
+    /* client money row: same title-block structure as Home, quieter (hairlines, no brass) */
+    html[data-skin="soft"] .hub-kpis { gap: 0 !important; padding: 6px; background: var(--bg-card); border-radius: 22px; box-shadow: var(--raise); border: 1px solid rgba(255, 255, 255, 0.9); }
+    html[data-skin="soft"][data-theme="dark"] .hub-kpis { border-color: rgba(255, 255, 255, 0.05); }
+    html[data-skin="soft"] .hub-kpi { background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 16px !important; position: relative; padding: 14px 18px 16px; }
+    html[data-skin="soft"] .hub-kpi + .hub-kpi::before { content: ""; position: absolute; left: 0; top: 16px; bottom: 16px; width: 1px; background: var(--border-strong); }
+    html[data-skin="soft"] .hub-kpi-val { font-size: 28px; line-height: 1.05; margin: 8px 0 6px; }
+    @media (max-width: 767px) {
+      html[data-skin="soft"] .hub-kpi:nth-child(odd)::before { display: none; }
+      html[data-skin="soft"] .hub-kpi:nth-child(n+3) { box-shadow: inset 0 1px 0 var(--border-subtle) !important; border-radius: 0 !important; }
+    }
 </style>
 </head>
 <body>
@@ -6441,7 +6520,7 @@
         const attnCount = dueLeads.length + meetingsToCheck.length + meetingsToday.length + lateTasks.length + (perms.canSeeMoney ? unpaidSent.length : 0) + awaitingApproval.length;
         const dateLabel = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
         document.getElementById('dash-scope-desc').textContent =
-          `${dateLabel} · ${attnCount ? `${attnCount} thing${attnCount === 1 ? '' : 's'} need${attnCount === 1 ? 's' : ''} your attention` : 'You are all caught up'}`;
+          `${dateLabel}. ${attnCount ? `${attnCount} thing${attnCount === 1 ? '' : 's'} need${attnCount === 1 ? 's' : ''} your attention.` : 'You are all caught up.'}`;
 
         // ---- KPI tiles (tap to open) ----
         const tile = (label, value, foot, tab, tone) => `
@@ -10692,6 +10771,7 @@
         lkFails = 0;
         try { if (typeof switchTab === 'function') switchTab('dashboard'); else renderAll(); } catch (e) { try { renderAll(); } catch (e2) { /* ignore */ } }
         try { if (typeof scrollMainTop === 'function') scrollMainTop(); } catch (e) { /* ignore */ }
+        document.documentElement.classList.add('arrive'); setTimeout(() => document.documentElement.classList.remove('arrive'), 1400);
         showToast(`Signed in as ${st.name}`);
         while (unlockQueue.length) { try { unlockQueue.shift()(); } catch (e) { /* ignore */ } }
       }
@@ -11695,7 +11775,7 @@
           ${iosBarHtml()}
           ${admin ? `<div class="pf-filters" style="margin-top:14px;"><button type="button" class="${mtUI.scope === 'mine' ? 'on' : ''}" data-mt-scope="mine">My tasks</button><button type="button" class="${mtUI.scope === 'all' ? 'on' : ''}" data-mt-scope="all">Everyone's</button></div>` : ''}
           <div class="card" style="margin-top:14px;">
-            ${groups.filter(([, l]) => l.length).map(([h, l, cls]) => `<div class="mt-group"><h4 class="${cls}">${h} <span style="opacity:.7;">${l.length}</span></h4>${l.map(mtRow).join('')}</div>`).join('') || '<div class="hub-muted" style="padding:16px 0; text-align:center;">Nothing pending 🎉 — add something above.</div>'}
+            ${groups.filter(([, l]) => l.length).map(([h, l, cls]) => `<div class="mt-group"><h4 class="${cls}">${h} <span style="opacity:.7;">${l.length}</span></h4>${l.map(mtRow).join('')}</div>`).join('') || '<div class="hub-muted" style="padding:16px 0; text-align:center;">No tasks yet. Type one in the box above and pick a time.</div>'}
             ${done.length ? `<div class="mt-group"><h4><button type="button" class="wa-linkbtn" data-mt-showdone style="font-size:10.5px; letter-spacing:.14em; text-transform:uppercase;">${mtUI.showDone ? '▾' : '▸'} Done ${done.length}</button></h4>${mtUI.showDone ? done.map(mtRow).join('') : ''}</div>` : ''}
           </div>
           ${morningSettingsHtml()}
