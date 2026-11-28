@@ -3483,7 +3483,31 @@
     html[data-skin="soft"][data-theme="dark"] .btn-primary, html[data-skin="soft"][data-theme="dark"] .tb-new { background: #1F7570; border-color: #1F7570; color: #FFF; box-shadow: none; }
     html[data-skin="soft"][data-theme="dark"] .btn-primary:hover, html[data-skin="soft"][data-theme="dark"] .tb-new:hover { background: #26867F; }
     html[data-skin="soft"][data-theme="dark"] .btn-dark { background: #EEF1EC; color: #121715; }
-    html[data-skin="soft"][data-theme="dark"] .input:focus, html[data-skin="soft"][data-theme="dark"] .select:focus, html[data-skin="soft"][data-theme="dark"] .textarea:focus { background-color: #1C2421; border-color: #3FA59C; }
+    /* fields: clearly visible boxes in dark (lighter fill + visible edge) */
+    html[data-skin="soft"][data-theme="dark"] .input, html[data-skin="soft"][data-theme="dark"] .select, html[data-skin="soft"][data-theme="dark"] .textarea,
+    html[data-skin="soft"][data-theme="dark"] .input-inline, html[data-skin="soft"][data-theme="dark"] select, html[data-skin="soft"][data-theme="dark"] input[type="search"] {
+      background-color: #252F2B; border: 1px solid #56685F; color: var(--text-main); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+    html[data-skin="soft"][data-theme="dark"] .input::placeholder, html[data-skin="soft"][data-theme="dark"] .textarea::placeholder, html[data-skin="soft"][data-theme="dark"] .input-inline::placeholder { color: #8E9A93; }
+    html[data-skin="soft"][data-theme="dark"] .input:hover, html[data-skin="soft"][data-theme="dark"] .select:hover, html[data-skin="soft"][data-theme="dark"] .textarea:hover { border-color: #4B5B54; }
+    html[data-skin="soft"][data-theme="dark"] select.input, html[data-skin="soft"][data-theme="dark"] select.select, html[data-skin="soft"][data-theme="dark"] .select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23C9D3CD' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    }
+    html[data-skin="soft"][data-theme="dark"] .input:disabled, html[data-skin="soft"][data-theme="dark"] .select:disabled { background-color: #1E2623; color: #8E9A93; border-color: #4A5A53; }
+    html[data-skin="soft"][data-theme="dark"] .tb-search { background: #252F2B; border: 1px solid #56685F; box-shadow: none; color: #A9B3AC; }
+    html[data-skin="soft"][data-theme="dark"] .seg-toggle, html[data-skin="soft"][data-theme="dark"] .hub-filters, html[data-skin="soft"][data-theme="dark"] .hub-tabs { background: #1F2824; border: 1px solid #33403A; box-shadow: none; }
+    html[data-skin="soft"][data-theme="dark"] .input:focus, html[data-skin="soft"][data-theme="dark"] .select:focus, html[data-skin="soft"][data-theme="dark"] .textarea:focus, html[data-skin="soft"][data-theme="dark"] .input-inline:focus { background-color: #1C2421; border-color: #3FA59C; box-shadow: 0 0 0 3px rgba(63, 165, 156, 0.22); }
+    /* every style in dark: fields and small dropdowns always have a visible box */
+    html[data-theme="dark"]:not([data-skin="soft"]) .input-inline, html[data-theme="dark"]:not([data-skin="soft"]) .appx-text { background-color: #23251F !important; border: 1px solid #55574D !important; color: var(--text-main) !important; }
+    html[data-theme="dark"]:not([data-skin="soft"]) .input, html[data-theme="dark"]:not([data-skin="soft"]) .select, html[data-theme="dark"]:not([data-skin="soft"]) .textarea { background-color: #23251F; border-color: #55574D; }
+    html[data-theme="dark"]:not([data-skin="soft"]) .input-inline:focus, html[data-theme="dark"]:not([data-skin="soft"]) .appx-text:focus { border-color: var(--accent-terracotta) !important; }
+    html[data-theme="dark"]:not([data-skin="soft"]) .input:disabled, html[data-theme="dark"]:not([data-skin="soft"]) .select:disabled { color: #A39E92; }
+    html[data-theme="dark"] option { background: #1C2421; color: #EEF1EC; }
+    html[data-theme="dark"] .btn-wa-solid { background-color: #12803F; border-color: #12803F; }
+    html[data-theme="dark"] .btn-wa-solid:hover { background-color: #0F6F37; }
+    html[data-skin="soft"][data-theme="dark"] .input-inline, html[data-skin="soft"][data-theme="dark"] .appx-text { background-color: #252F2B !important; border: 1px solid #56685F !important; color: var(--text-main) !important; }
+    html[data-skin="soft"][data-theme="dark"] .input-inline:focus, html[data-skin="soft"][data-theme="dark"] .appx-text:focus { background-color: #1C2421 !important; border-color: #3FA59C !important; }
+    html[data-skin="soft"][data-theme="dark"] .input:hover, html[data-skin="soft"][data-theme="dark"] .select:hover, html[data-skin="soft"][data-theme="dark"] .textarea:hover { border-color: #6B7E75; }
     html[data-skin="soft"][data-theme="dark"] .seg-toggle button.on, html[data-skin="soft"][data-theme="dark"] .hub-filter.active, html[data-skin="soft"][data-theme="dark"] .hub-tab.active { background: #2C3632; color: #8FD0C8; }
     html[data-skin="soft"][data-theme="dark"] .hub-tab.active .hub-tab-count { background: #1F7570; color: #FFF; }
     html[data-skin="soft"][data-theme="dark"] .hub-client.active, html[data-skin="soft"][data-theme="dark"] .client-card.active { background: #222B27; }
@@ -3568,6 +3592,31 @@
     .lk-remember { display: flex !important; gap: 10px; align-items: flex-start; margin: 14px 0 0 !important; font-size: 13.5px !important; color: var(--text-main) !important; cursor: pointer; }
     .lk-remember input { width: 18px; height: 18px; margin-top: 1px; flex: 0 0 18px; accent-color: var(--teal, #0F4C4F); }
     .lk-remember small { display: block; color: var(--text-muted); font-size: 11.5px; margin-top: 2px; line-height: 1.4; }
+
+    /* ===== light mode readability: hint text, placeholders, field edges ===== */
+    html:not([data-theme="dark"]) { --text-light: #7C766D; }
+    html[data-skin="soft"]:not([data-theme="dark"]) { --text-light: #757E76; --nav-muted: #6A746C; }
+    html[data-style="refined"]:not([data-theme="dark"]) { --nav-muted: #6F6A62; }
+    html:not([data-theme="dark"]) .input::placeholder, html:not([data-theme="dark"]) .textarea::placeholder, html:not([data-theme="dark"]) .input-inline::placeholder { color: #8A8379; opacity: 1; }
+    html[data-skin="soft"]:not([data-theme="dark"]) .input::placeholder, html[data-skin="soft"]:not([data-theme="dark"]) .textarea::placeholder, html[data-skin="soft"]:not([data-theme="dark"]) .input-inline::placeholder { color: #848D85; }
+    html:not([data-theme="dark"]) .tb-search-text { color: #7C766D; }
+    html:not([data-theme="dark"]) .input-inline { border: 1px solid #D5CFC4; }
+    html[data-skin="soft"]:not([data-theme="dark"]) .input, html[data-skin="soft"]:not([data-theme="dark"]) .select, html[data-skin="soft"]:not([data-theme="dark"]) .textarea,
+    html[data-skin="soft"]:not([data-theme="dark"]) .input-inline, html[data-skin="soft"]:not([data-theme="dark"]) .tb-search { border: 1px solid #CDD2C4; }
+    html[data-skin="soft"]:not([data-theme="dark"]) .input:hover, html[data-skin="soft"]:not([data-theme="dark"]) .select:hover, html[data-skin="soft"]:not([data-theme="dark"]) .textarea:hover { border-color: #B3BAA9; }
+    html[data-skin="soft"]:not([data-theme="dark"]) .input:focus, html[data-skin="soft"]:not([data-theme="dark"]) .select:focus, html[data-skin="soft"]:not([data-theme="dark"]) .textarea:focus, html[data-skin="soft"]:not([data-theme="dark"]) .input-inline:focus { border-color: var(--teal); }
+    html[data-style="refined"]:not([data-theme="dark"]) .theme-switch button:not(.on) { color: #6A746C; }
+    html[data-style="classic"] .theme-switch button:not(.on) { color: #D6CEC6; }
+    html[data-style="classic"]:not([data-theme="dark"]) .input, html[data-style="classic"]:not([data-theme="dark"]) .select, html[data-style="classic"]:not([data-theme="dark"]) .textarea { border-color: #CFC6BA; }
+    html:not([data-theme="dark"]) .appx-text { border: 1px solid #D5CFC4 !important; }
+    html[data-skin="soft"]:not([data-theme="dark"]) .appx-text { border-color: #CDD2C4 !important; background: #FFF !important; }
+    /* BOQ total bar: the PDF button is always a light pill on the dark bar */
+    html[data-style] .boq-sticky .btn-dark { background: #FFFFFF; color: #1F2421; border-color: transparent; }
+    html[data-style][data-theme="dark"] .boq-sticky .btn-dark { background: #F1EFE8; color: #151816; }
+    /* disabled buttons: clearly "off" but still readable */
+    html[data-skin="soft"]:not([data-theme="dark"]) .btn-primary:disabled, html[data-skin="soft"]:not([data-theme="dark"]) .btn:disabled { background: #E2E4DA; color: #6B736C; }
+    .btn-wa-solid { background-color: #12803F; }
+    .btn-wa-solid:hover { background-color: #0F6F37; }
 </style>
 </head>
 <body>
