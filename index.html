@@ -10604,6 +10604,20 @@
       function renderLock(err) {
         const box = document.getElementById('lock-card'); if (!box) return;
         const studio = (state.studioProfile || {}).name || 'Interior Dezign Studio';
+        if (lkMode.kind === 'reset') {
+          const opts = lkMode.choices || [];
+          box.innerHTML = `${lockLogoHtml()}<h2>Set a new password</h2>
+            <div class="lk-sub">Verified with Google as <b>${escapeHtml(lkMode.google)}</b>.</div>
+            <label for="lk-who">Account</label>
+            <select class="select" id="lk-who">${opts.map(m => `<option value="${escapeHtml(m.email)}">${escapeHtml(m.name)} — ${escapeHtml(m.email)}</option>`).join('')}</select>
+            <label for="lk-pw">New password</label><input class="input" id="lk-pw" type="password" autocomplete="new-password" placeholder="At least 6 characters" />
+            <label for="lk-pw2">Type it again</label><input class="input" id="lk-pw2" type="password" autocomplete="new-password" />
+            <button type="button" class="btn btn-primary" data-lk-go>Save password &amp; open</button>
+            <div class="lk-err" id="lk-err">${escapeHtml(err)}</div>
+            <button type="button" class="lk-link" data-lk-cancel>Back to sign in</button>`;
+          setTimeout(() => document.getElementById('lk-pw')?.focus(), 60);
+          return;
+        }
         if (lkMode.kind === 'setup') {
           const managers = (state.staff || []).filter(isTeamManager);
           box.innerHTML = `${lockLogoHtml()}<h2>Protect your studio app</h2>
@@ -10626,14 +10640,46 @@
             <label for="lk-pw">Password</label><input class="input" id="lk-pw" type="password" autocomplete="current-password" />
             <button type="button" class="btn btn-primary" data-lk-go>${lkMode.kind === 'switch' ? 'Switch' : 'Sign in'}</button>
             <div class="lk-err" id="lk-err">${escapeHtml(err)}</div>
-            ${lkMode.kind === 'switch' ? '<button type="button" class="lk-link" data-lk-cancel>Cancel</button>' : '<div class="lk-note">Forgot your password, or don’t have one yet? Ask the studio admin to set it in Team &amp; Roles.</div>'}`;
+            ${lkMode.kind === 'switch' ? '<button type="button" class="lk-link" data-lk-cancel>Cancel</button>' : `<div class="lk-note">Forgot your password, or don’t have one yet? Ask the studio admin to set it in Team &amp; Roles.</div>
+            <div class="lk-note" style="border-top:1px solid var(--border-subtle); padding-top:12px; margin-top:12px;">Admin and forgot it? If you had a PIN before, it works as your password. Or:</div>
+            <button type="button" class="btn btn-outline" data-lk-google style="margin-top:8px;">Forgot password? Verify with Google</button>`}`;
         }
         setTimeout(() => { const f = document.getElementById(lkMode.kind === 'setup' ? 'lk-pw' : (document.getElementById('lk-email') && !document.getElementById('lk-email').value ? 'lk-email' : 'lk-pw')); if (f) f.focus(); }, 60);
+      }
+
+      // Forgotten admin password: prove you own the studio Google account, then set a new one
+      async function lockGoogleReset() {
+        const errEl = document.getElementById('lk-err'); const say = m => { if (errEl) errEl.textContent = m; };
+        say('Opening Google sign-in…');
+        let gmail = '';
+        try {
+          await getCloudToken(true);
+          const r = await gApi(`${DRIVE}/about?fields=user(emailAddress)`);
+          gmail = String((r && r.user && r.user.emailAddress) || '').toLowerCase();
+        } catch (err) { say(err && err.message ? err.message : 'Google sign-in did not finish'); return; }
+        if (!gmail) { say('Could not read the Google account'); return; }
+        const managers = (state.staff || []).filter(isTeamManager);
+        const studioAcct = String((cloud.cfg && cloud.cfg.email) || '').toLowerCase();
+        const own = managers.filter(m => m.email.toLowerCase() === gmail);
+        const choices = own.length ? own : (studioAcct && studioAcct === gmail ? managers : []);
+        if (!choices.length) { say(`${gmail} is not an admin of this studio. Use the studio Google account, or ask an admin.`); return; }
+        lkMode = { kind: 'reset', google: gmail, choices };
+        renderLock('');
       }
       async function lockSubmit() {
         const errEl = document.getElementById('lk-err'); const say = m => { if (errEl) errEl.textContent = m; };
         if (Date.now() < lkWaitUntil) { say(`Too many tries — wait ${Math.ceil((lkWaitUntil - Date.now()) / 1000)} s`); return; }
         const pw = (document.getElementById('lk-pw') || {}).value || '';
+        if (lkMode.kind === 'reset') {
+          const pw2 = (document.getElementById('lk-pw2') || {}).value || '';
+          const st = (lkMode.choices || []).find(x => x.email === (document.getElementById('lk-who') || {}).value);
+          if (!st) { say('Pick the account'); return; }
+          if (pw.length < 6) { say('Use at least 6 characters'); return; }
+          if (pw !== pw2) { say('The two passwords do not match'); return; }
+          st.pwHash = await pwHashOf(st.email, pw); delete st.pinHash; commitState();
+          unlockAs(st); setTimeout(() => showToast('New password saved'), 1500);
+          return;
+        }
         if (lkMode.kind === 'setup') {
           const pw2 = (document.getElementById('lk-pw2') || {}).value || '';
           const st = (state.staff || []).find(x => x.email === (document.getElementById('lk-who') || {}).value);
@@ -10658,6 +10704,8 @@
       }
       document.addEventListener('click', e => {
         if (e.target.closest('[data-lk-go]')) { lockSubmit(); return; }
+        if (e.target.closest('[data-lk-google]')) { lockGoogleReset(); return; }
+        if (e.target.closest('[data-lk-cancel]') && lkMode.kind === 'reset') { lockApp({ kind: 'login' }); return; }
         if (e.target.closest('[data-lk-cancel]')) { const ss = readSession(); if (ss && sessionValid()) { document.documentElement.classList.remove('locked'); } else lockApp({ kind: 'login' }); return; }
         if (e.target.closest('[data-sign-out]')) { writeSession(null); lockApp({ kind: 'login' }, ''); showToast('Signed out'); return; }
         if (e.target.closest('[data-lock-now]')) { const ss = readSession(); if (ss) { ss.last = 0; writeSession(ss); } lockApp({ kind: 'login', prefill: ss ? ss.email : '' }); return; }
