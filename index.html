@@ -12,6 +12,7 @@
         if (sk === null) { sk = 'soft'; localStorage.setItem('ids_skin', 'soft'); localStorage.setItem('ids_style', 'refined'); }
         if (sk === 'soft') document.documentElement.setAttribute('data-skin', 'soft');
         if (localStorage.getItem('ids_navlabels') !== 'off') document.documentElement.setAttribute('data-navlabels', 'on');
+        if (!localStorage.getItem('ids_session')) document.documentElement.classList.add('locked');
         document.documentElement.setAttribute('data-style', sk === 'soft' ? 'refined' : (localStorage.getItem('ids_style') || 'refined'));
         if (localStorage.getItem('ids_nav') === 'hidden') document.documentElement.setAttribute('data-nav', 'hidden');
       } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); document.documentElement.setAttribute('data-style', 'refined'); }
@@ -3540,9 +3541,31 @@
       html[data-skin="soft"][data-navlabels="on"] .main-wrapper { margin-left: 264px !important; }
       html[data-skin="soft"][data-navlabels="on"][data-nav="hidden"] .main-wrapper { margin-left: 12px !important; }
     }
+
+    /* ===== login lock ===== */
+    #lock-screen { display: none; }
+    html.locked body > *:not(#lock-screen):not(#toast) { visibility: hidden !important; }
+    html.locked body { overflow: hidden !important; }
+    html.locked #lock-screen { display: flex; position: fixed; inset: 0; z-index: 400; align-items: center; justify-content: center; padding: 20px;
+      background: radial-gradient(130% 100% at 0% 0%, #EEF0E6 0%, #E4E7DA 55%, #DCE2D3 100%); overflow-y: auto; }
+    html.locked[data-theme="dark"] #lock-screen { background: radial-gradient(130% 100% at 0% 0%, #141A17 0%, #0D110F 60%, #0A0D0C 100%); }
+    .lk-card { width: 100%; max-width: 400px; background: var(--bg-card, #FCFCF8); border-radius: 28px; padding: 30px 26px 24px; box-shadow: 0 30px 60px -24px rgba(30, 40, 32, 0.35), 0 4px 12px -6px rgba(30, 40, 32, 0.12); border: 1px solid rgba(255,255,255,.85); }
+    html[data-theme="dark"] .lk-card { border-color: rgba(255,255,255,.06); }
+    .lk-logo { width: 56px; height: 56px; border-radius: 50%; overflow: hidden; margin: 0 auto 12px; box-shadow: 0 6px 16px -10px rgba(14,14,14,.45); background: #FFF; display: flex; align-items: center; justify-content: center; }
+    .lk-logo img { width: 70%; }
+    .lk-card h2 { text-align: center; font-size: 21px; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 4px; font-family: var(--font-ui); }
+    .lk-sub { text-align: center; color: var(--text-muted); font-size: 13.5px; margin-bottom: 18px; line-height: 1.45; }
+    .lk-card label { display: block; font-size: 12px; font-weight: 500; color: var(--text-muted); margin: 10px 0 5px; }
+    .lk-card .input, .lk-card .select { width: 100%; }
+    .lk-card .btn { width: 100%; margin-top: 16px; min-height: 44px; font-size: 15px; }
+    .lk-err { color: var(--accent-rose); font-size: 13px; margin-top: 10px; text-align: center; min-height: 18px; }
+    .lk-note { font-size: 12px; color: var(--text-muted); margin-top: 12px; text-align: center; line-height: 1.5; }
+    .lk-who { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--bg-sunken); margin-bottom: 4px; }
+    .lk-link { background: none; border: 0; color: var(--accent-terracotta-dark); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 6px; display: block; margin: 8px auto 0; }
 </style>
 </head>
 <body>
+  <div id="lock-screen" role="dialog" aria-modal="true" aria-label="Sign in"><div class="lk-card" id="lock-card"></div></div>
 
   <!-- Toast Notification -->
   <div id="toast" class="toast-box"></div>
@@ -3715,6 +3738,8 @@
               <div class="pop-title">Switch team member</div>
               <div id="account-staff-list"></div>
               <div class="pop-sep"></div>
+              <button type="button" role="menuitem" class="pop-item" data-lock-now><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>Lock now</button>
+              <button type="button" role="menuitem" class="pop-item" data-sign-out><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg>Sign out</button>
               <button type="button" role="menuitem" class="pop-item" id="btn-open-login-modal"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Sign in with email…</button>
               <button type="button" role="menuitem" class="pop-item" id="btn-topbar-drive-sync"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 7.97"/><path d="M12 20v-8"/><path d="m8.8 17 3.2 3.2 3.2-3.2"/></svg>Download backup</button>
             </div>
@@ -9483,6 +9508,11 @@
               <button type="submit" class="btn btn-primary">Add</button>
             </div>
           </form>` : ''}
+          ${canManage ? `<div class="card" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:14px 18px;">
+            <span>🔒 <b>Sign-in security</b> <span class="hub-muted">· ${(state.staff || []).filter(hasPw).length} of ${(state.staff || []).length} people have a password</span></span>
+            <span style="flex:1;"></span>
+            <label style="display:flex; gap:8px; align-items:center; font-size:13.5px;">Lock after <select class="select" data-sec-idle style="width:auto; min-height:34px; padding:4px 30px 4px 10px;">${[[15, '15 min'], [30, '30 min'], [60, '1 hour'], [240, '4 hours'], [720, '12 hours'], [0, 'Never (stay signed in)']].map(([v, l]) => `<option value="${v}" ${idleMinutes() === v ? 'selected' : ''}>${l}</option>`).join('')}</select> of no use</label>
+          </div>` : ''}
           <div class="team-grid">
             <div class="card team-list">
               <div class="ld-h" style="margin-top:0;">Team (${state.staff.length})</div>
@@ -9490,7 +9520,7 @@
                 <button type="button" class="team-person${st.id === state.teamSel ? ' on' : ''}" data-team-sel="${st.id}">
                   <span class="staff-avatar">${escapeHtml(initials(st.name))}</span>
                   <span class="team-person-meta"><strong>${escapeHtml(st.name)}${me && st.id === me.id ? ' <em>(you)</em>' : ''}</strong><small>${escapeHtml(st.email)}</small></span>
-                  <span class="team-person-tag">${escapeHtml(teamLabel(st))}<small>${on} of ${TEAM_AREAS.length} areas${st.pinHash ? ' · 🔒' : ''}</small></span>
+                  <span class="team-person-tag">${escapeHtml(teamLabel(st))}<small>${on} of ${TEAM_AREAS.length} areas${hasPw(st) ? ' · 🔒' : ' · no password'}</small></span>
                 </button>`; }).join('')}
             </div>
             ${sel ? `<div class="card team-detail">
@@ -9501,12 +9531,12 @@
                   <span style="display:flex; gap:6px;"><button type="submit" class="btn btn-primary btn-sm">Save</button><button type="button" class="btn btn-outline btn-sm" data-team-edit-cancel>Cancel</button></span>
                 </form>` : `<div style="min-width:0;"><div style="font-size:18px; font-weight:700;">${escapeHtml(sel.name)}${canManage ? ` <button type="button" class="wa-linkbtn" data-team-edit="${sel.id}" style="font-size:13px; font-weight:600;">Edit name &amp; email</button>` : ''}</div><div class="hub-muted" style="font-family:monospace; font-size:12.5px;">${escapeHtml(sel.email)}</div></div>`}
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                  ${isMe ? '' : `<button type="button" class="btn btn-outline btn-sm" data-switch-email="${escapeHtml(sel.email)}">${sel.pinHash ? '🔒 ' : ''}Switch to ${escapeHtml(sel.name.split(' ')[0])}</button>`}
-                  ${canManage || isMe ? `<button type="button" class="btn btn-outline btn-sm" data-pin-set="${sel.id}">${sel.pinHash ? '🔒 Change PIN' : 'Set PIN'}</button>` : ''}
+                  ${isMe ? '' : `<button type="button" class="btn btn-outline btn-sm" data-switch-email="${escapeHtml(sel.email)}">${hasPw(sel) ? '🔒 ' : ''}Switch to ${escapeHtml(sel.name.split(' ')[0])}</button>`}
+                  ${canManage || isMe ? `<button type="button" class="btn ${hasPw(sel) ? 'btn-outline' : 'btn-primary'} btn-sm" data-pin-set="${sel.id}">${hasPw(sel) ? '🔒 Change password' : 'Set password'}</button>` : ''}
                   ${canManage && !isMe ? `<button type="button" class="btn btn-danger-soft btn-sm" data-remove-staff="${sel.id}">Remove</button>` : ''}
                 </div>
               </div>
-              ${!sel.pinHash && isMe && canManage ? '<div class="team-warn">Set a PIN on your own account so staff can’t switch into it and change access.</div>' : ''}
+              ${!hasPw(sel) ? `<div class="team-warn">${escapeHtml(sel.name.split(' ')[0])} has no password yet, so they can’t sign in. ${canManage ? 'Tap <b>Set password</b> and tell them the password.' : ''}</div>` : ''}
               ${canManage ? `<div class="team-quick"><span>Quick set:</span>${presets.map(([r, l]) => `<button type="button" class="${sel.role === r && !sel.perms ? 'on' : ''}" data-team-preset="${escapeHtml(r)}" ${isMe && !normPerm(getRoles()[r]).canManageTeam ? 'disabled title="You can’t remove your own Team access"' : ''}>${escapeHtml(l)}</button>`).join('')}</div>` : ''}
               <div class="team-areas">
                 ${TEAM_AREAS.map(a => { const lv = areaLevel(pm, a); const lock = !canManage || (isMe && a.key === 'team'); return `
@@ -10519,6 +10549,164 @@
         showToast(on ? 'Menu: icons with names' : 'Menu: icons only');
       });
       setTimeout(applyNavLabels, 0);
+
+
+      // ===== Login lock: everyone signs in with their own password; access follows their role =====
+      const SESSION_KEY = 'ids_session';
+      function hasPw(st) { return !!(st && (st.pwHash || st.pinHash)); }
+      function pwFp(st) { return st ? String(st.pwHash || st.pinHash || '') : ''; }
+      async function pwHashOf(email, pw) {
+        const enc = new TextEncoder();
+        const key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+        const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('ids|' + String(email).toLowerCase()), iterations: 150000 }, key, 256);
+        return 'pb2$' + [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+      async function checkPw(st, pw) {
+        if (!st || !pw) return false;
+        if (st.pwHash) return (await pwHashOf(st.email, pw)) === st.pwHash;
+        if (st.pinHash && pinHash(st.email, pw) === st.pinHash) { st.pwHash = await pwHashOf(st.email, pw); delete st.pinHash; commitState(); return true; } // old PIN → upgrade
+        return false;
+      }
+      function securityOn() { return (state.staff || []).some(st => hasPw(st) && isTeamManager(st)); }
+      function idleMinutes() { const v = Number((state.security || {}).idleMin); return Number.isFinite(v) && v >= 0 ? v : 60; }
+      function readSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; } }
+      function writeSession(ss) { try { if (ss) localStorage.setItem(SESSION_KEY, JSON.stringify(ss)); else localStorage.removeItem(SESSION_KEY); } catch (e) { /* ignore */ } }
+      function appLocked() { return document.documentElement.classList.contains('locked'); }
+      const unlockQueue = [];
+      function afterUnlock(fn) { if (!appLocked()) fn(); else unlockQueue.push(fn); }
+      let lkMode = { kind: 'login' }; let lkFails = 0; let lkWaitUntil = 0;
+      function sessionValid() {
+        const ss = readSession(); if (!ss) return false;
+        const st = (state.staff || []).find(x => x.email.toLowerCase() === String(ss.email).toLowerCase());
+        if (!st) return false;
+        if (!securityOn()) return false;
+        if (pwFp(st) !== ss.fp && !(ss.noPw && !hasPw(st))) return false; // password changed (here or on another device)
+        const idle = idleMinutes(); if (idle && Date.now() - (ss.last || 0) > idle * 60000) return false;
+        return true;
+      }
+      function lockApp(mode, msg) {
+        document.documentElement.classList.add('locked');
+        lkMode = mode || { kind: securityOn() ? 'login' : 'setup' };
+        renderLock(msg || '');
+        try { document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open')); } catch (e) { /* ignore */ }
+      }
+      function unlockAs(st, noPw) {
+        writeSession({ email: st.email, fp: pwFp(st), at: Date.now(), last: Date.now(), noPw: !!noPw });
+        state.activeStaffEmail = st.email;
+        commitState();
+        document.documentElement.classList.remove('locked');
+        lkFails = 0;
+        try { renderAll(); } catch (e) { /* ignore */ }
+        showToast(`Signed in as ${st.name}`);
+        while (unlockQueue.length) { try { unlockQueue.shift()(); } catch (e) { /* ignore */ } }
+      }
+      function lockLogoHtml() { const img = document.querySelector('.sidebar-brand .brand-logo img'); return `<div class="lk-logo">${img ? `<img src="${img.src}" alt="" />` : ''}</div>`; }
+      function renderLock(err) {
+        const box = document.getElementById('lock-card'); if (!box) return;
+        const studio = (state.studioProfile || {}).name || 'Interior Dezign Studio';
+        if (lkMode.kind === 'setup') {
+          const managers = (state.staff || []).filter(isTeamManager);
+          box.innerHTML = `${lockLogoHtml()}<h2>Protect your studio app</h2>
+            <div class="lk-sub">Create the admin password. After this, everyone must sign in with their own password and sees only what their role allows.</div>
+            <label for="lk-who">Admin account</label>
+            <select class="select" id="lk-who">${managers.map(m => `<option value="${escapeHtml(m.email)}">${escapeHtml(m.name)} — ${escapeHtml(m.email)}</option>`).join('')}</select>
+            <label for="lk-pw">New password</label><input class="input" id="lk-pw" type="password" autocomplete="new-password" placeholder="At least 6 characters" />
+            <label for="lk-pw2">Type it again</label><input class="input" id="lk-pw2" type="password" autocomplete="new-password" />
+            <button type="button" class="btn btn-primary" data-lk-go>Create password &amp; open</button>
+            <div class="lk-err" id="lk-err">${escapeHtml(err)}</div>
+            <div class="lk-note">Then set a password for each team member in <b>Team &amp; Roles</b>. Keep this password safe — only another admin can reset it.</div>
+            <div class="lk-note" style="border-top:1px solid var(--border-subtle); padding-top:12px; margin-top:14px;">Setting up a new phone, iPad or laptop for a studio that already has passwords? Don’t create one here —</div>
+            <button type="button" class="btn btn-outline" data-cloud="connect" style="margin-top:8px;">Load studio data from Google Drive</button>`;
+        } else {
+          const target = lkMode.email ? (state.staff || []).find(x => x.email.toLowerCase() === lkMode.email.toLowerCase()) : null;
+          box.innerHTML = `${lockLogoHtml()}<h2>${lkMode.kind === 'switch' ? 'Switch team member' : escapeHtml(studio)}</h2>
+            <div class="lk-sub">${lkMode.kind === 'switch' ? 'Enter their password to continue as them.' : 'Sign in to continue'}</div>
+            ${target ? `<div class="lk-who"><span class="staff-avatar">${escapeHtml(target.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase())}</span><div><strong>${escapeHtml(target.name)}</strong><div class="hub-muted" style="font-size:12.5px;">${escapeHtml(target.email)}</div></div></div>`
+              : `<label for="lk-email">Work email</label><input class="input" id="lk-email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="name@interiordezign.in" value="${escapeHtml(lkMode.prefill || '')}" />`}
+            <label for="lk-pw">Password</label><input class="input" id="lk-pw" type="password" autocomplete="current-password" />
+            <button type="button" class="btn btn-primary" data-lk-go>${lkMode.kind === 'switch' ? 'Switch' : 'Sign in'}</button>
+            <div class="lk-err" id="lk-err">${escapeHtml(err)}</div>
+            ${lkMode.kind === 'switch' ? '<button type="button" class="lk-link" data-lk-cancel>Cancel</button>' : '<div class="lk-note">Forgot your password, or don’t have one yet? Ask the studio admin to set it in Team &amp; Roles.</div>'}`;
+        }
+        setTimeout(() => { const f = document.getElementById(lkMode.kind === 'setup' ? 'lk-pw' : (document.getElementById('lk-email') && !document.getElementById('lk-email').value ? 'lk-email' : 'lk-pw')); if (f) f.focus(); }, 60);
+      }
+      async function lockSubmit() {
+        const errEl = document.getElementById('lk-err'); const say = m => { if (errEl) errEl.textContent = m; };
+        if (Date.now() < lkWaitUntil) { say(`Too many tries — wait ${Math.ceil((lkWaitUntil - Date.now()) / 1000)} s`); return; }
+        const pw = (document.getElementById('lk-pw') || {}).value || '';
+        if (lkMode.kind === 'setup') {
+          const pw2 = (document.getElementById('lk-pw2') || {}).value || '';
+          const st = (state.staff || []).find(x => x.email === (document.getElementById('lk-who') || {}).value);
+          if (!st) { say('Pick the admin account'); return; }
+          if (pw.length < 6) { say('Use at least 6 characters'); return; }
+          if (pw !== pw2) { say('The two passwords do not match'); return; }
+          st.pwHash = await pwHashOf(st.email, pw); delete st.pinHash; commitState();
+          unlockAs(st); setTimeout(() => showToast('Password created. Now set a password for each team member in Team & Roles.'), 1600);
+          return;
+        }
+        const email = lkMode.email || ((document.getElementById('lk-email') || {}).value || '').trim();
+        const st = (state.staff || []).find(x => x.email.toLowerCase() === email.toLowerCase());
+        if (!email || !pw) { say('Enter your email and password'); return; }
+        const ok = st && hasPw(st) && await checkPw(st, pw);
+        if (!ok) {
+          lkFails++; if (lkFails >= 5) { lkWaitUntil = Date.now() + 30000; lkFails = 0; }
+          say(st && !hasPw(st) ? 'No password is set for this account yet — ask the admin' : 'Email or password is not right');
+          const f = document.getElementById('lk-pw'); if (f) { f.value = ''; f.focus(); }
+          return;
+        }
+        unlockAs(st);
+      }
+      document.addEventListener('click', e => {
+        if (e.target.closest('[data-lk-go]')) { lockSubmit(); return; }
+        if (e.target.closest('[data-lk-cancel]')) { const ss = readSession(); if (ss && sessionValid()) { document.documentElement.classList.remove('locked'); } else lockApp({ kind: 'login' }); return; }
+        if (e.target.closest('[data-sign-out]')) { writeSession(null); lockApp({ kind: 'login' }, ''); showToast('Signed out'); return; }
+        if (e.target.closest('[data-lock-now]')) { const ss = readSession(); if (ss) { ss.last = 0; writeSession(ss); } lockApp({ kind: 'login', prefill: ss ? ss.email : '' }); return; }
+      });
+      document.addEventListener('keydown', e => { if (e.key === 'Enter' && appLocked() && e.target.closest && e.target.closest('#lock-screen')) { e.preventDefault(); lockSubmit(); } });
+      // switching person always needs that person's password
+      document.addEventListener('click', e => {
+        const sw = e.target.closest('[data-switch-email]'); if (!sw) return;
+        e.preventDefault(); e.stopImmediatePropagation();
+        const st = (state.staff || []).find(x => x.email.toLowerCase() === String(sw.dataset.switchEmail).toLowerCase()); if (!st) return;
+        if (st.email.toLowerCase() === String(state.activeStaffEmail).toLowerCase()) return;
+        try { closeModal('modal-login'); } catch (err) { /* ignore */ }
+        if (typeof closeAllMenus === 'function') closeAllMenus();
+        if (!hasPw(st)) {
+          if (getCurrentPermissions().canManageTeam) { unlockAs(st, true); showToast(`Viewing as ${st.name} — they have no password yet (set one in Team & Roles)`); }
+          else showToast(`${st.name} has no password yet — the admin must set one`);
+          return;
+        }
+        lockApp({ kind: 'switch', email: st.email });
+      }, true);
+      // activity keeps the session alive; idle → lock
+      let lastTouch = 0;
+      ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, () => {
+        if (appLocked() || Date.now() - lastTouch < 15000) return; lastTouch = Date.now();
+        const ss = readSession(); if (ss) { ss.last = Date.now(); writeSession(ss); }
+      }, true));
+      function secCheck() {
+        if (typeof state === 'undefined' || !state.staff) return;
+        const cardEmpty = !(document.getElementById('lock-card') || {}).innerHTML;
+        if (!securityOn()) { if (!appLocked() || cardEmpty || lkMode.kind !== 'setup') lockApp({ kind: 'setup' }); return; }
+        if (!sessionValid()) {
+          if (!appLocked() || cardEmpty || lkMode.kind === 'setup') { const ss = readSession(); lockApp({ kind: 'login', prefill: ss ? ss.email : '' }, ss ? 'Signed out — please sign in again' : ''); }
+          return;
+        }
+        const ss = readSession();
+        if (ss && String(state.activeStaffEmail).toLowerCase() !== String(ss.email).toLowerCase()) { state.activeStaffEmail = ss.email; try { renderAll(); } catch (e) { /* ignore */ } }
+        if (appLocked() && lkMode.kind !== 'switch') { document.documentElement.classList.remove('locked'); while (unlockQueue.length) { try { unlockQueue.shift()(); } catch (e) { /* ignore */ } } }
+      }
+      setInterval(() => { try { secCheck(); } catch (e) { /* ignore */ } }, 20000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) try { secCheck(); } catch (e) { /* ignore */ } });
+      setTimeout(() => { try { secCheck(); } catch (e) { /* ignore */ } }, 0);
+
+
+      document.addEventListener('change', e => {
+        if (!e.target.matches || !e.target.matches('[data-sec-idle]')) return;
+        if (!getCurrentPermissions().canManageTeam) return;
+        state.security = Object.assign({}, state.security, { idleMin: Number(e.target.value) }); commitState();
+        showToast(Number(e.target.value) ? `The app locks after ${e.target.selectedOptions[0].textContent} of no use` : 'The app stays signed in until someone signs out');
+      });
 
       // ===== Style: refined (default) or classic =====
       function stylePref() { try { if (localStorage.getItem('ids_skin') === 'soft') return 'soft'; return localStorage.getItem('ids_style') || 'refined'; } catch (e) { return 'soft'; } }
@@ -11720,6 +11908,7 @@
       // once a day, at or after the chosen time, the first time the app is open
       function checkMorning() {
         if (typeof state === 'undefined' || !state.tasks) return;
+        if (typeof appLocked === 'function' && appLocked()) return;
         const m = morningPrefs(); if (!m.on) return;
         const today = getDateOffset(0); if (m.last === today) return;
         const nowHM = hmT(new Date()); if (nowHM < (m.time || '09:00')) return;
@@ -11767,7 +11956,7 @@
         if (!qs.get('morning')) return;
         try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
         const m = morningPrefs(); m.last = getDateOffset(0); saveMorningPrefs(m);
-        setTimeout(() => { try { switchTab('tasks'); openMorning(); } catch (err) { /* ignore */ } }, 1300);
+        setTimeout(() => afterUnlock(() => { try { switchTab('tasks'); openMorning(); } catch (err) { /* ignore */ } }), 1300);
       })();
       document.addEventListener('change', e => {
         const t = e.target;
@@ -12255,7 +12444,7 @@
         const dir = qv === 'pay-in' ? 'in' : qv === 'pay-out' ? 'out' : (qs.get('dir') || '');
         const amount = qs.get('amount') || '';
         try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
-        setTimeout(() => { try { switchTab('payments'); openQuickPay({ dir, amount }); } catch (err) { /* ignore */ } }, 1200);
+        setTimeout(() => afterUnlock(() => { try { switchTab('payments'); openQuickPay({ dir, amount }); } catch (err) { /* ignore */ } }), 1200);
       })();
 
       // ===== Our work: public portfolio on the GitHub site =====
@@ -12901,45 +13090,36 @@
         if (!state.roleRules || !Object.keys(state.roleRules).length) state.roleRules = JSON.parse(JSON.stringify(ROLE_RULES));
         return state.roleRules;
       }
-      // PIN: stored only as a fingerprint, never as the PIN itself
-      const pinHash = (email, pin) => hashStr(`pin|${String(email).toLowerCase()}|${pin}`);
+      // Passwords: stored only as a one-way fingerprint (PBKDF2), never as the password itself
+      const pinHash = (email, pin) => hashStr(`pin|${String(email).toLowerCase()}|${pin}`); // old PINs (upgraded at sign-in)
       let pinCtx = null;
       function openPinModal(mode, st, onOk) {
         pinCtx = { mode, id: st.id, onOk };
-        document.getElementById('pin-title').textContent = mode === 'set' ? `${st.pinHash ? 'Change' : 'Set'} PIN for ${st.name}` : `Enter ${st.name.split(' ')[0]}'s PIN`;
+        document.getElementById('pin-title').textContent = `${hasPw(st) ? 'Change' : 'Set'} password — ${st.name}`;
         document.getElementById('pin-body').innerHTML = `
-          <div class="hub-muted" style="margin-bottom:10px;">${mode === 'set' ? 'Anyone switching into this account on any device will have to enter this PIN. Use 4–8 digits.' : `${escapeHtml(st.email)} is locked with a PIN.`}</div>
-          <input class="input pin-input" id="pin-input" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="••••" />
-          ${mode === 'set' ? '<input class="input pin-input" id="pin-input2" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="Type it again" style="margin-top:8px;" />' : ''}
+          <div class="hub-muted" style="margin-bottom:10px;">${escapeHtml(st.name)} signs in with <b>${escapeHtml(st.email)}</b> and this password, on any device. Tell them the password yourself — it is not shown again.</div>
+          <input class="input" id="pin-input" type="password" autocomplete="new-password" placeholder="New password (at least 6 characters)" />
+          <input class="input" id="pin-input2" type="password" autocomplete="new-password" placeholder="Type it again" style="margin-top:8px;" />
           <div class="modal-actions-row">
-            ${mode === 'set' && st.pinHash ? '<button type="button" class="btn btn-outline" style="color:var(--accent-rose);" data-pin-remove>Remove PIN</button><span style="flex:1;"></span>' : ''}
+            ${hasPw(st) && !isTeamManager(st) ? '<button type="button" class="btn btn-outline" style="color:var(--accent-rose);" data-pin-remove>Remove password</button><span style="flex:1;"></span>' : ''}
             <button type="button" class="btn btn-outline" data-close-modal="modal-pin">Cancel</button>
-            <button type="button" class="btn btn-primary" data-pin-ok>${mode === 'set' ? 'Save PIN' : 'Unlock'}</button>
+            <button type="button" class="btn btn-primary" data-pin-ok>Save password</button>
           </div>`;
         openModal('modal-pin');
         setTimeout(() => document.getElementById('pin-input')?.focus(), 60);
       }
-      function pinSubmit() {
+      async function pinSubmit() {
         if (!pinCtx) return;
         const st = state.staff.find(x => x.id === pinCtx.id); if (!st) return;
         const v = (document.getElementById('pin-input') || {}).value || '';
-        if (pinCtx.mode === 'set') {
-          const v2 = (document.getElementById('pin-input2') || {}).value || '';
-          if (!/^\d{4,8}$/.test(v)) { showToast('Use 4 to 8 digits'); return; }
-          if (v !== v2) { showToast('The two PINs do not match'); return; }
-          st.pinHash = pinHash(st.email, v); commitState(); closeModal('modal-pin'); pinCtx = null; renderTeam(); showToast(`PIN set for ${st.name}`); return;
-        }
-        if (pinHash(st.email, v) !== st.pinHash) { showToast('Wrong PIN'); const i = document.getElementById('pin-input'); if (i) { i.value = ''; i.focus(); } return; }
-        const ok = pinCtx.onOk; closeModal('modal-pin'); pinCtx = null; if (ok) ok();
+        const v2 = (document.getElementById('pin-input2') || {}).value || '';
+        if (v.length < 6) { showToast('Use at least 6 characters'); return; }
+        if (v !== v2) { showToast('The two passwords do not match'); return; }
+        st.pwHash = await pwHashOf(st.email, v); delete st.pinHash; commitState();
+        const me = getCurrentStaff();
+        if (me && me.id === st.id) { const ss = readSession(); if (ss) { ss.fp = pwFp(st); ss.noPw = false; writeSession(ss); } }
+        closeModal('modal-pin'); pinCtx = null; renderTeam(); showToast(`Password saved for ${st.name}${me && me.id === st.id ? '' : ' — they are signed out on their devices'}`);
       }
-      // Switching into a PIN-locked account asks for the PIN first
-      document.addEventListener('click', e => {
-        const sw = e.target.closest('[data-switch-email]'); if (!sw || sw.dataset.pinOk) return;
-        const st = state.staff.find(x => x.email.toLowerCase() === String(sw.dataset.switchEmail).toLowerCase());
-        if (!st || !st.pinHash || st.email.toLowerCase() === String(state.activeStaffEmail).toLowerCase()) return;
-        e.preventDefault(); e.stopImmediatePropagation();
-        openPinModal('check', st, () => { sw.dataset.pinOk = '1'; sw.click(); delete sw.dataset.pinOk; });
-      }, true);
       document.addEventListener('keydown', e => {
         if (e.key === 'Enter' && e.target && /^pin-input2?$/.test(e.target.id)) { e.preventDefault(); pinSubmit(); }
       });
@@ -12958,7 +13138,7 @@
         if (t.closest('[data-pin-ok]')) { pinSubmit(); return; }
         if (t.closest('[data-pin-remove]') && pinCtx) {
           const st = state.staff.find(x => x.id === pinCtx.id); if (!st) return;
-          delete st.pinHash; commitState(); closeModal('modal-pin'); pinCtx = null; renderTeam(); showToast(`PIN removed for ${st.name}`); return;
+          delete st.pinHash; delete st.pwHash; commitState(); closeModal('modal-pin'); pinCtx = null; renderTeam(); showToast(`Password removed — ${st.name} can no longer sign in`); return;
         }
         if (!accessCtx || !t.closest('#modal-access')) return;
         if (t.closest('[data-access-save]') && accessCtx.kind === 'staff') {
@@ -15030,6 +15210,7 @@
         if (state.activeTab === 'matcalc' && typeof renderMatCalc === 'function') renderMatCalc();
         if (state.activeTab === 'tasks' && typeof renderMyTasks === 'function') renderMyTasks();
         if (typeof updateTaskBadge === 'function') updateTaskBadge();
+        if (typeof secCheck === 'function') { try { secCheck(); } catch (e) { /* ignore */ } }
         if (state.activeTab === 'boq') renderBoqBuilder();
         if (state.activeTab === 'billing') renderBilling();
         if (state.activeTab === 'payments') renderPayments();
@@ -16416,6 +16597,7 @@
       }
 
       function showLeadPop(leads, origin) {
+        if (typeof appLocked === 'function' && appLocked()) return;
         const ids = new Set(leadPopQueue.map(l => l.id));
         leads.slice().reverse().forEach(l => { if (!ids.has(l.id)) leadPopQueue.unshift(l); }); // newest on top
         const box = document.getElementById('lead-pop');
@@ -17736,6 +17918,7 @@
       }
       function checkReminders(firstRun) {
         if (typeof state === 'undefined' || !state.leads) return;
+        if (typeof appLocked === 'function' && appLocked()) return;
         const reminded = readReminded();
         const now = Date.now();
         // new reminders, or snoozed ones whose snooze time has passed
@@ -21852,11 +22035,8 @@
             showToast('Email ID not registered in Staff Roles');
             return;
           }
-          state.activeStaffEmail = found.email;
-          commitState();
           closeModal('modal-login');
-          renderAll();
-          showToast(`Signed in as ${found.name}`);
+          if (found.email.toLowerCase() !== String(state.activeStaffEmail).toLowerCase()) lockApp({ kind: 'switch', email: found.email }); // password needed
           return;
         }
 
