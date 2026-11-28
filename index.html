@@ -9528,8 +9528,9 @@
                 ${state.teamEditId === sel.id ? `<form id="team-edit-form" class="team-edit" autocomplete="off">
                   <input class="input" name="name" required value="${escapeHtml(sel.name)}" placeholder="Full name" />
                   <input class="input" name="email" type="email" required value="${escapeHtml(sel.email)}" placeholder="Email" />
+                  <input class="input" name="username" required value="${escapeHtml(sel.username || '')}" placeholder="Username" autocapitalize="off" autocorrect="off" spellcheck="false" title="Sign-in name: letters, numbers, dot, dash" />
                   <span style="display:flex; gap:6px;"><button type="submit" class="btn btn-primary btn-sm">Save</button><button type="button" class="btn btn-outline btn-sm" data-team-edit-cancel>Cancel</button></span>
-                </form>` : `<div style="min-width:0;"><div style="font-size:18px; font-weight:700;">${escapeHtml(sel.name)}${canManage ? ` <button type="button" class="wa-linkbtn" data-team-edit="${sel.id}" style="font-size:13px; font-weight:600;">Edit name &amp; email</button>` : ''}</div><div class="hub-muted" style="font-family:monospace; font-size:12.5px;">${escapeHtml(sel.email)}</div></div>`}
+                </form>` : `<div style="min-width:0;"><div style="font-size:18px; font-weight:700;">${escapeHtml(sel.name)}${canManage ? ` <button type="button" class="wa-linkbtn" data-team-edit="${sel.id}" style="font-size:13px; font-weight:600;">Edit name &amp; email</button>` : ''}</div><div class="hub-muted" style="font-family:monospace; font-size:12.5px;">${escapeHtml(sel.email)}${sel.username ? ` · username <b>${escapeHtml(sel.username)}</b>` : ''}</div></div>`}
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                   ${isMe ? '' : `<button type="button" class="btn btn-outline btn-sm" data-switch-email="${escapeHtml(sel.email)}">${hasPw(sel) ? '🔒 ' : ''}Switch to ${escapeHtml(sel.name.split(' ')[0])}</button>`}
                   ${canManage || isMe ? `<button type="button" class="btn ${hasPw(sel) ? 'btn-outline' : 'btn-primary'} btn-sm" data-pin-set="${sel.id}">${hasPw(sel) ? '🔒 Change password' : 'Set password'}</button>` : ''}
@@ -9618,10 +9619,14 @@
         const name = String(fd.get('name') || '').trim(); const email = String(fd.get('email') || '').trim().toLowerCase();
         if (!name || !email) return;
         if (email !== st.email.toLowerCase() && state.staff.some(x => x !== st && x.email.toLowerCase() === email)) { showToast('Another team member already uses this email'); return; }
+        const username = cleanUser(fd.get('username'));
+        if (username.length < 3) { showToast('Username: at least 3 letters or numbers'); return; }
+        if (state.staff.some(x => x !== st && (x.username === username || x.email.toLowerCase() === username))) { showToast('Another team member already uses this username'); return; }
+        st.username = username;
         const oldEmail = st.email;
         if (email !== oldEmail.toLowerCase()) {
           // keep PIN working with the new email
-          if (st.pinHash) { delete st.pinHash; showToast('Email changed — set the PIN again'); }
+          if (st.pinHash || st.pwHash) { delete st.pinHash; delete st.pwHash; setTimeout(() => showToast('Email changed — set the password again'), 900); }
           replaceEmailEverywhere(oldEmail, email);
         }
         st.name = name; st.email = email; state.teamEditId = null;
@@ -10554,6 +10559,23 @@
       // ===== Login lock: everyone signs in with their own password; access follows their role =====
       const SESSION_KEY = 'ids_session';
       function hasPw(st) { return !!(st && (st.pwHash || st.pinHash)); }
+      // usernames: short sign-in names (e.g. "girish"); every person gets one automatically, admin can change it
+      const cleanUser = v => String(v || '').trim().toLowerCase().replace(/^@/, '').replace(/[^a-z0-9._-]/g, '');
+      function ensureUsernames() {
+        let changed = false; const used = new Set((state.staff || []).filter(x => x.username).map(x => x.username));
+        (state.staff || []).forEach(st => {
+          if (st.username) return;
+          const base = cleanUser(String(st.name || '').split(/\s+/)[0]) || cleanUser(String(st.email).split('@')[0]) || 'user';
+          let u = base, n = 2; while (used.has(u)) u = base + n++;
+          st.username = u; used.add(u); changed = true;
+        });
+        if (changed) commitState();
+      }
+      function findStaffLogin(id) {
+        const v = String(id || '').trim().toLowerCase(); if (!v) return null;
+        const list = state.staff || [];
+        return list.find(x => x.email.toLowerCase() === v) || list.find(x => x.username && x.username === cleanUser(v)) || null;
+      }
       function pwFp(st) { return st ? String(st.pwHash || st.pinHash || '') : ''; }
       async function pwHashOf(email, pw) {
         const enc = new TextEncoder();
@@ -10591,7 +10613,7 @@
         try { document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open')); } catch (e) { /* ignore */ }
       }
       function unlockAs(st, noPw) {
-        writeSession({ email: st.email, fp: pwFp(st), at: Date.now(), last: Date.now(), noPw: !!noPw });
+        writeSession({ email: st.email, user: st.username || '', fp: pwFp(st), at: Date.now(), last: Date.now(), noPw: !!noPw });
         state.activeStaffEmail = st.email;
         commitState();
         document.documentElement.classList.remove('locked');
@@ -10636,7 +10658,7 @@
           box.innerHTML = `${lockLogoHtml()}<h2>${lkMode.kind === 'switch' ? 'Switch team member' : escapeHtml(studio)}</h2>
             <div class="lk-sub">${lkMode.kind === 'switch' ? 'Enter their password to continue as them.' : 'Sign in to continue'}</div>
             ${target ? `<div class="lk-who"><span class="staff-avatar">${escapeHtml(target.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase())}</span><div><strong>${escapeHtml(target.name)}</strong><div class="hub-muted" style="font-size:12.5px;">${escapeHtml(target.email)}</div></div></div>`
-              : `<label for="lk-email">Work email</label><input class="input" id="lk-email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="name@interiordezign.in" value="${escapeHtml(lkMode.prefill || '')}" />`}
+              : `<label for="lk-email">Username or email</label><input class="input" id="lk-email" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. girish  or  name@interiordezign.in" value="${escapeHtml(lkMode.prefill || '')}" />`}
             <label for="lk-pw">Password</label><input class="input" id="lk-pw" type="password" autocomplete="current-password" />
             <button type="button" class="btn btn-primary" data-lk-go>${lkMode.kind === 'switch' ? 'Switch' : 'Sign in'}</button>
             <div class="lk-err" id="lk-err">${escapeHtml(err)}</div>
@@ -10691,12 +10713,12 @@
           return;
         }
         const email = lkMode.email || ((document.getElementById('lk-email') || {}).value || '').trim();
-        const st = (state.staff || []).find(x => x.email.toLowerCase() === email.toLowerCase());
-        if (!email || !pw) { say('Enter your email and password'); return; }
+        const st = findStaffLogin(email);
+        if (!email || !pw) { say('Enter your username (or email) and password'); return; }
         const ok = st && hasPw(st) && await checkPw(st, pw);
         if (!ok) {
           lkFails++; if (lkFails >= 5) { lkWaitUntil = Date.now() + 30000; lkFails = 0; }
-          say(st && !hasPw(st) ? 'No password is set for this account yet — ask the admin' : 'Email or password is not right');
+          say(st && !hasPw(st) ? 'No password is set for this account yet — ask the admin' : 'Username / email or password is not right');
           const f = document.getElementById('lk-pw'); if (f) { f.value = ''; f.focus(); }
           return;
         }
@@ -10734,10 +10756,11 @@
       }, true));
       function secCheck() {
         if (typeof state === 'undefined' || !state.staff) return;
+        ensureUsernames();
         const cardEmpty = !(document.getElementById('lock-card') || {}).innerHTML;
         if (!securityOn()) { if (!appLocked() || cardEmpty || lkMode.kind !== 'setup') lockApp({ kind: 'setup' }); return; }
         if (!sessionValid()) {
-          if (!appLocked() || cardEmpty || lkMode.kind === 'setup') { const ss = readSession(); lockApp({ kind: 'login', prefill: ss ? ss.email : '' }, ss ? 'Signed out — please sign in again' : ''); }
+          if (!appLocked() || cardEmpty || lkMode.kind === 'setup') { const ss = readSession(); lockApp({ kind: 'login', prefill: ss ? (ss.user || ss.email) : '' }, ss ? 'Signed out — please sign in again' : ''); }
           return;
         }
         const ss = readSession();
