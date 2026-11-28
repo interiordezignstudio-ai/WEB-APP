@@ -12,8 +12,9 @@
         if (sk === null) { sk = 'soft'; localStorage.setItem('ids_skin', 'soft'); localStorage.setItem('ids_style', 'refined'); }
         if (sk === 'soft') document.documentElement.setAttribute('data-skin', 'soft');
         if (localStorage.getItem('ids_navlabels') !== 'off') document.documentElement.setAttribute('data-navlabels', 'on');
+        localStorage.removeItem('ids_session'); // sign-ins never outlive the app (password asked every time it opens)
         var ssn = null; try { ssn = sessionStorage.getItem('ids_session'); } catch (e2) { /* ignore */ }
-        if (!localStorage.getItem('ids_session') && !ssn) document.documentElement.classList.add('locked');
+        if (!ssn) document.documentElement.classList.add('locked');
         document.documentElement.setAttribute('data-style', sk === 'soft' ? 'refined' : (localStorage.getItem('ids_style') || 'refined'));
         if (localStorage.getItem('ids_nav') === 'hidden') document.documentElement.setAttribute('data-nav', 'hidden');
       } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); document.documentElement.setAttribute('data-style', 'refined'); }
@@ -10596,7 +10597,7 @@
       }
       function securityOn() { return (state.staff || []).some(st => hasPw(st) && isTeamManager(st)); }
       function idleMinutes() { const v = Number((state.security || {}).idleMin); return Number.isFinite(v) && v >= 0 ? v : 60; }
-      // "Remember me" → kept on this device (localStorage, no idle lock); otherwise only until the app is closed (sessionStorage)
+      // A sign-in lasts only while the app is open (sessionStorage). "Remember me" just remembers the username.
       function readSession() {
         try { const a = localStorage.getItem(SESSION_KEY); if (a) return JSON.parse(a); } catch (e) { /* ignore */ }
         try { const b2 = sessionStorage.getItem(SESSION_KEY); if (b2) return JSON.parse(b2); } catch (e) { /* ignore */ }
@@ -10606,7 +10607,7 @@
         try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* ignore */ }
         try { sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* ignore */ }
         if (!ss) return;
-        try { (ss.remember ? localStorage : sessionStorage).setItem(SESSION_KEY, JSON.stringify(ss)); } catch (e) { /* ignore */ }
+        try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(ss)); } catch (e) { /* ignore */ }
       }
       const rememberPref = () => { try { return localStorage.getItem('ids_remember') !== '0'; } catch (e) { return true; } };
       const lastUser = () => { try { return localStorage.getItem('ids_last_user') || ''; } catch (e) { return ''; } };
@@ -10621,7 +10622,8 @@
         if (!securityOn()) return false;
         if (pwFp(st) !== ss.fp && !(ss.noPw && !hasPw(st))) return false; // password changed (here or on another device)
         if (ss.lockedNow) return false;
-        const idle = idleMinutes(); if (!ss.remember && idle && Date.now() - (ss.last || 0) > idle * 60000) return false;
+        const idle = idleMinutes(); if (idle && Date.now() - (ss.last || 0) > idle * 60000) return false;
+        if (ss.hiddenAt && Date.now() - ss.hiddenAt > 2 * 60000) return false; // laptop/iPad slept or app was in the background
         return true;
       }
       function lockApp(mode, msg) {
@@ -10680,7 +10682,7 @@
             ${target ? `<div class="lk-who"><span class="staff-avatar">${escapeHtml(target.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase())}</span><div><strong>${escapeHtml(target.name)}</strong><div class="hub-muted" style="font-size:12.5px;">${escapeHtml(target.email)}</div></div></div>`
               : `<label for="lk-email">Username or email</label><input class="input" id="lk-email" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. girish  or  name@interiordezign.in" value="${escapeHtml(lkMode.prefill || lastUser())}" />`}
             <label for="lk-pw">Password</label><input class="input" id="lk-pw" type="password" autocomplete="current-password" />
-            <label class="lk-remember"><input type="checkbox" id="lk-remember" ${rememberPref() ? 'checked' : ''} /> <span><b>Remember me</b> on this device<small>Stay signed in until you sign out. Untick on a shared or someone else’s device.</small></span></label>
+            <label class="lk-remember"><input type="checkbox" id="lk-remember" ${rememberPref() ? 'checked' : ''} /> <span><b>Remember me</b> on this device<small>Remembers your username. The password is asked every time the app opens.</small></span></label>
             <button type="button" class="btn btn-primary" data-lk-go>${lkMode.kind === 'switch' ? 'Switch' : 'Sign in'}</button>
             <div class="lk-err" id="lk-err">${escapeHtml(err)}</div>
             ${lkMode.kind === 'switch' ? '<button type="button" class="lk-link" data-lk-cancel>Cancel</button>' : `<div class="lk-note">Forgot your password, or don’t have one yet? Ask the studio admin to set it in Team &amp; Roles.</div>
@@ -10790,7 +10792,12 @@
         if (appLocked() && lkMode.kind !== 'switch') { document.documentElement.classList.remove('locked'); while (unlockQueue.length) { try { unlockQueue.shift()(); } catch (e) { /* ignore */ } } }
       }
       setInterval(() => { try { secCheck(); } catch (e) { /* ignore */ } }, 20000);
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) try { secCheck(); } catch (e) { /* ignore */ } });
+      document.addEventListener('visibilitychange', () => {
+        const ss = readSession();
+        if (document.hidden) { if (ss && !appLocked()) { ss.hiddenAt = Date.now(); writeSession(ss); } return; }
+        try { secCheck(); } catch (e) { /* ignore */ }
+        const s2 = readSession(); if (s2 && s2.hiddenAt && !appLocked()) { delete s2.hiddenAt; writeSession(s2); }
+      });
       setTimeout(() => { try { secCheck(); } catch (e) { /* ignore */ } }, 0);
 
 
