@@ -2772,6 +2772,18 @@
     html[data-theme="dark"] .role-switcher-bar { background: var(--bg-card); }
     html[data-theme="dark"] .wa-tag { background: rgba(29, 106, 150, .22); color: #8CC4E8; }
     html[data-theme="dark"] .mobile-nav-btn:active { background: rgba(255,255,255,.06); }
+
+    /* lead floor plans & files */
+    .lf-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap:10px; }
+    .lf-tile { position:relative; border:1px solid var(--border-subtle); border-radius:12px; overflow:hidden; background: var(--bg-card); cursor:pointer; display:flex; flex-direction:column; min-width:0; }
+    .lf-thumb { height:96px; display:flex; align-items:center; justify-content:center; background: var(--bg-sunken, #F4F2EE); font-size:34px; }
+    .lf-thumb img { width:100%; height:100%; object-fit:cover; }
+    .lf-name { padding:6px 8px 2px; font-size:12.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .lf-meta { padding:0 8px 7px; font-size:11px; color: var(--text-muted); }
+    .lf-del { position:absolute; top:5px; right:5px; width:24px; height:24px; border-radius:999px; border:0; background: rgba(0,0,0,.55); color:#fff; font-size:12px; cursor:pointer; }
+    .lf-drop { border:1.5px dashed var(--border-strong, #D6D3D1); border-radius:12px; padding:12px; text-align:center; font-size:13px; color: var(--text-muted); }
+    .lf-drop.over { border-color: var(--accent-terracotta); background: rgba(196,101,58,.06); }
+    html[data-theme="dark"] .lf-thumb { background: rgba(255,255,255,.04); }
     /* Morning summary */
     .mm-sec { margin-top:14px; }
     .mm-sec h4 { font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color: var(--text-muted); font-weight:600; margin:0 0 4px; }
@@ -11157,6 +11169,97 @@
         }
       });
 
+
+      // ===== Lead floor plans & files =====
+      const LEAD_FILE_MAX_LOCAL = 1.5 * 1024 * 1024; // PDFs kept in the app when Drive is not connected
+      function leadFilesHtml(l, perms) {
+        const files = l.files || [];
+        const canEdit = perms.canEditLeads !== false;
+        return `<div class="ld-section">
+          <div class="ld-h" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;"><span>Floor plans &amp; files ${files.length ? `<span class="hub-muted" style="font-weight:500;">· ${files.length}</span>` : ''}</span>
+            ${canEdit ? `<label class="btn btn-outline btn-sm" style="cursor:pointer;">+ Add file<input type="file" accept="image/*,application/pdf,.pdf,.dwg,.dxf" multiple hidden data-lead-file-input="${l.id}" /></label>` : ''}</div>
+          ${files.length ? `<div class="lf-grid">${files.map(f => `
+            <div class="lf-tile" data-lead-file-open="${l.id}:${f.id}" title="${escapeHtml(f.name)}">
+              <div class="lf-thumb">${f.thumb ? `<img src="${escapeHtml(f.thumb)}" alt="" />` : (/pdf/i.test(f.mime || f.name) ? '📄' : '📐')}</div>
+              <div class="lf-name">${escapeHtml(f.name)}</div>
+              <div class="lf-meta">${escapeHtml(fmtDay(String(f.at || '').slice(0, 10)))}${f.driveId ? ' · Drive' : ''}${f.size ? ' · ' + (f.size > 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB') : ''}</div>
+              ${canEdit ? `<button type="button" class="lf-del" data-lead-file-del="${l.id}:${f.id}" aria-label="Remove file">✕</button>` : ''}
+            </div>`).join('')}</div>` : ''}
+          ${canEdit ? `<div class="lf-drop" data-lead-file-drop="${l.id}">${files.length ? 'Drop more files here' : 'Floor plans, site photos or PDFs the client sent — tap <b>+ Add file</b> or drop them here'}${cloudEnabled() ? ' · saved to the studio Google Drive' : ''}</div>` : ''}
+        </div>`;
+      }
+      const readAsDataURL = file => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(new Error('read')); fr.readAsDataURL(file); });
+      async function uploadLeadFileToDrive(lead, file) {
+        await getCloudToken(false) || await getCloudToken(true);
+        const folder = await ensureDriveFolder();
+        const meta = { name: `Lead – ${lead.name} – ${file.name}`, parents: [folder] };
+        const fd = new FormData();
+        fd.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+        fd.append('file', file);
+        return gApi(`${DRIVE_UP}/files?uploadType=multipart&fields=id,webViewLink,mimeType,size`, { method: 'POST', body: fd });
+      }
+      async function addLeadFiles(leadId, fileList) {
+        const lead = findLead(leadId); if (!lead) return;
+        const files = [...(fileList || [])]; if (!files.length) return;
+        lead.files = lead.files || [];
+        let added = 0, skipped = [];
+        showToast(`Adding ${files.length} file${files.length > 1 ? 's' : ''}…`);
+        for (const file of files) {
+          const isImg = /^image\//.test(file.type);
+          const rec = { id: uid('lf'), name: file.name || (isImg ? 'Photo.jpg' : 'File'), mime: file.type || '', size: file.size || 0, at: new Date().toISOString(), by: state.activeStaffEmail };
+          try { if (isImg) rec.thumb = await compressImageFile(file, 360, 0.7); } catch (e) { /* not a readable image */ }
+          let onDrive = false;
+          if (cloudEnabled()) {
+            try { const d = await uploadLeadFileToDrive(lead, file); rec.driveId = d.id; rec.link = d.webViewLink || `https://drive.google.com/file/d/${d.id}/view`; onDrive = true; }
+            catch (err) { /* keep it in the app instead */ }
+          }
+          if (!onDrive) {
+            try {
+              if (isImg) { rec.data = await compressImageFile(file, 2000, 0.82); rec.size = Math.round(rec.data.length * 0.75); }
+              else if (file.size <= LEAD_FILE_MAX_LOCAL) rec.data = await readAsDataURL(file);
+              else { skipped.push(file.name); continue; }
+            } catch (e) { skipped.push(file.name); continue; }
+          }
+          lead.files.push(rec); added++;
+        }
+        if (added) { addLeadActivity(lead, { type: 'files', names: lead.files.slice(-added).map(f => f.name).join(', '), count: added }); commitState(); }
+        if (detailLeadId === leadId) renderLeadDetail(leadId);
+        if (skipped.length) showToast(`${skipped.join(', ')} ${skipped.length > 1 ? 'are' : 'is'} too big to keep without Google Drive — connect Drive in Sync & Backup (files up to 1.5 MB are kept in the app)`);
+        else if (added) showToast(`${added} file${added > 1 ? 's' : ''} saved to ${lead.name}${cloudEnabled() && lead.files.slice(-added).every(f => f.driveId) ? ' (Google Drive)' : ''}`);
+      }
+      function openLeadFile(lead, f) {
+        if (f.link) { window.open(f.link, '_blank', 'noopener'); return; }
+        if (!f.data) return;
+        if (/^data:image\//.test(f.data)) { const imgs = (lead.files || []).filter(x => x.data && /^data:image\//.test(x.data)); openPhotoViewer(imgs.map(x => x.data), imgs.indexOf(f)); return; }
+        try {
+          const bin = atob(f.data.split(',')[1]); const arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+          const url = URL.createObjectURL(new Blob([arr], { type: f.mime || 'application/pdf' }));
+          const w = window.open(url, '_blank'); if (!w) { const a = document.createElement('a'); a.href = url; a.download = f.name; a.click(); }
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+        } catch (e) { showToast('Could not open this file'); }
+      }
+      document.addEventListener('change', e => {
+        const inp = e.target.closest && e.target.closest('[data-lead-file-input]'); if (!inp) return;
+        addLeadFiles(inp.dataset.leadFileInput, inp.files); inp.value = '';
+      });
+      document.addEventListener('click', async e => {
+        const del = e.target.closest('[data-lead-file-del]');
+        if (del) {
+          e.stopPropagation();
+          const [lid, fid] = del.dataset.leadFileDel.split(':'); const lead = findLead(lid); const f = lead && (lead.files || []).find(x => x.id === fid); if (!f) return;
+          if (!(await appConfirm(`Remove “${f.name}” from ${lead.name}?${f.driveId ? '\n\nThe copy in Google Drive stays.' : ''}`, { ok: 'Remove' }))) return;
+          lead.files = lead.files.filter(x => x.id !== fid); commitState(); renderLeadDetail(lid); showToast('File removed'); return;
+        }
+        const op = e.target.closest('[data-lead-file-open]');
+        if (op) { const [lid, fid] = op.dataset.leadFileOpen.split(':'); const lead = findLead(lid); const f = lead && (lead.files || []).find(x => x.id === fid); if (f) openLeadFile(lead, f); }
+      });
+      ['dragover', 'dragleave', 'drop'].forEach(type => document.addEventListener(type, e => {
+        const zone = e.target.closest && e.target.closest('[data-lead-file-drop]'); if (!zone) return;
+        e.preventDefault(); e.stopPropagation();
+        zone.classList.toggle('over', type === 'dragover');
+        if (type === 'drop' && e.dataTransfer && e.dataTransfer.files.length) addLeadFiles(zone.dataset.leadFileDrop, e.dataTransfer.files);
+      }, true));
+
       // ===== BOQ units (incl. trips) =====
       const BOQ_UNITS = ['sq ft', 'rft', 'nos', 'trips', 'lump sum'];
       document.addEventListener('change', e => {
@@ -16688,6 +16791,7 @@
         if (a.type === 'converted') return 'Converted to client';
         if (a.type === 'followup') return `Follow-up changed → ${a.label || 'Follow up'} · ${a.nextAt ? new Date(parseDT(a.nextAt)).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''}`;
         if (a.type === 'details') return 'Lead details edited';
+        if (a.type === 'files') return `${a.count > 1 ? a.count + ' files' : 'File'} added: ${a.names || ''}`;
         if (a.type === 'whatsapp') return `WhatsApp — ${a.title || 'message'}${a.copied ? ' (copied)' : ''}`;
         if (a.type === 'discussion') return `${a.channel || 'Discussion'}${a.outcome && CALL_TEXT[a.outcome] ? ' — ' + CALL_TEXT[a.outcome] : ''}`;
         return a.note || 'Note';
@@ -17207,6 +17311,8 @@
           }).join('')}</div>` : ''}
 
           ${l.estimate ? `<div class="ld-section"><div class="ld-h">Estimate</div><div class="hub-muted">Sent ${escapeHtml(l.estimate.sentDate || '')}${l.estimate.amount ? ' · ' + formatINR(l.estimate.amount) : ''}${l.estimate.estNo ? ' · ' + escapeHtml(l.estimate.estNo) : ''} · by ${escapeHtml(staffName(l.estimate.by))}</div></div>` : ''}
+
+          ${leadFilesHtml(l, perms)}
 
           <div class="ld-section">
             <div class="ld-h" style="display:flex; justify-content:space-between; align-items:center;"><span>Requirements</span>${!closed ? `<button type="button" class="btn btn-outline btn-sm" data-lead-flow="requirements" data-lead-id="${l.id}">${Object.keys(r).length ? 'Edit' : 'Add'}</button>` : ''}</div>
@@ -17848,6 +17954,8 @@
           billingOwner: 'accounts@interiordezign.in'
         });
         lead.clientId = id;
+        const nc = state.clients.find(c => c.id === id);
+        if (nc && (lead.files || []).some(f => f.link)) nc.links = (lead.files || []).filter(f => f.link).map(f => ({ id: uid('lk'), label: `From lead: ${f.name}`, url: f.link }));
         ensureBoqForClient(id);
         return id;
       }
