@@ -8,16 +8,16 @@
         var dark = t === 'dark' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
         document.documentElement.setAttribute('data-theme-pref', t);
-        var sk = localStorage.getItem('ids_skin');
-        if (sk === null) { sk = 'soft'; localStorage.setItem('ids_skin', 'soft'); localStorage.setItem('ids_style', 'refined'); }
-        if (sk === 'soft') document.documentElement.setAttribute('data-skin', 'soft');
+        // one look for everyone: the Soft style
+        var sk = 'soft'; localStorage.setItem('ids_skin', 'soft'); localStorage.setItem('ids_style', 'refined');
+        document.documentElement.setAttribute('data-skin', 'soft');
         if (localStorage.getItem('ids_navlabels') !== 'off') document.documentElement.setAttribute('data-navlabels', 'on');
         localStorage.removeItem('ids_session'); // sign-ins never outlive the app (password asked every time it opens)
         var ssn = null; try { ssn = sessionStorage.getItem('ids_session'); } catch (e2) { /* ignore */ }
         if (!ssn) document.documentElement.classList.add('locked');
         document.documentElement.setAttribute('data-style', sk === 'soft' ? 'refined' : (localStorage.getItem('ids_style') || 'refined'));
         if (localStorage.getItem('ids_nav') === 'hidden') document.documentElement.setAttribute('data-nav', 'hidden');
-      } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); document.documentElement.setAttribute('data-style', 'refined'); }
+      } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); document.documentElement.setAttribute('data-style', 'refined'); document.documentElement.setAttribute('data-skin', 'soft'); }
     })();
   </script>
   <meta charset="UTF-8" />
@@ -3880,8 +3880,6 @@
               <div class="pop-theme" role="group" aria-label="Light or dark mode"><button type="button" data-theme-set="light">☀️ Light</button><button type="button" data-theme-set="dark">🌙 Dark</button><button type="button" data-theme-set="auto">Auto</button></div>
               <div class="pop-title nl-only">Left menu</div>
               <div class="pop-theme nl-only" role="group" aria-label="Left menu"><button type="button" data-navlabels-set="on">Icons + names</button><button type="button" data-navlabels-set="off">Icons only</button></div>
-              <div class="pop-title">Style</div>
-              <div class="pop-theme" role="group" aria-label="Style"><button type="button" data-style-set="soft">Soft</button><button type="button" data-style-set="refined">Refined</button><button type="button" data-style-set="classic">Classic</button></div>
               <div class="pop-title">Switch team member</div>
               <div id="account-staff-list"></div>
               <div class="pop-sep"></div>
@@ -10953,7 +10951,7 @@
       });
 
       // ===== Style: refined (default) or classic =====
-      function stylePref() { try { if (localStorage.getItem('ids_skin') === 'soft') return 'soft'; return localStorage.getItem('ids_style') || 'refined'; } catch (e) { return 'soft'; } }
+      function stylePref() { return 'soft'; } // Soft is the only style
       function applyStyle() {
         const v = stylePref();
         document.documentElement.setAttribute('data-style', v === 'soft' ? 'refined' : v);
