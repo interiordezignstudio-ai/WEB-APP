@@ -12358,6 +12358,18 @@ This MOU is subject to Pune jurisdiction.`
         return `<div class="es-box"><h4>Sign online — no paper</h4><div class="hub-muted" style="font-size:13px;">The client gets a link on WhatsApp, reads the MOU on their phone, checks the last 4 digits of their mobile, ticks “I agree” and signs with a finger. You get the signed PDF here.</div><div class="es-row"><button type="button" class="btn btn-primary btn-sm" data-es-send>Send for online signing</button></div></div>`;
       }
       async function esFillBox() { const c = clientById(mouId); const el = document.getElementById('mou-es'); if (c && el) el.innerHTML = await esBoxHtml(c); }
+      // what to do when the helper doesn't answer
+      function esDiag() {
+        const el = document.getElementById('es-diag'); if (!el) return;
+        el.innerHTML = `<div class="es-box" style="margin-top:6px;"><h4>The helper didn’t answer — let’s find out why</h4>
+          <div style="font-size:13.5px;">Tap <b>Open helper in a new tab</b> above and look at what Google shows:</div>
+          <ul class="es-steps">
+            <li><b>A short line starting with {"ok":true,"app":"ids-esign"</b> → the helper works. If it says <b>"keySet":false</b>, the key isn’t in the script: fix the ADMIN_KEY line, then <b>Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy</b>. Then tap Save &amp; test again.</li>
+            <li><b>A Google sign-in page</b>, or <b>“You need access” / “Sorry, unable to open the file”</b> → access is not public. In the script: <b>Deploy → Manage deployments → ✏️ Edit</b> → Execute as <b>Me</b>, Who has access <b>Anyone</b> (not “Anyone with Google account”) → Version <b>New version</b> → Deploy. The URL stays the same.</li>
+            <li><b>“Script function not found: doGet”</b> → the code wasn’t saved before deploying. Paste the helper again, press <b>Save (💾)</b>, then deploy a <b>New version</b>.</li>
+            <li><b>“Authorization is required”</b> → in the script editor press <b>Run</b> once (choose doGet), allow the permissions with the studio account, then deploy a New version.</li>
+          </ul></div>`;
+      }
       function renderEsignSettings() {
         const box = document.getElementById('esign-settings'); if (!box) return;
         const canManage = getCurrentPermissions().canManageTeam;
@@ -12373,11 +12385,13 @@ This MOU is subject to Pune jurisdiction.`
             <li><b>Deploy → New deployment</b> → type <b>Web app</b> → Execute as <b>Me</b>, Who has access <b>Anyone</b> → Deploy, and allow the permissions.</li>
             <li>Copy the <b>Web app URL</b> and paste it here:</li>
           </ol>
-          <div class="es-row"><input class="input" id="es-url" placeholder="https://script.google.com/macros/s/…/exec" value="${escapeHtml(es.url)}" style="flex:1 1 280px;" /><button type="button" class="btn btn-primary btn-sm" data-es-save>Save &amp; test</button></div>
+          <div class="es-row"><input class="input" id="es-url" placeholder="https://script.google.com/macros/s/…/exec" value="${escapeHtml(es.url)}" style="flex:1 1 280px;" /><button type="button" class="btn btn-primary btn-sm" data-es-save>Save &amp; test</button>${esScriptId(es.url) ? '<button type="button" class="btn btn-outline btn-sm" data-es-open>Open helper in a new tab</button>' : ''}</div>
+          <div id="es-diag"></div>
           <div class="hub-muted" style="font-size:12px;">Keep the key private — it lets the app create signing links and read signatures. Clients only ever see their own MOU.</div>`;
       }
       document.addEventListener('click', async e => {
         const t = e.target;
+        if (t.closest('[data-es-open]')) { window.open(ES().url, '_blank', 'noopener'); esDiag(); return; }
         if (t.closest('[data-es-setup]')) { closeModal('modal-mou'); switchTab('backup'); setTimeout(() => document.getElementById('esign-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 250); return; }
         if (t.closest('[data-es-copy-script]')) {
           let txt = ''; try { const r = await fetch(siteBase() + 'sign/apps-script.gs', { cache: 'no-store' }); if (r.ok) txt = await r.text(); } catch (err) { /* ignore */ }
@@ -12391,7 +12405,7 @@ This MOU is subject to Pune jurisdiction.`
           if (!esScriptId(url)) { showToast('That isn’t a Google Apps Script Web app URL — it looks like https://script.google.com/macros/s/…/exec'); return; }
           state.esign = Object.assign({}, state.esign, { url }); commitState();
           try { const r = await esCall('GET', {}); if (r && r.app === 'ids-esign') showToast(r.keySet ? 'Online signing is ready ✓' : 'Connected — but the key isn’t in the script yet (step 3), then deploy again'); else showToast('Saved, but the helper didn’t answer as expected'); }
-          catch (err) { showToast('Saved, but the helper didn’t answer — check “Who has access: Anyone” and deploy again'); }
+          catch (err) { renderEsignSettings(); esDiag(); return; }
           renderEsignSettings(); return;
         }
         if (!t.closest('#modal-mou')) return;
