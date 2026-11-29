@@ -5639,12 +5639,43 @@
       let pendingStorageData = null;
       let storageWriteTimer = null;
 
+      // Every record (lead, client, task, team member, estimate…) remembers when it was last changed on any device,
+      // so when two devices changed the same thing, the most recent change wins.
+      let recSnap = null;
+      const SKIP_STAMP = new Set(['activeTab', 'activeBoqClientId', 'activeClientId', 'hubTab', 'hubOpen', 'hubFilter', 'hubSearch', 'billFilter', 'leadSourceFilter', 'teamEditId', 'attView', 'leadViewMode', 'catalogDrawerOpen', 'catalogCategoryFilter', 'catalogTierView', 'catalogSegment', 'quickBoq', 'teamSel', 'leadSort', 'activeStaffEmail', 'boqSeparateRates']);
+      const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+      function recordsOf(data) {
+        const out = [];
+        Object.keys(data || {}).forEach(k => {
+          if (SKIP_STAMP.has(k)) return;
+          const v = data[k];
+          if (Array.isArray(v)) { v.forEach(r => { if (isObj(r) && r.id) out.push([k + '|' + r.id, r]); }); return; }
+          if (isObj(v)) {
+            const vals = Object.values(v);
+            if (vals.length && vals.every(isObj)) Object.keys(v).forEach(sk => out.push([k + '|' + sk, v[sk]]));
+            else out.push([k + '|', v]);
+          }
+        });
+        return out;
+      }
+      const recJson = r => { const m = r._mt; r._mt = undefined; const j = JSON.stringify(r); r._mt = m; if (m === undefined) delete r._mt; return j; };
+      function stampChanges(data, applying) {
+        const now = Date.now(); const next = new Map(); let edited = false;
+        recordsOf(data).forEach(([key, r]) => {
+          const j = r.bannerDataUrl !== undefined ? recJson(Object.assign({}, r, { bannerDataUrl: String(r.bannerDataUrl || '').length })) : recJson(r);
+          if (recSnap && !applying && recSnap.get(key) !== j) { r._mt = now; edited = true; }
+          next.set(key, j);
+        });
+        recSnap = next;
+        if (edited) { try { localStorage.setItem('ids_last_edit', String(now)); } catch (e) { /* ignore */ } }
+      }
       function flushStorageWrite() {
         clearTimeout(storageWriteTimer);
         storageWriteTimer = null;
         const data = pendingStorageData;
         pendingStorageData = null;
         if (!data) return;
+        try { stampChanges(data, typeof cloud !== 'undefined' && cloud.applying); } catch (e) { /* never block saving */ }
         memoryStorageFallback = JSON.parse(JSON.stringify(data));
         // The (possibly large) banner image is stored on its own so it can never crowd out your data
         const banner = (data.studioProfile && data.studioProfile.bannerDataUrl) || '';
@@ -9673,9 +9704,9 @@
                 ${state.teamEditId === sel.id ? `<form id="team-edit-form" class="team-edit" autocomplete="off">
                   <input class="input" name="name" required value="${escapeHtml(sel.name)}" placeholder="Full name" />
                   <input class="input" name="email" type="email" required value="${escapeHtml(sel.email)}" placeholder="Email" />
-                  <input class="input" name="username" required value="${escapeHtml(sel.username || '')}" placeholder="Username" autocapitalize="off" autocorrect="off" spellcheck="false" title="Sign-in name: letters, numbers, dot, dash" />
+                  <input class="input" name="username" required value="${escapeHtml(staffUser(sel))}" placeholder="Username" autocapitalize="off" autocorrect="off" spellcheck="false" title="Sign-in name: letters, numbers, dot, dash" />
                   <span style="display:flex; gap:6px;"><button type="submit" class="btn btn-primary btn-sm">Save</button><button type="button" class="btn btn-outline btn-sm" data-team-edit-cancel>Cancel</button></span>
-                </form>` : `<div style="min-width:0;"><div style="font-size:18px; font-weight:700;">${escapeHtml(sel.name)}${canManage ? ` <button type="button" class="wa-linkbtn" data-team-edit="${sel.id}" style="font-size:13px; font-weight:600;">Edit name &amp; email</button>` : ''}</div><div class="hub-muted" style="font-family:monospace; font-size:12.5px;">${escapeHtml(sel.email)}${sel.username ? ` · username <b>${escapeHtml(sel.username)}</b>` : ''}</div></div>`}
+                </form>` : `<div style="min-width:0;"><div style="font-size:18px; font-weight:700;">${escapeHtml(sel.name)}${canManage ? ` <button type="button" class="wa-linkbtn" data-team-edit="${sel.id}" style="font-size:13px; font-weight:600;">Edit name &amp; email</button>` : ''}</div><div class="hub-muted" style="font-family:monospace; font-size:12.5px;">${escapeHtml(sel.email)}${staffUser(sel) ? ` · username <b>${escapeHtml(staffUser(sel))}</b>` : ''}</div></div>`}
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                   ${isMe ? '' : `<button type="button" class="btn btn-outline btn-sm" data-switch-email="${escapeHtml(sel.email)}">${hasPw(sel) ? '🔒 ' : ''}Switch to ${escapeHtml(sel.name.split(' ')[0])}</button>`}
                   ${canManage || isMe ? `<button type="button" class="btn ${hasPw(sel) ? 'btn-outline' : 'btn-primary'} btn-sm" data-pin-set="${sel.id}">${hasPw(sel) ? '🔒 Change password' : 'Set password'}</button>` : ''}
@@ -9766,7 +9797,7 @@
         if (email !== st.email.toLowerCase() && state.staff.some(x => x !== st && x.email.toLowerCase() === email)) { showToast('Another team member already uses this email'); return; }
         const username = cleanUser(fd.get('username'));
         if (username.length < 3) { showToast('Username: at least 3 letters or numbers'); return; }
-        if (state.staff.some(x => x !== st && (x.username === username || x.email.toLowerCase() === username))) { showToast('Another team member already uses this username'); return; }
+        if (state.staff.some(x => x !== st && (staffUser(x) === username || x.email.toLowerCase() === username))) { showToast('Another team member already uses this username'); return; }
         st.username = username;
         const oldEmail = st.email;
         if (email !== oldEmail.toLowerCase()) {
@@ -10706,20 +10737,23 @@
       function hasPw(st) { return !!(st && (st.pwHash || st.pinHash)); }
       // usernames: short sign-in names (e.g. "girish"); every person gets one automatically, admin can change it
       const cleanUser = v => String(v || '').trim().toLowerCase().replace(/^@/, '').replace(/[^a-z0-9._-]/g, '');
-      function ensureUsernames() {
-        let changed = false; const used = new Set((state.staff || []).filter(x => x.username).map(x => x.username));
+      function autoUsers() {
+        const map = new Map(); const used = new Set((state.staff || []).filter(x => x.username).map(x => x.username));
         (state.staff || []).forEach(st => {
           if (st.username) return;
           const base = cleanUser(String(st.name || '').split(/\s+/)[0]) || cleanUser(String(st.email).split('@')[0]) || 'user';
           let u = base, n = 2; while (used.has(u)) u = base + n++;
-          st.username = u; used.add(u); changed = true;
+          map.set(st.id, u); used.add(u);
         });
-        if (changed) commitState();
+        return map;
       }
+      function staffUser(st) { return st ? (st.username || autoUsers().get(st.id) || '') : ''; }
+      function ensureUsernames() { /* usernames without a saved value are worked out by staffUser() */ }
       function findStaffLogin(id) {
         const v = String(id || '').trim().toLowerCase(); if (!v) return null;
         const list = state.staff || [];
-        return list.find(x => x.email.toLowerCase() === v) || list.find(x => x.username && x.username === cleanUser(v)) || null;
+        const u = cleanUser(v);
+        return list.find(x => x.email.toLowerCase() === v) || list.find(x => staffUser(x) === u) || null;
       }
       function pwFp(st) { return st ? String(st.pwHash || st.pinHash || '') : ''; }
       async function pwHashOf(email, pw) {
@@ -10773,8 +10807,8 @@
       }
       function unlockAs(st, noPw) {
         const remember = rememberPref();
-        writeSession({ email: st.email, user: st.username || '', fp: pwFp(st), at: Date.now(), last: Date.now(), noPw: !!noPw, remember });
-        try { if (remember) localStorage.setItem('ids_last_user', st.username || st.email); else localStorage.removeItem('ids_last_user'); } catch (e) { /* ignore */ }
+        writeSession({ email: st.email, user: staffUser(st), fp: pwFp(st), at: Date.now(), last: Date.now(), noPw: !!noPw, remember });
+        try { if (remember) localStorage.setItem('ids_last_user', staffUser(st) || st.email); else localStorage.removeItem('ids_last_user'); } catch (e) { /* ignore */ }
         state.activeStaffEmail = st.email;
         state.activeTab = 'dashboard'; // every sign-in starts on Home
         commitState();
@@ -15786,7 +15820,7 @@
       const isPlainObj = o => o !== null && typeof o === 'object' && !Array.isArray(o);
       const isIdArray = a => Array.isArray(a) && a.every(x => isPlainObj(x) && (typeof x.id === 'string' || typeof x.id === 'number'));
 
-      function mergeIdArrays(base, local, remote) {
+      function mergeIdArrays(base, local, remote, preferRemote) {
         const bMap = new Map((base || []).map(x => [x.id, x]));
         const lMap = new Map(local.map(x => [x.id, x]));
         const rMap = new Map(remote.map(x => [x.id, x]));
@@ -15794,7 +15828,7 @@
         const front = [];
         local.forEach(l => {
           const id = l.id;
-          if (rMap.has(id)) { out.push(merge3(bMap.get(id), l, rMap.get(id))); return; }
+          if (rMap.has(id)) { out.push(merge3(bMap.get(id), l, rMap.get(id), preferRemote)); return; }
           if (bMap.has(id)) { if (!jEq(l, bMap.get(id))) out.push(l); return; } // removed on another device unless edited here
           out.push(l); // added here
         });
@@ -15807,24 +15841,26 @@
         return front.concat(out);
       }
 
-      function merge3(base, local, remote) {
+      function merge3(base, local, remote, preferRemote) {
         if (jEq(local, remote)) return local;
         if (jEq(local, base)) return remote;
         if (jEq(remote, base)) return local;
-        if (isIdArray(local) && isIdArray(remote) && (base === undefined || isIdArray(base))) return mergeIdArrays(base, local, remote);
+        if (isIdArray(local) && isIdArray(remote) && (base === undefined || isIdArray(base))) return mergeIdArrays(base, local, remote, preferRemote);
         if (isPlainObj(local) && isPlainObj(remote)) {
+          // a record changed on both devices: the one edited most recently wins where they disagree
+          if (local._mt || remote._mt) preferRemote = (Number(remote._mt) || 0) > (Number(local._mt) || 0);
           const out = {};
           const b = isPlainObj(base) ? base : {};
           new Set([...Object.keys(local), ...Object.keys(remote)]).forEach(k => {
-            const v = merge3(b[k], local[k], remote[k]);
+            const v = merge3(b[k], local[k], remote[k], preferRemote);
             if (v !== undefined) out[k] = v;
           });
           return out;
         }
-        return local; // both devices changed the same value: the latest edit (this device) wins
+        return preferRemote ? remote : local; // both devices changed the same value: the most recent edit wins
       }
 
-      function mergeCloudData(baseJson, local, remote) {
+      function mergeCloudData(baseJson, local, remote, preferRemote) {
         let base;
         try { base = baseJson ? JSON.parse(baseJson) : undefined; } catch (e) { base = undefined; }
         // compare banner images by fingerprint
@@ -15832,7 +15868,7 @@
         const bR = remote.studioProfile && remote.studioProfile.bannerDataUrl || '';
         if (local.studioProfile) local.studioProfile.bannerDataUrl = bL ? hashStr(bL) : '';
         if (remote.studioProfile) remote.studioProfile.bannerDataUrl = bR ? hashStr(bR) : '';
-        const merged = merge3(base, local, remote);
+        const merged = merge3(base, local, remote, preferRemote);
         if (merged.studioProfile) {
           const m = merged.studioProfile.bannerDataUrl;
           merged.studioProfile.bannerDataUrl = m === (bL ? hashStr(bL) : '') ? bL : bR;
@@ -16026,7 +16062,10 @@
               try { localStorage.setItem('interior_dezign_pre_cloud_copy', localJson.length < 2500000 ? localJson : ''); } catch (e) { /* ignore */ }
               merged = remoteData;
             } else {
-              merged = mergeCloudData(cloud.base, JSON.parse(localJson), remoteData);
+              // no record stamps to go by → the copy saved most recently (Drive's time vs this device's last edit) wins
+              let lastEdit = 0; try { lastEdit = Number(localStorage.getItem('ids_last_edit')) || 0; } catch (e) { /* ignore */ }
+              const remoteTime = Date.parse(meta.modifiedTime || '') || 0;
+              merged = mergeCloudData(cloud.base, JSON.parse(localJson), remoteData, remoteTime > lastEdit);
             }
             const mergedJson = JSON.stringify(merged);
             if (mergedJson !== localJson) applyCloudData(merged);
