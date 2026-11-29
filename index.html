@@ -3709,6 +3709,17 @@
     html[data-theme="dark"]:not([data-skin="soft"]) .tb-search { background: #23251F !important; }
     html:not([data-skin="soft"]):not([data-theme="dark"]) :is(.input, .select, .textarea, .input-inline, .appx-text) { background-color: #F1EEE8; }
     html:not([data-skin="soft"]):not([data-theme="dark"]) .tb-search { background: #F1EEE8 !important; }
+
+    /* MOU */
+    .mou-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap:10px 14px; }
+    .mou-grid label { display:block; font-size:12px; color: var(--text-muted); margin-bottom:4px; }
+    .mou-grid .auto { font-size:11px; color: var(--text-light); margin-left:4px; }
+    .mou-grid .missing .input { box-shadow: 0 0 0 2px rgba(178, 69, 59, 0.35) !important; }
+    .mou-status { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:10px 14px; border-radius:14px; background: var(--bg-sunken); margin-bottom:14px; font-size:13.5px; }
+    .mou-chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 10px; }
+    .mou-chips button { border:0; background: var(--bg-sunken); color: var(--text-main); border-radius:999px; padding:4px 10px; font-size:12px; cursor:pointer; }
+    .mou-chips button:hover { background: var(--teal-soft, #DCEAE6); }
+    .mou-format-text { min-height: 360px; font-size: 13px; line-height: 1.55; }
 </style>
 </head>
 <body>
@@ -4743,6 +4754,18 @@
     <div class="modal-box modal-lg">
       <div class="modal-header"><h3 class="font-serif" style="font-size:22px; font-weight:700;" id="post-title">Post</h3><button class="btn btn-outline btn-sm" data-close-modal="modal-post">✕</button></div>
       <div id="post-body"></div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="modal-mou">
+    <div class="modal-box modal-lg">
+      <div class="modal-header"><h3 class="font-serif" style="font-size:22px; font-weight:700;" id="mou-title">MOU</h3><button class="btn btn-outline btn-sm" data-close-modal="modal-mou">✕</button></div>
+      <div id="mou-body"></div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="modal-mou-format">
+    <div class="modal-box modal-lg">
+      <div class="modal-header"><h3 class="font-serif" style="font-size:22px; font-weight:700;">MOU format</h3><button class="btn btn-outline btn-sm" data-close-modal="modal-mou-format">✕</button></div>
+      <div id="mou-format-body"></div>
     </div>
   </div>
   <div class="modal-backdrop" id="modal-archive">
@@ -7560,6 +7583,7 @@
               <button type="button" class="btn btn-outline btn-sm" data-hub-goto="tasks">+ Task</button>
               <button type="button" class="btn btn-outline btn-sm" data-hub-goto="notes">+ Site Note</button>
               ${c.driveUrl && safeHttpUrl(c.driveUrl) ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(safeHttpUrl(c.driveUrl))}" target="_blank" rel="noopener">Drive Folder ↗</a>` : ''}
+              <button type="button" class="btn btn-outline btn-sm" data-mou-open="${c.id}" title="MOU / agreement filled in with this client’s details">📝 MOU${c.mou && c.mou.signedAt ? ' ✓' : ''}</button>
               ${perms.canSeeMoney ? `<button type="button" class="btn btn-outline btn-sm" data-archive="${c.id}" title="ZIP with every PDF, an Excel workbook, photos and a master file">📦 Project archive</button>` : ''}
               ${perms.canEditClients ? `<button type="button" class="btn btn-danger-soft btn-sm" data-client-del="${c.id}" style="margin-left:auto;">Delete client</button>` : ''}
             </div>
@@ -12068,6 +12092,168 @@
         if (type === 'drop' && e.dataTransfer && e.dataTransfer.files.length) addLeadFiles(zone.dataset.leadFileDrop, e.dataTransfer.files);
       }, true));
 
+
+      // ===== MOU / agreement: one format, filled in for each client =====
+      const MOU_DEFAULT = {
+        title: 'MEMORANDUM OF UNDERSTANDING',
+        body: `This Memorandum of Understanding is made on {date} at Pune
+
+BETWEEN
+
+{studio_name}, {studio_address} (GSTIN {studio_gstin}), represented by {owner_name}, hereinafter called "the Designer"
+
+AND
+
+{client_name}, residing at {site_address}, Phone {client_phone}, hereinafter called "the Client".
+
+## 1. Scope of work
+The Designer shall carry out {project_scope} at {site_address} as per the approved estimate {estimate_no} ({option_title}) and the drawings approved by the Client.
+
+## 2. Contract value
+The total value of the work is {contract_value} ({contract_value_words}), inclusive of GST where stated in the estimate. Any additional work requested by the Client will be quoted and billed separately after written approval.
+
+## 3. Payment schedule
+{payment_schedule}
+
+## 4. Timeline
+Work will start on {start_date} and is expected to be handed over by {handover_date}, subject to timely payments, approvals and site access.
+
+## 5. Changes and approvals
+Any change in design, material or scope after design freeze will be treated as additional work. Approvals shared on WhatsApp or e-mail by the Client are treated as written approvals.
+
+## 6. Warranty
+Plywood and hardware carry the manufacturer's warranty. Workmanship is covered for 1 year from handover against manufacturing or installation defects.
+
+## 7. Jurisdiction
+This MOU is subject to Pune jurisdiction.`
+      };
+      // fields the app can fill in by itself
+      const MOU_FIELDS = [
+        ['client_name', 'Client name', c => c.name || ''],
+        ['client_phone', 'Client phone', c => c.phone || ''],
+        ['client_email', 'Client email', c => c.email || ''],
+        ['site_address', 'Site address', c => c.address || ''],
+        ['project_scope', 'Scope of work', c => c.scope || ''],
+        ['date', 'Date of MOU', () => fmtDay(getDateOffset(0))],
+        ['contract_value', 'Contract value', c => { const f = getClientFinance(c); return f.isApproved && f.contract ? formatINR(f.contract) : ''; }],
+        ['contract_value_words', 'Contract value in words', c => { const f = getClientFinance(c); return f.isApproved && f.contract ? rupeesInWords(f.contract) : ''; }],
+        ['payment_schedule', 'Payment schedule', c => { const f = getClientFinance(c); const base = msBase(c, f); return msList(c).map((m, k) => `${k + 1}. ${m.name} — ${fmtPct(m.pctNum)}%${base ? ` (${formatINR(base * m.pct)})` : ''}`).join('\n'); }],
+        ['estimate_no', 'Estimate no.', c => { const b = state.boqs[c.id]; return (b && b.estimateNo) || ''; }],
+        ['option_title', 'Approved option', c => { const f = getClientFinance(c); const b = state.boqs[c.id]; return f.isFinal ? 'Final estimate' : (b && b.approvedVersion && b.versions[b.approvedVersion] ? b.versions[b.approvedVersion].title || `Option ${b.approvedVersion}` : ''); }],
+        ['start_date', 'Start date', c => { const tl = (c.timeline || []).filter(x => x.start).sort((a, b) => a.start.localeCompare(b.start)); return tl.length ? fmtDay(tl[0].start) : ''; }],
+        ['handover_date', 'Handover date', c => { const tl = (c.timeline || []).filter(x => x.end).sort((a, b) => b.end.localeCompare(a.end)); return tl.length ? fmtDay(tl[0].end) : ''; }],
+        ['studio_name', 'Studio name', () => (state.studioProfile || {}).name || ''],
+        ['studio_address', 'Studio address', () => (state.studioProfile || {}).address || ''],
+        ['studio_gstin', 'Studio GSTIN', () => (state.studioProfile || {}).gstin || ''],
+        ['owner_name', 'Signing for the studio', () => { const a = (state.staff || []).find(x => x.role === 'Principal / Admin'); return a ? a.name : ''; }]
+      ];
+      const MOU_LONG = new Set(['payment_schedule', 'site_address', 'studio_address']);
+      function rupeesInWords(n) {
+        n = Math.round(Number(n) || 0); if (!n) return 'Zero rupees';
+        const a = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+        const t = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+        const two = x => x < 20 ? a[x] : t[Math.floor(x / 10)] + (x % 10 ? ' ' + a[x % 10] : '');
+        const three = x => (x >= 100 ? a[Math.floor(x / 100)] + ' Hundred' + (x % 100 ? ' ' : '') : '') + (x % 100 ? two(x % 100) : '');
+        const parts = []; const cr = Math.floor(n / 1e7); n %= 1e7; const lk = Math.floor(n / 1e5); n %= 1e5; const th = Math.floor(n / 1000); n %= 1000;
+        if (cr) parts.push(three(cr) + ' Crore'); if (lk) parts.push(two(lk) + ' Lakh'); if (th) parts.push(two(th) + ' Thousand'); if (n) parts.push(three(n));
+        return 'Rupees ' + parts.join(' ') + ' only';
+      }
+      const mouTpl = () => Object.assign({}, MOU_DEFAULT, state.mouTemplate || {});
+      const mouKeys = body => [...new Set([...String(body).matchAll(/\{([a-z0-9_]+)\}/gi)].map(m => m[1].toLowerCase()))];
+      const mouLabel = k => (MOU_FIELDS.find(f => f[0] === k) || [k, k.replace(/_/g, ' ').replace(/^./, x => x.toUpperCase())])[1];
+      function mouAuto(c, k) { const f = MOU_FIELDS.find(x => x[0] === k); try { return f ? String(f[2](c) || '') : ''; } catch (e) { return ''; } }
+      function mouValue(c, k) { const own = c.mou && c.mou.fields && c.mou.fields[k]; return own !== undefined && own !== '' ? own : mouAuto(c, k); }
+      function mouFill(text, c) { return String(text).replace(/\{([a-z0-9_]+)\}/gi, (m, k) => mouValue(c, k.toLowerCase()) || '____________'); }
+      function mouSpec(c) {
+        const tpl = mouTpl(); const blocks = [];
+        mouFill(tpl.body, c).split(/\n\s*\n/).forEach(chunk => {
+          const lines = chunk.split('\n');
+          while (lines.length && /^\s*##\s+/.test(lines[0])) { blocks.push({ type: 'heading', text: lines.shift().replace(/^\s*##\s+/, '').trim() }); }
+          const txt = lines.join('\n').trim(); if (txt) blocks.push({ type: 'text', text: txt, body: true });
+        });
+        const studio = (state.studioProfile || {}).name || 'Studio';
+        return { title: String(tpl.title || 'AGREEMENT').toUpperCase(), docTitle: `MOU — ${c.name}`, filename: `MOU_${arcSafe(c.name)}.html`,
+          info: { leftLabel: 'Client', leftName: c.name, leftSub: [mouValue(c, 'site_address'), c.phone].filter(Boolean).join(' · '), rightLabel: 'Agreement', rightLines: [mouValue(c, 'option_title') || 'Interior work', `Date: ${mouValue(c, 'date')}`, mouValue(c, 'contract_value') ? `Value: ${mouValue(c, 'contract_value')}` : ''].filter(Boolean) },
+          blocks, signatures: [`Client — ${c.name}`, `For ${studio}`] };
+      }
+      let mouId = null;
+      function renderMou() {
+        const c = clientById(mouId); const box = document.getElementById('mou-body'); if (!c || !box) return;
+        const canEdit = getCurrentPermissions().canEditClients; const canFormat = getCurrentPermissions().canManageTeam || canEdit;
+        const tpl = mouTpl(); const keys = mouKeys(tpl.body); const m = c.mou || {};
+        document.getElementById('mou-title').textContent = `MOU — ${c.name}`;
+        const missing = keys.filter(k => !mouValue(c, k));
+        box.innerHTML = `
+          <div class="mou-status">
+            <span>${m.signedAt ? `✅ <b>Signed</b> on ${escapeHtml(fmtDay(m.signedAt))}` : m.madeAt ? `📝 Made on ${escapeHtml(fmtDay(m.madeAt.slice(0, 10)))} · not signed yet` : '📝 Not made yet'}</span>
+            <span style="flex:1;"></span>
+            ${canEdit ? (m.signedAt ? '<button type="button" class="btn btn-outline btn-sm" data-mou-unsign>Mark not signed</button>' : '<button type="button" class="btn btn-outline btn-sm" data-mou-sign>Mark as signed</button>') : ''}
+          </div>
+          <div class="hub-muted" style="font-size:13px; margin-bottom:10px;">These details go into the MOU. They are filled in from the client, the approved estimate and your studio profile — change any of them for this client only.${missing.length ? ` <b style="color:var(--accent-rose);">${missing.length} still empty</b> (they print as a blank line).` : ''}</div>
+          <div class="mou-grid">${keys.map(k => { const auto = mouAuto(c, k); const own = m.fields && m.fields[k]; const v = mouValue(c, k); return `
+            <div class="${v ? '' : 'missing'}" ${MOU_LONG.has(k) ? 'style="grid-column:1/-1;"' : ''}><label>${escapeHtml(mouLabel(k))}${auto && own && own !== auto ? '<span class="auto">· changed for this client</span>' : ''}</label>
+            ${MOU_LONG.has(k) ? `<textarea class="textarea" rows="${k === 'payment_schedule' ? 4 : 2}" data-mou-f="${k}" ${canEdit ? '' : 'disabled'} placeholder="${escapeHtml(auto || 'Type it here')}">${escapeHtml(v)}</textarea>` : `<input class="input" data-mou-f="${k}" value="${escapeHtml(v)}" ${canEdit ? '' : 'disabled'} placeholder="${escapeHtml(auto || 'Type it here')}" />`}</div>`; }).join('')}</div>
+          <div class="modal-actions-row" style="margin-top:16px; flex-wrap:wrap;">
+            ${canFormat ? '<button type="button" class="btn btn-outline" data-mou-format>Edit MOU format</button>' : ''}
+            ${canEdit && m.fields && Object.keys(m.fields).length ? '<button type="button" class="btn btn-outline" data-mou-reset>Use automatic details again</button>' : ''}
+            <span style="flex:1;"></span>
+            ${c.phone ? '<button type="button" class="btn btn-wa" data-mou-wa>WhatsApp message</button>' : ''}
+            <button type="button" class="btn btn-primary" data-mou-make>Preview &amp; PDF</button>
+          </div>`;
+      }
+      function openMou(id) { mouId = id; renderMou(); openModal('modal-mou'); }
+      function renderMouFormat() {
+        const box = document.getElementById('mou-format-body'); const tpl = mouTpl();
+        box.innerHTML = `
+          <div class="hub-muted" style="font-size:13px;">Paste or type your MOU once. Put details that change in curly brackets — tap a field below to insert it. Start a line with <b>##</b> for a heading; leave an empty line between paragraphs. Any new <b>{field_name}</b> you invent becomes a box to fill in for each client.</div>
+          <label class="form-label" style="margin-top:12px;">Title</label>
+          <input class="input" id="mou-f-title" value="${escapeHtml(tpl.title)}" />
+          <div class="mou-chips">${MOU_FIELDS.map(([k, l]) => `<button type="button" data-mou-ins="${k}" title="${escapeHtml(l)}">{${k}}</button>`).join('')}</div>
+          <textarea class="textarea mou-format-text" id="mou-f-body" spellcheck="true">${escapeHtml(tpl.body)}</textarea>
+          <div class="modal-actions-row" style="margin-top:12px;">
+            <button type="button" class="btn btn-outline" data-mou-default>Load starter format</button>
+            <span style="flex:1;"></span>
+            <button type="button" class="btn btn-outline" data-close-modal="modal-mou-format">Cancel</button>
+            <button type="button" class="btn btn-primary" data-mou-save-format>Save format</button>
+          </div>`;
+      }
+      document.addEventListener('input', e => {
+        const f = e.target.closest && e.target.closest('[data-mou-f]'); if (!f) return;
+        const c = clientById(mouId); if (!c) return;
+        c.mou = c.mou || {}; c.mou.fields = c.mou.fields || {};
+        const k = f.dataset.mouF; const auto = mouAuto(c, k);
+        if (f.value === auto || (!f.value && !auto)) delete c.mou.fields[k]; else c.mou.fields[k] = f.value;
+        f.parentElement.classList.toggle('missing', !f.value);
+        commitState();
+      });
+      document.addEventListener('click', async e => {
+        const t = e.target;
+        const op = t.closest('[data-mou-open]'); if (op) { openMou(op.dataset.mouOpen); return; }
+        if (!t.closest('#modal-mou, #modal-mou-format')) return;
+        const c = clientById(mouId);
+        if (t.closest('[data-mou-make]') && c) {
+          c.mou = c.mou || {}; c.mou.madeAt = new Date().toISOString(); commitState();
+          closeModal('modal-mou'); openSpecPreview(mouSpec(c)); return;
+        }
+        if (t.closest('[data-mou-sign]') && c) { c.mou = c.mou || {}; c.mou.signedAt = getDateOffset(0); commitState(); renderMou(); try { renderClients(); } catch (err) { /* ignore */ } showToast('MOU marked as signed'); return; }
+        if (t.closest('[data-mou-unsign]') && c) { delete c.mou.signedAt; commitState(); renderMou(); try { renderClients(); } catch (err) { /* ignore */ } return; }
+        if (t.closest('[data-mou-reset]') && c) { if (!(await appConfirm('Use the automatic details again? The details you changed for this client are cleared.', { ok: 'Use automatic' }))) return; c.mou.fields = {}; commitState(); renderMou(); return; }
+        if (t.closest('[data-mou-wa]') && c) {
+          const msg = `Namaste ${firstNameOf(c.name || '')}, please find the MOU for your interior work at ${mouValue(c, 'site_address') || 'your home'}. Kindly go through it, sign and share a copy.\n– ${firstNameOf((getCurrentStaff() || {}).name || '')}, ${(state.studioProfile || {}).name || ''}`;
+          window.open(waLink(c.phone, msg), '_blank', 'noopener'); return;
+        }
+        if (t.closest('[data-mou-format]')) { renderMouFormat(); openModal('modal-mou-format'); return; }
+        const ins = t.closest('[data-mou-ins]');
+        if (ins) { const ta = document.getElementById('mou-f-body'); const tok = `{${ins.dataset.mouIns}}`; const a = ta.selectionStart || ta.value.length, b2 = ta.selectionEnd || a; ta.value = ta.value.slice(0, a) + tok + ta.value.slice(b2); ta.focus(); ta.selectionStart = ta.selectionEnd = a + tok.length; return; }
+        if (t.closest('[data-mou-default]')) { if (!(await appConfirm('Replace the text in the box with the starter MOU format?', { ok: 'Load starter' }))) return; document.getElementById('mou-f-title').value = MOU_DEFAULT.title; document.getElementById('mou-f-body').value = MOU_DEFAULT.body; return; }
+        if (t.closest('[data-mou-save-format]')) {
+          const title = document.getElementById('mou-f-title').value.trim(); const body = document.getElementById('mou-f-body').value;
+          if (!body.trim()) { showToast('The MOU text is empty'); return; }
+          state.mouTemplate = { title: title || 'AGREEMENT', body }; commitState();
+          closeModal('modal-mou-format'); if (mouId) renderMou(); showToast('MOU format saved — used for every client'); return;
+        }
+      });
+
       // ===== BOQ units (incl. trips) =====
       const BOQ_UNITS = ['sq ft', 'rft', 'nos', 'trips', 'lump sum'];
       document.addEventListener('change', e => {
@@ -14225,7 +14411,7 @@
                 const tick = (x, y) => { ctx.strokeStyle = '#0F7457'; ctx.lineWidth = px(0.55); ctx.beginPath(); ctx.moveTo(px(x + 0.7), px(y + 1.9)); ctx.lineTo(px(x + 1.5), px(y + 2.8)); ctx.lineTo(px(x + 3), px(y + 0.8)); ctx.stroke(); };
                 (spec.blocks || []).forEach(bl => {
                   if (bl.type === 'heading') { ensureSpace(14); curY += 2; drawText(bl.text, X, curY, { font: 'bold', sizePt: 10.5, color: '#A44A22' }); curY += 6.5; }
-                  if (bl.type === 'text') { String(bl.text || '').split('\n').forEach(par => wrapText(par, W, 8.3).forEach(ln => { ensureSpace(5); drawText(ln, X, curY, { sizePt: 8.3, color: '#57534E' }); curY += 3.9; })); curY += 2.5; }
+                  if (bl.type === 'text') { const bsz = bl.body ? 9.4 : 8.3, blh = bl.body ? 4.6 : 3.9; String(bl.text || '').split('\n').forEach(par => wrapText(par, W, bsz).forEach(ln => { ensureSpace(5.5); drawText(ln, X, curY, { sizePt: bsz, color: bl.body ? '#1C1917' : '#57534E' }); curY += blh; })); curY += bl.body ? 3.2 : 2.5; }
                   if (bl.type === 'totals') {
                     bl.rows.forEach(([label, val, o = {}]) => { ensureSpace(9); drawRoundRect(X, curY, W, 8.5, 0, o.fill || '#FFFFFF', '#D6D3D1'); drawText(label, X + W - 40, curY + 2.5, { font: o.bold ? 'bold' : 'normal', sizePt: o.bold ? 9 : 8.5, align: 'right' }); drawText(val, X + W - 2.5, curY + 2.3, { font: 'bold', sizePt: o.bold ? 10 : 8.6, color: o.color || '#1C1917', align: 'right' }); curY += 8.5; });
                     curY += 3;
@@ -19957,7 +20143,7 @@
               ${(i.rightLines || []).map((l, k) => `<div style="${k === 0 ? 'font-weight:700; margin-top:2px;' : ''}">${escapeHtml(l)}</div>`).join('')}</div></div>`);
         (spec.blocks || []).forEach(bl => {
           if (bl.type === 'heading') parts.push(`<h3 style="color:#A44A22; font-size:14px; margin:16px 0 6px;">${escapeHtml(bl.text)}</h3>`);
-          if (bl.type === 'text') parts.push(`<p style="font-size:12px; color:#57534E; white-space:pre-wrap; margin:8px 0;">${escapeHtml(bl.text)}</p>`);
+          if (bl.type === 'text') parts.push(`<p style="font-size:${bl.body ? '13px' : '12px'}; color:${bl.body ? '#1C1917' : '#57534E'}; line-height:${bl.body ? 1.6 : 1.45}; white-space:pre-wrap; margin:8px 0;">${escapeHtml(bl.text)}</p>`);
           if (bl.type === 'table') {
             parts.push(`<table><thead><tr>${bl.cols.map(c => `<th class="${c.align === 'right' ? 'right' : ''}" style="width:${Math.round(c.w / 1.86)}%">${escapeHtml(c.label)}</th>`).join('')}</tr></thead><tbody>
               ${bl.rows.map(r => r.group ? `<tr><td colspan="${bl.cols.length}" style="background:#FBF6F1; color:#7C3618; font-weight:700;">${escapeHtml(r.group)}</td></tr>` : `<tr${r.fill ? ` style="background:${r.fill}"` : ''}>${bl.cols.map((c, k) => {
