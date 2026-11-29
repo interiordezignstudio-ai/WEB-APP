@@ -3720,6 +3720,14 @@
     .mou-chips button { border:0; background: var(--bg-sunken); color: var(--text-main); border-radius:999px; padding:4px 10px; font-size:12px; cursor:pointer; }
     .mou-chips button:hover { background: var(--teal-soft, #DCEAE6); }
     .mou-format-text { min-height: 360px; font-size: 13px; line-height: 1.55; }
+
+    .es-box { border-radius: 16px; background: var(--bg-sunken); padding: 14px 16px; margin-top: 16px; }
+    .es-box h4 { font-family: var(--font-display); font-size: 16px; margin: 0 0 6px; }
+    .es-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+    .es-link { font-size: 12.5px; word-break: break-all; color: var(--text-muted); }
+    .es-sig { max-width: 220px; background: #FFF; border-radius: 10px; padding: 4px; margin-top: 8px; display: block; }
+    .es-steps { margin: 6px 0 0 18px; padding: 0; font-size: 13.5px; line-height: 1.6; }
+    .es-key { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; background: var(--bg-card); padding: 3px 8px; border-radius: 8px; word-break: break-all; }
 </style>
 </head>
 <body>
@@ -4550,6 +4558,10 @@
             <div class="card" style="display:flex; flex-direction:column; gap:10px;" id="ios-rem-card">
               <h3 style="font-size:16px; font-weight:700;">iPhone / iPad Reminders</h3>
               <div id="ios-rem-settings"></div>
+            </div>
+            <div class="card" style="display:flex; flex-direction:column; gap:10px;" id="esign-card">
+              <h3 style="font-size:16px; font-weight:700;">Online MOU signing</h3>
+              <div id="esign-settings"></div>
             </div>
 
           </div>
@@ -12189,7 +12201,8 @@ This MOU is subject to Pune jurisdiction.`
             <span style="flex:1;"></span>
             ${canEdit ? (m.signedAt ? '<button type="button" class="btn btn-outline btn-sm" data-mou-unsign>Mark not signed</button>' : '<button type="button" class="btn btn-outline btn-sm" data-mou-sign>Mark as signed</button>') : ''}
           </div>
-          <div class="hub-muted" style="font-size:13px; margin-bottom:10px;">These details go into the MOU. They are filled in from the client, the approved estimate and your studio profile — change any of them for this client only.${missing.length ? ` <b style="color:var(--accent-rose);">${missing.length} still empty</b> (they print as a blank line).` : ''}</div>
+          <div id="mou-es"></div>
+          <div class="hub-muted" style="font-size:13px; margin:14px 0 10px;">These details go into the MOU. They are filled in from the client, the approved estimate and your studio profile — change any of them for this client only.${missing.length ? ` <b style="color:var(--accent-rose);">${missing.length} still empty</b> (they print as a blank line).` : ''}</div>
           <div class="mou-grid">${keys.map(k => { const auto = mouAuto(c, k); const own = m.fields && m.fields[k]; const v = mouValue(c, k); return `
             <div class="${v ? '' : 'missing'}" ${MOU_LONG.has(k) ? 'style="grid-column:1/-1;"' : ''}><label>${escapeHtml(mouLabel(k))}${auto && own && own !== auto ? '<span class="auto">· changed for this client</span>' : ''}</label>
             ${MOU_LONG.has(k) ? `<textarea class="textarea" rows="${k === 'payment_schedule' ? 4 : 2}" data-mou-f="${k}" ${canEdit ? '' : 'disabled'} placeholder="${escapeHtml(auto || 'Type it here')}">${escapeHtml(v)}</textarea>` : `<input class="input" data-mou-f="${k}" value="${escapeHtml(v)}" ${canEdit ? '' : 'disabled'} placeholder="${escapeHtml(auto || 'Type it here')}" />`}</div>`; }).join('')}</div>
@@ -12200,6 +12213,7 @@ This MOU is subject to Pune jurisdiction.`
             ${c.phone ? '<button type="button" class="btn btn-wa" data-mou-wa>WhatsApp message</button>' : ''}
             <button type="button" class="btn btn-primary" data-mou-make>Preview &amp; PDF</button>
           </div>`;
+        if (typeof esFillBox === 'function') { esFillBox(); if (c.mou && c.mou.esign && !c.mou.esign.signed && !c.mou.esign.cancelled) esCheck(true); }
       }
       function openMou(id) { mouId = id; renderMou(); openModal('modal-mou'); }
       function renderMouFormat() {
@@ -12252,6 +12266,142 @@ This MOU is subject to Pune jurisdiction.`
           state.mouTemplate = { title: title || 'AGREEMENT', body }; commitState();
           closeModal('modal-mou-format'); if (mouId) renderMou(); showToast('MOU format saved — used for every client'); return;
         }
+      });
+
+
+      // ===== Online MOU signing (free sign-by-link, helper runs on the studio's own Google account) =====
+      const ES = () => Object.assign({ url: '', key: '' }, state.esign || {});
+      const esScriptId = u => { const m = String(u || '').match(/^https:\/\/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]{20,120})\/exec\/?$/); return m ? m[1] : ''; };
+      const esReady = () => !!(esScriptId(ES().url) && ES().key);
+      async function sha256Hex(text) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+      const esCanon = doc => JSON.stringify({ t: doc.title, c: (doc.client || {}).name, s: (doc.studio || {}).name, b: doc.blocks });
+      async function esCall(method, params) {
+        const url = ES().url;
+        if (method === 'GET') { const r = await fetch(url + '?' + new URLSearchParams(params).toString()); return r.json(); }
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(params) });
+        return r.json();
+      }
+      function esLink(c) { const e = c.mou && c.mou.esign; return e && e.id ? `${siteBase()}sign/?id=${e.id}&s=${esScriptId(ES().url)}` : ''; }
+      async function esDocFor(c) {
+        const sp = mouSpec(c);
+        const blocks = sp.blocks.map(b => ({ type: b.type === 'heading' ? 'heading' : 'text', text: b.text }));
+        const logo = (document.querySelector('.sidebar-brand .brand-logo img') || {}).src || '';
+        const digits = String(c.phone || '').replace(/\D/g, '');
+        const doc = { title: sp.title, date: mouValue(c, 'date'), studio: { name: (state.studioProfile || {}).name || '', address: (state.studioProfile || {}).address || '', gstin: (state.studioProfile || {}).gstin || '', logo: logo.length < 60000 ? logo : '' }, client: { name: c.name }, blocks };
+        doc.hash = await sha256Hex(esCanon(doc));
+        return { doc, last4: digits.length >= 4 ? digits.slice(-4) : '' };
+      }
+      async function esSend(c) {
+        if (!esReady()) { showToast('Set up online signing first (Sync & Backup → Online MOU signing)'); return; }
+        try {
+          const { doc, last4 } = await esDocFor(c);
+          if (last4) { // mobile check: only a salted fingerprint of the last 4 digits travels, never the number
+            const salt = [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, '0')).join('');
+            doc.client = { name: c.name, p4salt: salt, p4: await sha256Hex(last4 + '|' + salt) };
+          }
+          const fin = await esCall('POST', { a: 'create', k: ES().key, doc });
+          if (!fin.ok) { showToast(fin.error === 'key' ? 'The key in the Google script doesn’t match the app — check Online MOU signing setup' : (fin.error || 'Could not create the signing link')); return; }
+          c.mou = c.mou || {};
+          c.mou.esign = { id: fin.id, hash: doc.hash, doc: { title: doc.title, blocks: doc.blocks, date: doc.date }, sentAt: new Date().toISOString(), sentBy: state.activeStaffEmail };
+          commitState(); renderMou();
+          const link = esLink(c);
+          const msg = `Namaste ${firstNameOf(c.name || '')}, please read and sign the MOU for your interior work here:\n${link}\nIt takes about 2 minutes on your phone — no printing needed.\n– ${firstNameOf((getCurrentStaff() || {}).name || '')}, ${(state.studioProfile || {}).name || ''}`;
+          if (c.phone) window.open(waLink(c.phone, msg), '_blank', 'noopener');
+          else { try { await navigator.clipboard.writeText(link); showToast('Signing link copied — the client has no phone number saved'); } catch (err) { window.prompt('Copy this signing link', link); } }
+        } catch (err) { showToast('No connection to the signing helper — check the Web app URL in Sync & Backup'); }
+      }
+      let esChecking = false;
+      async function esCheck(quiet) {
+        if (!esReady() || esChecking || !navigator.onLine) return;
+        const pend = (state.clients || []).filter(c => c.mou && c.mou.esign && c.mou.esign.id && !c.mou.esign.signed && !c.mou.esign.cancelled);
+        if (!pend.length) return;
+        esChecking = true;
+        try {
+          const res = await esCall('GET', { a: 'status', k: ES().key, ids: pend.map(c => c.mou.esign.id).join(',') });
+          if (!res.ok) { if (!quiet) showToast('Could not check signatures — check the key in Online MOU signing'); return; }
+          let n = 0;
+          pend.forEach(c => { const sg = res.sigs && res.sigs[c.mou.esign.id]; if (sg && sg.hash === c.mou.esign.hash) { c.mou.esign.signed = sg; c.mou.signedAt = String(sg.at).slice(0, 10); n++; } });
+          if (n) { commitState(); try { renderClients(); } catch (e) { /* ignore */ } if (mouId && document.getElementById('modal-mou').classList.contains('open')) renderMou(); showToast(n === 1 ? `${pend.find(c => c.mou.esign.signed).name} signed the MOU ✓` : `${n} MOUs signed ✓`); }
+          else if (!quiet) showToast('Not signed yet');
+        } catch (e) { if (!quiet) showToast('No connection to the signing helper'); }
+        finally { esChecking = false; }
+      }
+      setInterval(() => { try { if (!appLocked()) esCheck(true); } catch (e) { /* ignore */ } }, 5 * 60000);
+      setTimeout(() => { try { if (!appLocked()) esCheck(true); } catch (e) { /* ignore */ } }, 8000);
+      const esWhen = iso => { try { return new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' IST'; } catch (e) { return iso; } };
+      function esSignedSpec(c) {
+        const e = c.mou.esign; const sg = e.signed; const base = mouSpec(c);
+        const blocks = (e.doc && e.doc.blocks ? e.doc.blocks.map(b => b.type === 'heading' ? { type: 'heading', text: b.text } : { type: 'text', text: b.text, body: true }) : base.blocks).slice();
+        blocks.push({ type: 'heading', text: 'Electronic signature record' });
+        blocks.push({ type: 'table', cols: [{ label: 'Client signature', w: 60, type: 'img' }, { label: 'Details', w: 126 }], imgH: 22, rows: [{ cells: [sg.sig, { main: `Signed by ${sg.name}`, sub: `${esWhen(sg.at)} · consent “I have read this MOU and I agree to it” ticked${sg.phoneCheck ? ' · mobile number check passed' : ''}` }] }] });
+        blocks.push({ type: 'table', cols: [{ label: 'Record', w: 46 }, { label: 'Value', w: 140 }], rows: [
+          { cells: ['Document fingerprint (SHA-256)', e.hash] },
+          { cells: ['Signing link ID', e.id] },
+          { cells: ['Sent on', esWhen(e.sentAt)] },
+          { cells: ['Signed on (server time)', esWhen(sg.at)] },
+          { cells: ['Device', String(sg.ua || '').slice(0, 140)] }
+        ] });
+        blocks.push({ type: 'text', text: 'This MOU was signed electronically under the Information Technology Act, 2000. The fingerprint above identifies the exact text that was signed; any change to the text gives a different fingerprint.' });
+        return Object.assign({}, base, { docTitle: `MOU (signed) — ${c.name}`, filename: `MOU_signed_${arcSafe(c.name)}.html`, blocks, signatures: [`Client — ${sg.name} (signed electronically)`, `For ${(state.studioProfile || {}).name || 'Studio'}`] });
+      }
+      async function esBoxHtml(c) {
+        const e = c.mou && c.mou.esign;
+        if (!esReady()) return `<div class="es-box"><h4>Sign online — no paper</h4><div class="hub-muted" style="font-size:13px;">Send the client a link on WhatsApp; they read and sign on their phone. One-time setup takes about 5 minutes.</div><div class="es-row"><button type="button" class="btn btn-outline btn-sm" data-es-setup>Set up online signing</button></div></div>`;
+        if (e && e.signed) return `<div class="es-box"><h4>✅ Signed online</h4><div style="font-size:13.5px;">by <b>${escapeHtml(e.signed.name)}</b> on ${escapeHtml(esWhen(e.signed.at))}</div><img class="es-sig" src="${escapeHtml(e.signed.sig)}" alt="Client signature" /><div class="es-row"><button type="button" class="btn btn-primary btn-sm" data-es-pdf>Signed PDF</button></div></div>`;
+        if (e && e.id && !e.cancelled) {
+          let changed = false; try { const { doc } = await esDocFor(c); changed = doc.hash !== e.hash; } catch (err) { /* ignore */ }
+          return `<div class="es-box"><h4>⏳ Waiting for the client to sign</h4><div class="hub-muted" style="font-size:13px;">Sent ${escapeHtml(esWhen(e.sentAt))}. The app checks every few minutes.</div>
+            ${changed ? '<div style="color:var(--accent-rose); font-size:13px; margin-top:6px;"><b>The MOU details changed after you sent it.</b> Send a new link so the client signs the latest version.</div>' : ''}
+            <div class="es-link" style="margin-top:6px;">${escapeHtml(esLink(c))}</div>
+            <div class="es-row">${c.phone ? '<button type="button" class="btn btn-outline btn-sm" data-es-wa>WhatsApp link again</button>' : ''}<button type="button" class="btn btn-outline btn-sm" data-es-copy>Copy link</button><button type="button" class="btn btn-outline btn-sm" data-es-check>Check now</button>${changed ? '<button type="button" class="btn btn-primary btn-sm" data-es-send>Send new link</button>' : ''}<button type="button" class="btn btn-danger-soft btn-sm" data-es-cancel>Cancel link</button></div></div>`;
+        }
+        return `<div class="es-box"><h4>Sign online — no paper</h4><div class="hub-muted" style="font-size:13px;">The client gets a link on WhatsApp, reads the MOU on their phone, checks the last 4 digits of their mobile, ticks “I agree” and signs with a finger. You get the signed PDF here.</div><div class="es-row"><button type="button" class="btn btn-primary btn-sm" data-es-send>Send for online signing</button></div></div>`;
+      }
+      async function esFillBox() { const c = clientById(mouId); const el = document.getElementById('mou-es'); if (c && el) el.innerHTML = await esBoxHtml(c); }
+      function renderEsignSettings() {
+        const box = document.getElementById('esign-settings'); if (!box) return;
+        const canManage = getCurrentPermissions().canManageTeam;
+        if (!canManage) { box.innerHTML = '<div class="hub-muted" style="font-size:13px;">Only an admin can set this up.</div>'; return; }
+        if (!ES().key) { state.esign = Object.assign({}, state.esign, { key: [...crypto.getRandomValues(new Uint8Array(18))].map(b => b.toString(16).padStart(2, '0')).join('') }); commitState(); }
+        const es = ES();
+        box.innerHTML = `
+          <div class="hub-muted" style="font-size:13px;">Clients sign the MOU on their phone from a WhatsApp link — no paper. A small free helper runs on your studio Google account and keeps the signatures in a Drive folder called “IDS MOU e-sign”. ${esReady() ? '<b style="color:var(--accent-emerald);">✓ Set up</b>' : ''}</div>
+          <ol class="es-steps">
+            <li>Open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a> with the <b>studio Google account</b> → a new project opens.</li>
+            <li>Delete what’s there and paste the helper: <button type="button" class="btn btn-outline btn-sm" data-es-copy-script>Copy helper script</button></li>
+            <li>In the script, replace <b>PASTE-YOUR-KEY</b> with your key: <span class="es-key">${escapeHtml(es.key)}</span> <button type="button" class="btn btn-outline btn-sm" data-copy-text="${escapeHtml(es.key)}">Copy key</button></li>
+            <li><b>Deploy → New deployment</b> → type <b>Web app</b> → Execute as <b>Me</b>, Who has access <b>Anyone</b> → Deploy, and allow the permissions.</li>
+            <li>Copy the <b>Web app URL</b> and paste it here:</li>
+          </ol>
+          <div class="es-row"><input class="input" id="es-url" placeholder="https://script.google.com/macros/s/…/exec" value="${escapeHtml(es.url)}" style="flex:1 1 280px;" /><button type="button" class="btn btn-primary btn-sm" data-es-save>Save &amp; test</button></div>
+          <div class="hub-muted" style="font-size:12px;">Keep the key private — it lets the app create signing links and read signatures. Clients only ever see their own MOU.</div>`;
+      }
+      document.addEventListener('click', async e => {
+        const t = e.target;
+        if (t.closest('[data-es-setup]')) { closeModal('modal-mou'); switchTab('backup'); setTimeout(() => document.getElementById('esign-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 250); return; }
+        if (t.closest('[data-es-copy-script]')) {
+          let txt = ''; try { const r = await fetch(siteBase() + 'sign/apps-script.gs', { cache: 'no-store' }); if (r.ok) txt = await r.text(); } catch (err) { /* ignore */ }
+          if (!txt) { window.open('https://github.com/' + ghRepo().owner + '/' + ghRepo().repo + '/blob/main/sign/apps-script.gs', '_blank', 'noopener'); showToast('Opened the helper script — copy it from there'); return; }
+          txt = txt.replace("const ADMIN_KEY = 'PASTE-YOUR-KEY';", `const ADMIN_KEY = '${ES().key}';`);
+          try { await navigator.clipboard.writeText(txt); showToast('Helper script copied — your key is already in it, so you can skip step 3'); } catch (err) { window.prompt('Copy the helper script', txt); }
+          return;
+        }
+        if (t.closest('[data-es-save]')) {
+          const url = (document.getElementById('es-url').value || '').trim();
+          if (!esScriptId(url)) { showToast('That isn’t a Google Apps Script Web app URL — it looks like https://script.google.com/macros/s/…/exec'); return; }
+          state.esign = Object.assign({}, state.esign, { url }); commitState();
+          try { const r = await esCall('GET', {}); if (r && r.app === 'ids-esign') showToast(r.keySet ? 'Online signing is ready ✓' : 'Connected — but the key isn’t in the script yet (step 3), then deploy again'); else showToast('Saved, but the helper didn’t answer as expected'); }
+          catch (err) { showToast('Saved, but the helper didn’t answer — check “Who has access: Anyone” and deploy again'); }
+          renderEsignSettings(); return;
+        }
+        if (!t.closest('#modal-mou')) return;
+        const c = clientById(mouId); if (!c) return;
+        if (t.closest('[data-es-send]')) { const b = t.closest('[data-es-send]'); b.disabled = true; b.textContent = 'Creating link…'; await esSend(c); esFillBox(); return; }
+        if (t.closest('[data-es-copy]')) { const l = esLink(c); try { await navigator.clipboard.writeText(l); showToast('Signing link copied'); } catch (err) { window.prompt('Copy this link', l); } return; }
+        if (t.closest('[data-es-wa]')) { window.open(waLink(c.phone, `Namaste ${firstNameOf(c.name || '')}, here is the link to sign your MOU:\n${esLink(c)}`), '_blank', 'noopener'); return; }
+        if (t.closest('[data-es-check]')) { await esCheck(false); esFillBox(); return; }
+        if (t.closest('[data-es-cancel]')) { if (!(await appConfirm('Cancel this signing link? The client won’t be able to sign with it any more.', { ok: 'Cancel link' }))) return; try { await esCall('POST', { a: 'cancel', k: ES().key, id: c.mou.esign.id }); } catch (err) { /* offline: still cancel here */ } c.mou.esign.cancelled = new Date().toISOString(); commitState(); esFillBox(); showToast('Signing link cancelled'); return; }
+        if (t.closest('[data-es-pdf]')) { closeModal('modal-mou'); openSpecPreview(esSignedSpec(c)); return; }
       });
 
       // ===== BOQ units (incl. trips) =====
@@ -15684,6 +15834,7 @@ This MOU is subject to Pune jurisdiction.`
         if (state.activeTab === 'backup' && typeof renderCloudSettings === 'function') renderCloudSettings();
         if (state.activeTab === 'backup' && typeof renderLeadAlertSettings === 'function') renderLeadAlertSettings();
         if (state.activeTab === 'backup' && typeof renderIosRemSettings === 'function') renderIosRemSettings();
+        if (state.activeTab === 'backup' && typeof renderEsignSettings === 'function') renderEsignSettings();
         if (state.activeTab === 'leads' && typeof leadPopQueue !== 'undefined' && !leadPopQueue.length) document.title = BASE_TITLE;
       }
 
