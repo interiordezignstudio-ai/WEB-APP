@@ -3728,6 +3728,13 @@
     .es-sig { max-width: 220px; background: #FFF; border-radius: 10px; padding: 4px; margin-top: 8px; display: block; }
     .es-steps { margin: 6px 0 0 18px; padding: 0; font-size: 13.5px; line-height: 1.6; }
     .es-key { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; background: var(--bg-card); padding: 3px 8px; border-radius: 8px; word-break: break-all; }
+
+    .feed-row { display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; padding:12px 14px; border-radius:16px; background: var(--bg-sunken); }
+    .feed-row + .feed-row { margin-top:8px; }
+    .feed-row .meta { flex:1 1 260px; min-width:0; }
+    .feed-row .meta strong { display:block; overflow-wrap:anywhere; }
+    .feed-row .acts { display:flex; gap:6px; flex-wrap:wrap; }
+    .feed-paused { opacity:.65; }
 </style>
 </head>
 <body>
@@ -4550,6 +4557,10 @@
             <div class="card" style="display:flex; flex-direction:column; gap:12px;">
               <h3 style="font-size:16px; font-weight:700;">Meta (Facebook / Instagram) leads</h3>
               <div id="meta-settings"></div>
+            </div>
+            <div class="card" style="display:flex; flex-direction:column; gap:12px;" id="feeds-card">
+              <h3 style="font-size:16px; font-weight:700;">Purchased lead sheets</h3>
+              <div id="feeds-settings"></div>
             </div>
             <div class="card" style="display:flex; flex-direction:column; gap:10px;">
               <h3 style="font-size:16px; font-weight:700;">Alerts &amp; notifications</h3>
@@ -12418,6 +12429,100 @@ This MOU is subject to Pune jurisdiction.`
         if (t.closest('[data-es-pdf]')) { closeModal('modal-mou'); openSpecPreview(esSignedSpec(c)); return; }
       });
 
+
+      // ===== Linked Google Sheets for purchased leads: new rows come into Leads by themselves =====
+      const normLeadName = n => String(n || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      function feedRowKey(get) {
+        const p10 = String(get('phone') || '').replace(/\D/g, '').slice(-10);
+        if (p10.length >= 8) return 'p:' + p10;
+        const nm = normLeadName(get('name') || [get('first'), get('last')].filter(Boolean).join(' '));
+        return nm ? 'n:' + nm : '';
+      }
+      function feedKeysOf(header, rows, mapping) {
+        const { idx } = resolveMetaColumns(header, mapping);
+        return rows.map(r => feedRowKey(k => (idx[k] >= 0 ? cleanCell(r[idx[k]]).replace(/^p:\s*/i, '') : ''))).filter(Boolean);
+      }
+      const feedKeyOfLead = l => { const p10 = String(l.phone || '').replace(/\D/g, '').slice(-10); return p10.length >= 8 ? 'p:' + p10 : 'n:' + normLeadName(l.name); };
+      // same id on every device, so two devices checking at once can't create the lead twice
+      const feedLeadId = (feed, key) => 'pl_' + hashStr(feed.id + '|' + key).replace(/[^a-z0-9]/gi, '');
+      const feedChecks = {};
+      async function importLeadFeed(feed, opts = {}) {
+        if (!feed || !feed.sheetId) return 0;
+        const res = await gApi(`${SHEETS}/${feed.sheetId}/values/${metaSheetRange(feed.tab)}`);
+        const raw = ((res && res.values) || []).map(r => r.map(cleanCell));
+        const nonEmpty = raw.filter(r => r.some(c => c));
+        feedChecks[feed.id] = { at: Date.now(), rows: 0, problem: '' };
+        if (!nonEmpty.length) { if (opts.manual) showToast(`“${feed.title}” is empty`); renderFeedSettings(); return 0; }
+        const h = findHeaderRow(nonEmpty);
+        const header = (nonEmpty[h] || []).map((c, i) => c || `Column ${i + 1}`);
+        const rows = nonEmpty.slice(h + 1);
+        const { idx } = resolveMetaColumns(header, feed.mapping);
+        feedChecks[feed.id].rows = rows.length;
+        if (idx.name < 0 && idx.phone < 0) { feedChecks[feed.id].problem = 'The Name and Phone columns were not found — the column headings in the sheet may have changed. Unlink it and link it again.'; renderFeedSettings(); if (opts.manual) showToast(feedChecks[feed.id].problem); return 0; }
+        const known = new Set(feed.keys || []);
+        const fresh = rows.filter(r => { const k = feedRowKey(kk => (idx[kk] >= 0 ? cleanCell(r[idx[kk]]).replace(/^p:\s*/i, '') : '')); return k && !known.has(k); });
+        if (!fresh.length) { if (opts.manual) showToast(`No new rows in “${feed.title}”`); renderFeedSettings(); return 0; }
+        const job = { header, rows: fresh, mapping: feed.mapping, source: feed.source, batch: feed.batch, owner: feed.owner || defaultLeadOwner(), followup: getDateOffset(0), fileName: feed.title };
+        const out = buildImportLeads(job);
+        const have = new Set((state.leads || []).map(l => l.id));
+        const added = out.leads.map(l => Object.assign(l, { id: feedLeadId(feed, feedKeyOfLead(l)), feedId: feed.id, notes: String(l.notes || '').replace(`Imported from ${feed.title}`, `From linked sheet “${feed.title}”`) })).filter(l => !have.has(l.id));
+        feed.keys = Array.from(new Set((feed.keys || []).concat(feedKeysOf(header, fresh, feed.mapping)))).slice(-20000);
+        if (added.length) {
+          state.leads = added.concat(state.leads);
+          commitState(); renderAll();
+          notifyNewLeads(added, 'sheet');
+          if (opts.manual) showToast(`${added.length} new lead${added.length === 1 ? '' : 's'} from “${feed.title}”`);
+        } else { commitState(); if (opts.manual) showToast(`No new leads — the new rows are already in Leads`); }
+        renderFeedSettings();
+        return added.length;
+      }
+      let feedBusy = false;
+      async function checkLeadFeeds(manual) {
+        const feeds = (state.leadFeeds || []).filter(f => f.active !== false);
+        if (!feeds.length || feedBusy) return;
+        if (!(cloudEnabled() && cloud.token)) { if (manual) showToast('Connect Google Drive first (Sync & Backup)'); return; }
+        if (typeof appLocked === 'function' && appLocked()) return;
+        feedBusy = true;
+        try {
+          if (manual) await getCloudToken(true);
+          for (const f of feeds) {
+            try { await importLeadFeed(f, { manual }); }
+            catch (err) { feedChecks[f.id] = { at: Date.now(), problem: err.code === 403 || err.code === 404 ? 'Can’t open this sheet — it must stay in (or shared with) the studio Google account.' : (err.message || 'Could not read the sheet') }; if (manual) showToast(feedChecks[f.id].problem); }
+          }
+        } finally { feedBusy = false; renderFeedSettings(); }
+      }
+      setInterval(() => { try { checkLeadFeeds(false); } catch (e) { /* ignore */ } }, 120000); // every 2 minutes, like Meta leads
+      setTimeout(() => { try { checkLeadFeeds(false); } catch (e) { /* ignore */ } }, 15000);
+      function renderFeedSettings() {
+        const box = document.getElementById('feeds-settings'); if (!box) return;
+        const canEdit = getCurrentPermissions().canEditLeads;
+        const feeds = state.leadFeeds || [];
+        const connected = cloudEnabled() && cloud.token;
+        const ago = t => { if (!t) return 'not checked yet on this device'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'checked just now' : `checked ${m} min ago`; };
+        box.innerHTML = `
+          <div class="hub-muted" style="font-size:13px;">Link the Google Sheet where your purchased leads arrive (from 99acres, NoBroker, a lead seller…). New rows come into <b>Leads</b> by themselves, tagged with the seller’s name, and numbers already in Leads are skipped.</div>
+          ${!connected ? '<div class="cloud-note">Connect Google Drive first (above) — the sheet is read with the studio Google account.</div>' : ''}
+          ${feeds.map(f => { const n = (state.leads || []).filter(l => l.feedId === f.id || (l.importBatch === f.batch && l.source === f.source)).length; const ck = feedChecks[f.id] || {}; return `
+            <div class="feed-row${f.active === false ? ' feed-paused' : ''}">
+              <div class="meta"><strong>${escapeHtml(f.title)}${f.tab ? ` <span class="hub-muted" style="font-weight:500;">· ${escapeHtml(f.tab)}</span>` : ''}</strong>
+                <div class="hub-muted" style="font-size:12.5px;">Source <b>${escapeHtml(f.source)}</b> · list <b>${escapeHtml(f.batch)}</b> · ${n} lead${n === 1 ? '' : 's'} in the app · ${f.active === false ? 'paused' : escapeHtml(ago(ck.at))}</div>
+                ${ck.problem ? `<div style="color:var(--accent-rose); font-size:12.5px; margin-top:4px;">${escapeHtml(ck.problem)}</div>` : ''}
+                <div style="margin-top:4px; font-size:12.5px;"><a href="https://docs.google.com/spreadsheets/d/${escapeHtml(f.sheetId)}/edit" target="_blank" rel="noopener">Open sheet ↗</a></div></div>
+              ${canEdit ? `<div class="acts">${f.active === false ? `<button type="button" class="btn btn-outline btn-sm" data-feed-act="resume" data-feed="${f.id}">Resume</button>` : `<button type="button" class="btn btn-outline btn-sm" data-feed-act="check" data-feed="${f.id}">Check now</button><button type="button" class="btn btn-outline btn-sm" data-feed-act="pause" data-feed="${f.id}">Pause</button>`}<button type="button" class="btn btn-danger-soft btn-sm" data-feed-act="unlink" data-feed="${f.id}">Unlink</button></div>` : ''}
+            </div>`; }).join('')}
+          ${canEdit ? `<div><button type="button" class="btn btn-${feeds.length ? 'outline' : 'primary'} btn-sm" data-feed-act="add" ${connected ? '' : 'disabled'}>+ Link a Google Sheet</button></div>` : ''}`;
+      }
+      document.addEventListener('click', async e => {
+        const b = e.target.closest('[data-feed-act]'); if (!b) return;
+        const act = b.dataset.feedAct; const f = (state.leadFeeds || []).find(x => x.id === b.dataset.feed);
+        if (act === 'add') { openImportLeads(); setTimeout(() => document.getElementById('import-sheet-link')?.focus(), 80); return; }
+        if (!f) return;
+        if (act === 'check') { b.disabled = true; try { await getCloudToken(true); await importLeadFeed(f, { manual: true }); } catch (err) { showToast(err.code === 403 || err.code === 404 ? 'Can’t open this sheet — it must be in (or shared with) the studio Google account' : (err.message || 'Could not read the sheet')); } b.disabled = false; return; }
+        if (act === 'pause') { f.active = false; commitState(); renderFeedSettings(); showToast('Paused — no new rows will be brought in'); return; }
+        if (act === 'resume') { f.active = true; commitState(); renderFeedSettings(); checkLeadFeeds(true); return; }
+        if (act === 'unlink') { if (!(await appConfirm(`Unlink “${f.title}”? New rows won’t come in any more. Leads already imported stay in the app.`, { ok: 'Unlink', danger: true }))) return; state.leadFeeds = state.leadFeeds.filter(x => x.id !== f.id); commitState(); renderFeedSettings(); showToast('Sheet unlinked'); }
+      });
+
       // ===== BOQ units (incl. trips) =====
       const BOQ_UNITS = ['sq ft', 'rft', 'nos', 'trips', 'lump sum'];
       document.addEventListener('change', e => {
@@ -15849,6 +15954,7 @@ This MOU is subject to Pune jurisdiction.`
         if (state.activeTab === 'backup' && typeof renderLeadAlertSettings === 'function') renderLeadAlertSettings();
         if (state.activeTab === 'backup' && typeof renderIosRemSettings === 'function') renderIosRemSettings();
         if (state.activeTab === 'backup' && typeof renderEsignSettings === 'function') renderEsignSettings();
+        if (state.activeTab === 'backup' && typeof renderFeedSettings === 'function') renderFeedSettings();
         if (state.activeTab === 'leads' && typeof leadPopQueue !== 'undefined' && !leadPopQueue.length) document.title = BASE_TITLE;
       }
 
@@ -16906,6 +17012,7 @@ This MOU is subject to Pune jurisdiction.`
           </details>
         `;
         renderMetaStatus();
+        if (typeof renderFeedSettings === 'function') renderFeedSettings();
       }
 
       function parseSheetId(link) {
@@ -17610,6 +17717,7 @@ This MOU is subject to Pune jurisdiction.`
             </div>
           </div>
 
+          ${job.sheetId ? `<label class="alert-opt" style="margin-top:14px;"><input type="checkbox" id="import-keep-linked" ${job.keepLinked ? 'checked' : ''} /> <span><strong>Keep this sheet linked</strong><small>New rows added to this sheet later come into Leads by themselves (checked every 2 minutes while the app is open), with this source and list name. Numbers already in Leads are skipped.</small></span></label>` : ''}
           <div class="import-summary">
             <span class="badge badge-emerald">${res.leads.length} new lead${res.leads.length === 1 ? '' : 's'}</span>
             ${res.dupes ? `<span class="badge badge-amber">${res.dupes} already in Leads — skipped</span>` : ''}
@@ -17621,7 +17729,7 @@ This MOU is subject to Pune jurisdiction.`
 
           <div class="modal-actions-row">
             <button type="button" class="btn btn-outline" data-close-modal="modal-import-leads">Cancel</button>
-            <button type="button" class="btn btn-primary" id="btn-import-confirm" ${res.leads.length ? '' : 'disabled'}>Import ${res.leads.length} lead${res.leads.length === 1 ? '' : 's'}</button>
+            <button type="button" class="btn btn-primary" id="btn-import-confirm" ${res.leads.length || (job.sheetId && job.keepLinked) ? '' : 'disabled'}>${job.sheetId && job.keepLinked ? (res.leads.length ? `Import ${res.leads.length} &amp; keep linked` : 'Link this sheet') : `Import ${res.leads.length} lead${res.leads.length === 1 ? '' : 's'}`}</button>
           </div>`;
       }
 
@@ -17684,6 +17792,7 @@ This MOU is subject to Pune jurisdiction.`
             sheets[t] = (v && v.values) || [];
           }
           importJob = newImportJob((info.properties && info.properties.title) || 'Google Sheet', sheets);
+          importJob.sheetId = id; importJob.keepLinked = true;
         } catch (err) {
           showToast(err.code === 403 || err.code === 404 ? 'Could not open that sheet — it must be in (or shared with) the studio Google account' : (err.message || 'Could not read the sheet'));
         }
@@ -17756,7 +17865,18 @@ This MOU is subject to Pune jurisdiction.`
         if (!importJob) return;
         if (!String(importJob.batch || '').trim()) { showToast('Give this list a name so you can filter it later'); document.getElementById('import-batch')?.focus(); return; }
         const res = buildImportLeads(importJob);
-        if (!res.leads.length) return;
+        let feed = null;
+        if (importJob.sheetId && importJob.keepLinked) {
+          feed = { id: uid('lf'), sheetId: importJob.sheetId, tab: importJob.sheet, title: importJob.fileName, mapping: Object.assign({}, importJob.mapping), source: importJob.source || 'Purchased leads', batch: String(importJob.batch).trim(), owner: importJob.owner || defaultLeadOwner(), active: true, addedAt: new Date().toISOString(), by: state.activeStaffEmail };
+          feed.keys = feedKeysOf(importJob.header, importJob.rows, feed.mapping);
+          res.leads.forEach(l => { l.id = feedLeadId(feed, feedKeyOfLead(l)); l.feedId = feed.id; });
+          state.leadFeeds = (state.leadFeeds || []).concat([feed]);
+          if (!cloud.cfg.sheetsRead) { cloud.cfg.sheetsRead = true; saveCloudCfg(); }
+        }
+        if (!res.leads.length) {
+          if (feed) { commitState(); closeModal('modal-import-leads'); importJob = null; renderAll(); showToast(`Sheet linked — new rows in “${feed.title}” will come into Leads by themselves`); }
+          return;
+        }
         markLeadsNotified(res.leads.map(l => l.id));
         state.leads = res.leads.concat(state.leads);
         commitState();
@@ -17767,7 +17887,7 @@ This MOU is subject to Pune jurisdiction.`
         if (srcSel) { srcSel.innerHTML = `<option value="${escapeHtml(state.leadSourceFilter)}"></option>`; srcSel.value = state.leadSourceFilter; }
         switchTab('leads');
         renderAll();
-        showToast(`${res.leads.length} lead${res.leads.length === 1 ? '' : 's'} imported into “${res.leads[0].importBatch}”${res.dupes ? ` · ${res.dupes} duplicate${res.dupes === 1 ? '' : 's'} skipped` : ''}`);
+        showToast(`${res.leads.length} lead${res.leads.length === 1 ? '' : 's'} imported into “${res.leads[0].importBatch}”${res.dupes ? ` · ${res.dupes} duplicate${res.dupes === 1 ? '' : 's'} skipped` : ''}${feed ? ' · sheet linked for new rows' : ''}`);
       }
 
       document.addEventListener('click', function (e) {
@@ -17786,6 +17906,7 @@ This MOU is subject to Pune jurisdiction.`
         if (!importJob || !importJob.sheets) return;
         if (e.target.id === 'import-sheet-select') { prepareImportSheet(importJob, e.target.value); renderImportModal(); return; }
         if (e.target.dataset.importMap) { importJob.mapping[e.target.dataset.importMap] = e.target.value; renderImportModal(); return; }
+        if (e.target.id === 'import-keep-linked') { importJob.keepLinked = e.target.checked; renderImportModal(); return; }
         if (e.target.id === 'import-owner') importJob.owner = e.target.value;
         if (e.target.id === 'import-followup') importJob.followup = e.target.value;
       });
