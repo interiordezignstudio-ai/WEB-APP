@@ -6771,10 +6771,19 @@
         if (plat === 'Instagram') return '<span class="src-tag src-ig">Instagram</span>';
         if (plat === 'Facebook') return '<span class="src-tag src-fb">Facebook</span>';
         if (l.source === 'Meta Ads') return '<span class="src-tag src-fb">Meta</span>';
-        if (l.importBatch) return `<span class="src-tag src-list" title="Uploaded list">${escapeHtml(l.importBatch)}</span>`;
+        if (l.importBatch) { const sp = leadSheetPage(l); return `<span class="src-tag src-list" title="${sp ? 'Google Sheet: ' + escapeHtml(sheetPageLabel(sp)) : 'Uploaded list'}">${escapeHtml(l.importBatch)}${sp && sp.tab ? ` · ${escapeHtml(sp.tab)}` : ''}</span>`; }
         return '';
       }
 
+      // Google Sheet + page (tab) a lead came from: linked purchased sheets, one-time sheet imports, or the Meta sheet
+      function leadSheetPage(l) {
+        if (l.feedId) { const f = (state.leadFeeds || []).find(x => x.id === l.feedId); if (f) return { title: f.title, tab: f.tab || '' }; }
+        if (l.sheetTitle) return { title: l.sheetTitle, tab: l.sheetTab || '' };
+        if (l.source === 'Meta Ads' && state.metaSheetId) return { title: state.metaSheetTitle || 'Meta leads sheet', tab: state.metaSheetTab || '' };
+        return null;
+      }
+      const sheetPageKey = sp => `${sp.title}¦${sp.tab}`;
+      const sheetPageLabel = sp => sp.tab ? `${sp.title} › ${sp.tab}` : sp.title;
       function leadMatchesSource(l, f) {
         if (!f || f === 'ALL') return true;
         const [kind, ...rest] = f.split(':');
@@ -6783,6 +6792,7 @@
         if (kind === 'plat') return leadPlatform(l) === val;
         if (kind === 'uploaded') return Boolean(l.importBatch);
         if (kind === 'batch') return l.importBatch === val;
+        if (kind === 'sheet') { const sp = leadSheetPage(l); return !!sp && sheetPageKey(sp) === val; }
         if (kind === 'src') return (l.source || '') === val && !l.importBatch;
         return true;
       }
@@ -6803,6 +6813,12 @@
             ig ? `<option value="plat:Instagram">Instagram (${ig})</option>` : '',
             fb ? `<option value="plat:Facebook">Facebook (${fb})</option>` : '',
             '</optgroup>');
+        }
+        const pages = {};
+        leads.forEach(l => { const sp = leadSheetPage(l); if (!sp) return; const k = sheetPageKey(sp); (pages[k] = pages[k] || { sp, n: 0 }).n++; });
+        const pKeys = Object.keys(pages).sort((a, b) => sheetPageLabel(pages[a].sp).localeCompare(sheetPageLabel(pages[b].sp)));
+        if (pKeys.length) {
+          opts.push('<optgroup label="Google Sheets (sheet › page)">', ...pKeys.map(k => `<option value="sheet:${escapeHtml(k)}">${escapeHtml(sheetPageLabel(pages[k].sp))} (${pages[k].n})</option>`), '</optgroup>');
         }
         const batches = {};
         leads.forEach(l => { if (l.importBatch) batches[l.importBatch] = (batches[l.importBatch] || 0) + 1; });
@@ -12462,7 +12478,7 @@ This MOU is subject to Pune jurisdiction.`
         const known = new Set(feed.keys || []);
         const fresh = rows.filter(r => { const k = feedRowKey(kk => (idx[kk] >= 0 ? cleanCell(r[idx[kk]]).replace(/^p:\s*/i, '') : '')); return k && !known.has(k); });
         if (!fresh.length) { if (opts.manual) showToast(`No new rows in “${feed.title}”`); renderFeedSettings(); return 0; }
-        const job = { header, rows: fresh, mapping: feed.mapping, source: feed.source, batch: feed.batch, owner: feed.owner || defaultLeadOwner(), followup: getDateOffset(0), fileName: feed.title };
+        const job = { header, rows: fresh, mapping: feed.mapping, source: feed.source, batch: feed.batch, owner: feed.owner || defaultLeadOwner(), followup: getDateOffset(0), fileName: feed.title, isGoogleSheet: true, sheet: feed.tab };
         const out = buildImportLeads(job);
         const have = new Set((state.leads || []).map(l => l.id));
         const added = out.leads.map(l => Object.assign(l, { id: feedLeadId(feed, feedKeyOfLead(l)), feedId: feed.id, notes: String(l.notes || '').replace(`Imported from ${feed.title}`, `From linked sheet “${feed.title}”`) })).filter(l => !have.has(l.id));
@@ -17647,6 +17663,7 @@ This MOU is subject to Pune jurisdiction.`
             ownerEmail: job.owner || defaultLeadOwner(),
             followup: job.followup || getDateOffset(0),
             importBatch: (job.batch || '').trim() || job.fileName,
+            ...(job.isGoogleSheet ? { sheetTitle: job.fileName, sheetTab: job.sheet || '' } : {}),
             importedAt: new Date().toISOString(),
             notes: [get('notes'), ...extras, `Imported from ${job.fileName}`].filter(Boolean).join('\n')
           });
@@ -17792,7 +17809,7 @@ This MOU is subject to Pune jurisdiction.`
             sheets[t] = (v && v.values) || [];
           }
           importJob = newImportJob((info.properties && info.properties.title) || 'Google Sheet', sheets);
-          importJob.sheetId = id; importJob.keepLinked = true;
+          importJob.sheetId = id; importJob.keepLinked = true; importJob.isGoogleSheet = true;
         } catch (err) {
           showToast(err.code === 403 || err.code === 404 ? 'Could not open that sheet — it must be in (or shared with) the studio Google account' : (err.message || 'Could not read the sheet'));
         }
