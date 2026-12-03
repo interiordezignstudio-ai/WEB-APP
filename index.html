@@ -4421,6 +4421,23 @@
                   </details>
                 </div>
 
+                <div class="appx-block">
+                  <div class="appx-head">
+                    <label class="appx-toggle"><input type="checkbox" id="appx-show-process" /> Our process — how we work (a page with your steps, from first meeting to handover)</label>
+                    <span class="badge badge-stone" id="appx-process-badge">Studio default</span>
+                  </div>
+                  <details class="appx-details" id="appx-process-details">
+                    <summary>Edit steps</summary>
+                    <div class="appx-help" style="margin:6px 0 8px;">One step per block: the first line is the step name, then each point on its own line starting with <code>-</code>. Leave an empty line between steps. 3 to 8 steps. The same steps are used on every estimate.</div>
+                    <textarea id="appx-process-text" class="textarea appx-text" rows="14" spellcheck="true"></textarea>
+                    <div class="appx-actions">
+                      <button type="button" class="btn btn-outline btn-sm" data-process-save>Save steps</button>
+                      <button type="button" class="btn btn-outline btn-sm" data-process-preview>Preview the page</button>
+                      <button type="button" class="btn btn-outline btn-sm" data-process-reset>Use the standard steps</button>
+                    </div>
+                  </details>
+                </div>
+
                 <label class="appx-toggle" style="margin-top:12px;"><input type="checkbox" id="appx-show-sign" /> Add signature boxes for studio &amp; client</label>
                 <div class="appx-help">How to write: start a line with <code>##</code> for a sub-heading, and write each point as <code>Label: details</code>. Changes apply to this option of this estimate only, until you press <strong>Save as studio default</strong>.</div>
               </div>
@@ -4829,7 +4846,7 @@
   </div>
   <div class="modal-backdrop" id="modal-photoview">
     <div class="modal-box modal-lg">
-      <div class="modal-header"><h3 class="font-serif" style="font-size:20px; font-weight:700;">Photo</h3><button class="btn btn-outline btn-sm" data-close-modal="modal-photoview">✕</button></div>
+      <div class="modal-header"><h3 class="font-serif" style="font-size:20px; font-weight:700;" id="photoview-title">Photo</h3><button class="btn btn-outline btn-sm" data-close-modal="modal-photoview">✕</button></div>
       <div id="photoview-body"></div>
     </div>
   </div>
@@ -9589,6 +9606,9 @@
         setChk('appx-show-specs', ap.showSpecs);
         setChk('appx-show-terms', ap.showTerms);
         setChk('appx-show-sign', ap.showSign);
+        setChk('appx-show-process', boq.showProcess !== false);
+        { const ta = document.getElementById('appx-process-text'); if (ta && document.activeElement !== ta) ta.value = processToText(processSteps()); if (ta) ta.readOnly = !canEdit;
+          const bd = document.getElementById('appx-process-badge'); if (bd) { const custom = !!(state.studioProfile && Array.isArray(state.studioProfile.process)); bd.textContent = custom ? 'Your steps' : 'Standard steps'; bd.className = 'badge ' + (custom ? 'badge-amber' : 'badge-stone'); } }
         [['specs', ap.specsText, ap.specsCustom], ['terms', ap.termsText, ap.termsCustom]].forEach(([key, text, custom]) => {
           const ta = document.getElementById(`appx-${key}-text`);
           if (ta) {
@@ -10656,7 +10676,7 @@
               <a class="btn btn-outline btn-sm" href="${escapeHtml(l[i])}" download="receipt-${i + 1}.jpg">Download</a>
             </div>`;
         };
-        window.__phvDraw = draw; draw(); openModal('modal-photoview');
+        window.__phvDraw = draw; draw(); const pt = document.getElementById('photoview-title'); if (pt) pt.textContent = 'Photo'; openModal('modal-photoview');
       }
       document.addEventListener('click', e => {
         const t = e.target;
@@ -12539,6 +12559,141 @@ This MOU is subject to Pune jurisdiction.`
         if (act === 'unlink') { if (!(await appConfirm(`Unlink “${f.title}”? New rows won’t come in any more. Leads already imported stay in the app.`, { ok: 'Unlink', danger: true }))) return; state.leadFeeds = state.leadFeeds.filter(x => x.id !== f.id); commitState(); renderFeedSettings(); showToast('Sheet unlinked'); }
       });
 
+
+      // ===== "Our process" page on estimates: a winding road with numbered steps (studio-wide, editable) =====
+      const PROCESS_DEFAULT = [
+        { title: 'Consultation', points: ['Meet and review your space', 'Discuss scope and budget', 'Choose your package'] },
+        { title: 'Onboarding', points: ['Estimate and scope sign-off', 'Sign the MOU', 'Booking amount', 'Welcome to the studio'] },
+        { title: 'Design', points: ['Site measurement', '2D layout and concepts', '3D views and material board', 'Final design approval'] },
+        { title: 'Procurement', points: ['Materials and finishes selected', 'Orders placed with vendors', 'Factory production', 'Quality checks'] },
+        { title: 'Execution', points: ['Civil, electrical and plumbing', 'Carpentry and false ceiling', 'Painting and finishes', 'Site updates on WhatsApp'] },
+        { title: 'Handover', points: ['Installation and deep clean', 'Snags fixed', 'Final walkthrough and keys', 'Warranty and photoshoot'] }
+      ];
+      function processSteps() {
+        const own = state.studioProfile && Array.isArray(state.studioProfile.process) ? state.studioProfile.process : null;
+        return (own && own.length ? own : PROCESS_DEFAULT).filter(st => st && st.title).slice(0, 8);
+      }
+      const processToText = steps => steps.map(st => [st.title].concat((st.points || []).map(pt => '- ' + pt)).join('\n')).join('\n\n');
+      function processFromText(text) {
+        return String(text || '').split(/\n\s*\n/).map(block => {
+          const lines = block.split('\n').map(x => x.trim()).filter(Boolean);
+          if (!lines.length) return null;
+          const title = lines[0].replace(/^[-•*]\s*/, '');
+          return { title: title.slice(0, 40), points: lines.slice(1).map(x => x.replace(/^[-•*]\s*/, '').slice(0, 60)).filter(Boolean).slice(0, 5) };
+        }).filter(Boolean).slice(0, 8);
+      }
+      // icon picked from the step's name (falls back to its place in the order)
+      function processIconFor(title, i) {
+        const t = String(title).toLowerCase();
+        if (/consult|meet|enquir|call|discuss|brief/.test(t)) return 'chat';
+        if (/design|layout|concept|3d|plan|drawing|visit|measure|survey/.test(t)) return 'plan';
+        if (/onboard|agree|\bmou\b|\bsign|booking|contract|\bbook|estimate|quote/.test(t)) return 'sign';
+        if (/procure|order|material|purchase|deliver|production|factory/.test(t)) return 'van';
+        if (/execut|site|build|install|civil|work|construct/.test(t)) return 'tools';
+        if (/hand|key|move|complet|finish|photo/.test(t)) return 'home';
+        return ['chat', 'sign', 'plan', 'van', 'tools', 'home', 'chat', 'home'][i % 8];
+      }
+      const PROCESS_ICONS = {
+        chat: '<rect x="1" y="1.5" width="10" height="7" rx="1.6"/><path d="M3 8.5v3l3-3"/><path d="M3.2 4.2h5.6M3.2 6.2h3.6"/><rect x="6" y="6.6" width="9" height="6.6" rx="1.6" fill="#F4F1EB"/><path d="M13 13.2v2.4l-2.4-2.4"/><path d="M8 9.4h5M8 11.2h3"/>',
+        sign: '<path d="M3 1.2h7l3 3v11H3z"/><path d="M10 1.2v3h3"/><path d="M5 6.6h6M5 8.6h6M5 10.6h3.5"/><path d="M5 13.6c.9-1.4 1.8 1.4 2.7 0s1.6-.9 2.6 0"/>',
+        plan: '<rect x="1.2" y="1.6" width="13.6" height="12.8" rx=".4"/><path d="M8 1.6v4.6M8 9.2v5.2M1.2 8h3.6M8 8h6.8"/><path d="M4.8 8a3.2 3.2 0 0 1 3.2-3.2"/><path d="M11 3.8h2M11 11.8h2"/>',
+        van: '<rect x="1" y="4.2" width="8.6" height="7.2" rx=".6"/><path d="M9.6 6.4h3.1l2.3 2.6v2.4H9.6z"/><circle cx="4" cy="12.4" r="1.5" fill="#F4F1EB"/><circle cx="12" cy="12.4" r="1.5" fill="#F4F1EB"/><path d="M3 7h4M3 8.8h2.6"/>',
+        tools: '<path d="M2.4 13.8 9 7.2"/><path d="M7.6 3.2 11.6 7.2 13.2 5.6 9.2 1.6z"/><path d="M14 14.4l-4.6-4.6"/><path d="M12.4 9.6a2.2 2.2 0 1 1 2.6 2.6"/><path d="M1.2 15.2h6"/>',
+        home: '<path d="M1.4 8 8 2.4 14.6 8"/><path d="M3.2 6.6v7.8h9.6V6.6"/><rect x="6.6" y="9.8" width="2.8" height="4.6"/><circle cx="12.6" cy="2.6" r="1.3"/><path d="M13.6 3.5 15 4.9M14.3 4.2l.6-.6"/>'
+      };
+      // a rough text width (mm) for wrapping inside the drawing
+      const approxW = (t, mm) => String(t).length * mm * 0.47;
+      function wrapMm(t, mm, maxW) {
+        const out = []; let line = '';
+        String(t).split(/\s+/).forEach(w => { const tryL = line ? line + ' ' + w : w; if (approxW(tryL, mm) > maxW && line) { out.push(line); line = w; } else line = tryL; });
+        if (line) out.push(line); return out;
+      }
+      function processLayout(steps) {
+        const W = 186, n = steps.length, perRow = Math.ceil(n / 2);
+        const L = { w: W, title: 'How we work', sub: 'From the first meeting to the day you move in', titleSize: 7.2, subSize: 3.4, stepSize: 3.9, pointSize: 3.1, lineH: 4.1, titleY: 16, subY: 23 };
+        const row1 = 44, colW = (W - 30) / perRow;
+        const maxPts = Math.max(...steps.map(st => (st.points || []).reduce((a, pt) => a + wrapMm(pt, L.pointSize, colW - 3).length, 0)));
+        const blockH = 46 + maxPts * L.lineH; // node → icon → title → points
+        const row2 = row1 + blockH + 10;
+        L.row1 = row1; L.row2 = row2; L.h = row2 + blockH + 6; L.turnX = W - 7;
+        L.nodes = steps.map((st, i) => {
+          const r = i < perRow ? 0 : 1, k = r === 0 ? i : i - perRow;
+          const x = r === 0 ? 14 + colW * (k + 0.5) : 14 + colW * (perRow - k - 0.5);
+          const y = r === 0 ? row1 : row2;
+          const lines = (st.points || []).flatMap(pt => wrapMm(pt, L.pointSize, colW - 3));
+          return { x, y, num: i + 1, title: st.title, lines, icon: processIconFor(st.title, i), titleY: y + 37, pointY: y + 43.5 };
+        });
+        return L;
+      }
+      const svgEsc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      function processSvg(steps) {
+        const L = processLayout(steps); const ink = '#2F3A33', soft = '#9AA096', R = 9;
+        const road = `M8 ${L.row1}H${L.turnX - R}a${R} ${R} 0 0 1 ${R} ${R}V${L.row2 - R}a${R} ${R} 0 0 1 -${R} ${R}H14`;
+        const font = 'font-family="Helvetica, Arial, sans-serif"';
+        const nodes = L.nodes.map(nd => `
+          <g>
+            <path d="M${nd.x} ${nd.y + 5}v6.5M${nd.x - 2} ${nd.y + 11.5}h4" stroke="${ink}" stroke-width=".55" fill="none"/>
+            <circle cx="${nd.x}" cy="${nd.y}" r="5.4" fill="${ink}"/>
+            <text x="${nd.x}" y="${nd.y + 1.6}" text-anchor="middle" ${font} font-size="4.4" font-weight="700" fill="#FFFFFF">${nd.num}</text>
+            <g transform="translate(${nd.x - 8} ${nd.y + 14})" fill="none" stroke="${ink}" stroke-width=".7" stroke-linecap="round" stroke-linejoin="round">${PROCESS_ICONS[nd.icon] || PROCESS_ICONS.chat}</g>
+            <text x="${nd.x}" y="${nd.titleY}" text-anchor="middle" ${font} font-size="${L.stepSize}" font-weight="700" fill="#1F2421">${svgEsc(nd.title)}</text>
+            ${nd.lines.map((ln, i) => `<text x="${nd.x}" y="${nd.pointY + i * L.lineH}" text-anchor="middle" ${font} font-size="${L.pointSize}" fill="#4A524C">${svgEsc(ln)}</text>`).join('')}
+          </g>`).join('');
+        // a few quiet line drawings from the interiors world, like the reference's mountains and trees
+        const deco = `<g fill="none" stroke="${soft}" stroke-width=".5" stroke-linecap="round" stroke-linejoin="round">
+            <g transform="translate(${(L.nodes[0].x + (L.nodes[1] || L.nodes[0]).x) / 2 - 8} ${L.row1 - 13})"><path d="M2 12V7.5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2V12"/><path d="M0.8 12h14.4M1.5 12v1.6M14.5 12v1.6"/><path d="M1 8.6h2v3.4M15 8.6h-2v3.4"/></g>
+            <g transform="translate(${L.turnX - 26} ${L.row1 - 15})"><path d="M5 1v4"/><path d="M2 9a3 3 0 0 1 6 0z"/><path d="M12 14V8"/><path d="M12 8c-1.6-2.4-.4-5 0-6 .4 1 1.6 3.6 0 6zM12 10.5c-2.2-.6-3.2-2.2-3.2-3.6 1.4.2 2.8 1.2 3.2 3.6zM12 10.5c2.2-.6 3.2-2.2 3.2-3.6-1.4.2-2.8 1.2-3.2 3.6z"/><path d="M10.4 14h3.2"/></g>
+          </g>`;
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L.w} ${L.h}" width="${L.w}mm" height="${L.h}mm">
+          <rect x="0" y="0" width="${L.w}" height="${L.h}" rx="5" fill="#F4F1EB"/>
+          <text x="${L.w / 2}" y="${L.titleY}" text-anchor="middle" ${font} font-size="${L.titleSize}" font-weight="700" fill="#1F2421">${L.title}</text>
+          <text x="${L.w / 2}" y="${L.subY}" text-anchor="middle" ${font} font-size="${L.subSize}" fill="#5F6760">${L.sub}</text>
+          ${deco}
+          <path d="${road}" fill="none" stroke="${ink}" stroke-width="1.1" stroke-linecap="round"/>
+          <path d="M18 ${L.row2 - 3}L13 ${L.row2}l5 3" fill="none" stroke="${ink}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+          ${nodes}
+        </svg>`;
+      }
+      const processImgCache = {};
+      function processImg(svg) {
+        if (processImgCache[svg]) return processImgCache[svg];
+        const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        processImgCache[svg] = im; return im;
+      }
+      function processPageHtml(boq) {
+        if (!boq || boq.showProcess === false) return '';
+        const steps = processSteps(); if (!steps.length) return '';
+        const svg = processSvg(steps); processImg(svg); // get it ready for the PDF
+        return `<div style="page-break-before:always; break-before:page; margin-top:28px;">${svg.replace(/width="[\d.]+mm" height="[\d.]+mm"/, 'width="100%" style="display:block; height:auto;"')}</div>`;
+      }
+      setTimeout(() => { try { processImg(processSvg(processSteps())); } catch (e) { /* ignore */ } }, 1500);
+      document.addEventListener('click', async e => {
+        const t = e.target;
+        if (t.closest('[data-process-save]')) {
+          if (!getCurrentPermissions().canEditBoq) return;
+          const steps = processFromText(document.getElementById('appx-process-text').value);
+          if (steps.length < 3) { showToast('Add at least 3 steps — one block per step, with an empty line between steps'); return; }
+          state.studioProfile.process = steps; commitState(); processImg(processSvg(steps));
+          syncAppendixEditor(ensureBoqForClient(state.activeBoqClientId));
+          showToast(`Saved ${steps.length} steps — used on every estimate`); return;
+        }
+        if (t.closest('[data-process-reset]')) {
+          if (!getCurrentPermissions().canEditBoq) return;
+          if (!(await appConfirm('Use the standard 6 steps instead of your own?', { ok: 'Use standard steps' }))) return;
+          delete state.studioProfile.process; commitState();
+          const ta = document.getElementById('appx-process-text'); if (ta) ta.value = processToText(processSteps());
+          syncAppendixEditor(ensureBoqForClient(state.activeBoqClientId)); showToast('Standard steps restored'); return;
+        }
+        if (t.closest('[data-process-preview]')) {
+          const steps = processFromText(document.getElementById('appx-process-text').value);
+          if (steps.length < 3) { showToast('Add at least 3 steps first'); return; }
+          const svg = processSvg(steps).replace(/width="[\d.]+mm" height="[\d.]+mm"/, 'width="100%" style="display:block; height:auto;"');
+          const pvt = document.getElementById('photoview-title'); if (pvt) pvt.textContent = 'Our process page';
+          document.getElementById('photoview-body').innerHTML = `<div style="background:#FFF; padding:12px; border-radius:12px;">${svg}</div><div class="hub-muted" style="font-size:12.5px; margin-top:8px;">This is how the page looks on the estimate. Press <b>Save steps</b> to use it.</div>`;
+          openModal('modal-photoview');
+        }
+      });
+
       // ===== BOQ units (incl. trips) =====
       const BOQ_UNITS = ['sq ft', 'rft', 'nos', 'trips', 'lump sum'];
       document.addEventListener('change', e => {
@@ -14359,6 +14514,33 @@ This MOU is subject to Pune jurisdiction.`
             }
 
 
+            // "Our process" page: the same drawing as the preview (an SVG prepared when the preview opened)
+            function drawProcessPage(boqRef) {
+              if (!boqRef || boqRef.showProcess === false) return;
+              const steps = processSteps(); if (!steps.length) return;
+              startNewPage();
+              const L = processLayout(steps);
+              const im = processImg(processSvg(steps));
+              const scale = CONTENT_W_MM / L.w;
+              if (im && im.complete && im.naturalWidth > 0) {
+                ctx.drawImage(im, px(MARGIN_MM), px(curY), px(CONTENT_W_MM), px(L.h * scale));
+                // the same words as invisible text, so they can be selected and copied
+                const T = (t, x, y, mm, bold) => { if (String(t).trim()) pdfTexts.push({ page: pages.length - 1, t: String(t), x: MARGIN_MM + x * scale, y: curY + (y - mm * 0.8) * scale, size: mm * scale * 2.835, bold, align: 'center', w: String(t).length * mm * 0.5 * scale }); };
+                T(L.title, L.w / 2, L.titleY, L.titleSize, true); T(L.sub, L.w / 2, L.subY, L.subSize, false);
+                L.nodes.forEach(n => { T(n.title, n.x, n.titleY, L.stepSize, true); n.lines.forEach((ln, i) => T(ln, n.x, n.pointY + i * L.lineH, L.pointSize, false)); });
+                curY += L.h * scale + 4;
+              } else {
+                // drawing not ready (rare): the steps as a plain list
+                drawText('How we work', MARGIN_MM, curY, { font: 'bold', sizePt: 16, color: '#1C1917' }); curY += 10;
+                steps.forEach((st, i) => {
+                  ensureSpace(8 + st.points.length * 4.4);
+                  drawText(`${i + 1}. ${st.title}`, MARGIN_MM, curY, { font: 'bold', sizePt: 10.5, color: '#A44A22' }); curY += 5.6;
+                  st.points.forEach(pt => { drawText(`• ${pt}`, MARGIN_MM + 5, curY, { sizePt: 8.6, color: '#1C1917' }); curY += 4.4; });
+                  curY += 2.5;
+                });
+              }
+            }
+
             function drawEstimateAppendix(boqRef, mode) {
               const isCompare = mode === 'compare';
               const ap = getEstimateAppendix(boqRef, isCompare ? 'A' : mode);
@@ -14948,6 +15130,7 @@ This MOU is subject to Pune jurisdiction.`
                 curY += 10.5;
                 drawRefBox(['A', 'B', 'C']);
                 drawBankBox('estimate');
+                drawProcessPage(boq);
                 drawEstimateAppendix(boq, 'compare');
               } else {
                 // DEFAULT: EXACT VISUAL MATCH FOR ACTIVE ESTIMATE & BOQ PREVIEW
@@ -15149,6 +15332,7 @@ This MOU is subject to Pune jurisdiction.`
                   const boqForAppendix = ensureBoqForClient(state.activeBoqClientId);
                   drawRefBox([boqForAppendix.activeVersion || 'A']);
                   drawBankBox('estimate');
+                  drawProcessPage(boqForAppendix);
                   drawEstimateAppendix(boqForAppendix, boqForAppendix.activeVersion || 'A');
                 }
               }
@@ -15751,6 +15935,7 @@ This MOU is subject to Pune jurisdiction.`
           ${(activeVer.rooms || []).some(r => (r.items || []).some(x => x.labourOnly)) ? '<div style="margin:10px 0 0; font-size:12.5px; color:#1D6A96;">Lines marked <strong>LABOUR ONLY</strong>: the rate is for labour only — the material is supplied by the client.</div>' : ''}
           ${refBoxHtml([boq.activeVersion || 'A'])}
           ${bankBoxHtml('estimate')}
+          ${processPageHtml(boq)}
           ${buildEstimateAppendixHtml(boq, boq.activeVersion || 'A')}
           ${renderBrandFooterHtml()}
         `;
@@ -15860,6 +16045,7 @@ This MOU is subject to Pune jurisdiction.`
           </table>
           ${refBoxHtml(['A', 'B', 'C'])}
           ${bankBoxHtml('estimate')}
+          ${processPageHtml(boq)}
           ${buildEstimateAppendixHtml(boq, 'compare')}
           ${renderBrandFooterHtml()}
         `;
@@ -23330,10 +23516,10 @@ This MOU is subject to Pune jurisdiction.`
           showToast(e.target.checked ? 'Footer strip will print on every PDF page' : 'Footer strip switched off');
           return;
         }
-        if (['appx-show-specs', 'appx-show-terms', 'appx-show-sign'].includes(e.target.id)) {
+        if (['appx-show-specs', 'appx-show-terms', 'appx-show-sign', 'appx-show-process'].includes(e.target.id)) {
           if (!getCurrentPermissions().canEditBoq) return;
           const boq = ensureBoqForClient(state.activeBoqClientId);
-          const key = { 'appx-show-specs': 'showSpecs', 'appx-show-terms': 'showTerms', 'appx-show-sign': 'showSign' }[e.target.id];
+          const key = { 'appx-show-specs': 'showSpecs', 'appx-show-terms': 'showTerms', 'appx-show-sign': 'showSign', 'appx-show-process': 'showProcess' }[e.target.id];
           boq[key] = e.target.checked;
           commitState();
           showToast(e.target.checked ? 'Will be printed on the estimate' : 'Hidden from the estimate');
