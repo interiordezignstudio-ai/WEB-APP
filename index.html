@@ -567,6 +567,7 @@
     .team-person-tag small { display:block; font-weight:500; color:var(--text-muted); font-size:11px; }
     .team-detail-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; padding-bottom:12px; border-bottom:1px solid var(--border-subtle); }
     .team-warn { margin-top:12px; background:#FDF0E3; border:1px solid #F3D2AE; color:#8A4A12; border-radius:10px; padding:8px 12px; font-size:13px; }
+    .lead-scope-note { background:var(--bg-sunken, #F4F1EA); color:var(--text-main); border-radius:14px; padding:10px 14px; font-size:13px; line-height:1.45; margin:0 0 10px; }
     .team-quick { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:14px 0 4px; }
     .team-quick span { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-light); margin-right:4px; }
     .team-quick button { border:1px solid var(--border-subtle); background:#FAF9F6; border-radius:999px; padding:5px 12px; font-size:13px; font-weight:600; cursor:pointer; color:var(--text-main); }
@@ -7211,7 +7212,11 @@
         [...leadSelected].forEach(id => { if (!allIds.has(id)) leadSelected.delete(id); });
         leadShownIds = filtered.map(l => l.id);
         target.classList.toggle('lead-select-on', leadSelectMode);
-        const bulkBar = leadBulkBarHtml(filtered.length, sourceFilter);
+        const hiddenByScope = staff.scope === 'Assigned Only' ? state.leads.length - getScopedLeads().length : 0;
+        const notes = [];
+        if (hiddenByScope > 0) notes.push(`<b>Showing only leads assigned to you.</b> ${hiddenByScope} other studio lead${hiddenByScope === 1 ? ' is' : 's are'} hidden. ${getCurrentPermissions().canManageTeam ? 'To see them, open Team &amp; Roles → your name → Records they see → <b>Everyone’s</b>.' : 'Ask the studio admin to set <b>Team &amp; Roles → your name → Records they see → Everyone’s</b>.'}`);
+        if ((() => { try { return !cloudEnabled(); } catch (e) { return false; } })() && !isTeamManager(staff)) notes.push('<b>This device isn’t linked to the studio’s Google Drive</b>, so new leads won’t arrive here. Open <b>Backup &amp; Sync</b> and connect the studio Google account.');
+        const bulkBar = notes.map(n => `<div class="lead-scope-note">${n}</div>`).join('') + leadBulkBarHtml(filtered.length, sourceFilter);
 
         if (state.leadViewMode === 'kanban') {
           target.innerHTML = bulkBar + `
