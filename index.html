@@ -12861,7 +12861,7 @@ This MOU is subject to Pune jurisdiction.`
       (function () {
         let qs; try { qs = new URLSearchParams(location.search); } catch (e) { return; }
         if (!qs.get('morning')) return;
-        try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
+        try { history.replaceState(history.state, '', location.pathname); } catch (e) { /* ignore */ }
         const m = morningPrefs(); m.last = getDateOffset(0); saveMorningPrefs(m);
         setTimeout(() => afterUnlock(() => { try { switchTab('tasks'); openMorning(); } catch (err) { /* ignore */ } }), 1300);
       })();
@@ -13350,7 +13350,7 @@ This MOU is subject to Pune jurisdiction.`
         if (!/^pay(-in|-out)?$/.test(qv)) return;
         const dir = qv === 'pay-in' ? 'in' : qv === 'pay-out' ? 'out' : (qs.get('dir') || '');
         const amount = qs.get('amount') || '';
-        try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
+        try { history.replaceState(history.state, '', location.pathname); } catch (e) { /* ignore */ }
         setTimeout(() => afterUnlock(() => { try { switchTab('payments'); openQuickPay({ dir, amount }); } catch (err) { /* ignore */ } }), 1200);
       })();
 
@@ -16137,6 +16137,7 @@ This MOU is subject to Pune jurisdiction.`
         try { normalizeAllLeads(); } catch (err) { /* module not ready yet */ }
         try { syncInvoiceReceipts(); } catch (err) { /* module not ready yet */ }
         try { ensureSite(); syncSiteRatesDatalist(); } catch (err) { /* module not ready yet */ }
+        try { noteTabForBack(); } catch (err) { /* not ready yet */ }
         syncTopbarAndNavigation();
         syncBannerRemoveButton();
         if (state.activeTab === 'dashboard') renderDashboard();
@@ -21832,6 +21833,61 @@ This MOU is subject to Pune jurisdiction.`
         bd.classList.remove('open');
         bd.setAttribute('aria-hidden', 'true');
       }
+
+      // ===== Phone / browser Back button =====
+      // Back closes what is open (window, menu, search), then goes to the previous screen,
+      // and on Home asks once before leaving — instead of closing the app straight away.
+      const tabTrail = [];
+      function noteTabForBack() {
+        const t = state.activeTab;
+        if (t === 'dashboard') tabTrail.length = 0; // Home is the start: Back from Home leaves the app
+        if (t && tabTrail[tabTrail.length - 1] !== t) { tabTrail.push(t); if (tabTrail.length > 40) tabTrail.shift(); }
+      }
+      let backExitArmed = 0;
+      function handleBack() {
+        if (document.documentElement.classList.contains('locked')) return false;
+        const open = [...document.querySelectorAll('.modal-backdrop.open')];
+        if (open.length) {
+          const top = open.sort((a, b) => (Number(b.style.zIndex) || 0) - (Number(a.style.zIndex) || 0))[0];
+          const x = [...top.querySelectorAll(`[data-close-modal="${top.id}"]`)].find(b => b.offsetParent) || top.querySelector('[data-close-modal]');
+          if (x) x.click(); else closeModal(top.id);
+          if (top.classList.contains('open')) closeModal(top.id);
+          return true;
+        }
+        const cmdk = document.getElementById('cmdk');
+        if (cmdk && cmdk.classList.contains('open')) { closeSearch(); return true; }
+        if (document.querySelector('.pop-menu.open')) { closeAllMenus(); return true; }
+        if (document.body.classList.contains('nav-open')) { document.body.classList.remove('nav-open'); return true; }
+        if (state.activeTab === 'clients' && state.hubOpen) {
+          const hb = [...document.querySelectorAll('[data-hub-back]')].find(b => b.offsetParent);
+          if (hb) { hb.click(); return true; }
+        }
+        noteTabForBack();
+        while (tabTrail.length > 1) {
+          tabTrail.pop();
+          const prev = tabTrail[tabTrail.length - 1];
+          if (getCurrentPermissions().tabs.includes(prev)) { switchTab(prev); return true; }
+        }
+        if (state.activeTab !== 'dashboard' && getCurrentPermissions().tabs.includes('dashboard')) { tabTrail.length = 0; switchTab('dashboard'); return true; }
+        if (Date.now() - backExitArmed < 2500) return false;
+        backExitArmed = Date.now();
+        showToast('Press back again to close the app');
+        return true;
+      }
+      (function setupBackButton() {
+        try {
+          if (!history.state || !history.state.idsGuard) {
+            history.replaceState({ idsBase: true }, '');
+            history.pushState({ idsGuard: true }, '');
+          }
+        } catch (e) { return; }
+        window.addEventListener('popstate', () => {
+          let handled = false;
+          try { handled = handleBack(); } catch (e) { handled = true; }
+          if (handled) { try { history.pushState({ idsGuard: true }, ''); } catch (e) { /* ignore */ } }
+          else history.back();
+        });
+      })();
 
       function searchScore(text, q) {
         const t = String(text || '').toLowerCase();
