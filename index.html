@@ -567,6 +567,10 @@
     .team-person-tag small { display:block; font-weight:500; color:var(--text-muted); font-size:11px; }
     .team-detail-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; padding-bottom:12px; border-bottom:1px solid var(--border-subtle); }
     .team-warn { margin-top:12px; background:#FDF0E3; border:1px solid #F3D2AE; color:#8A4A12; border-radius:10px; padding:8px 12px; font-size:13px; }
+    .relay-code-box { background:var(--bg-sunken, #F4F1EA); border-radius:14px; padding:12px 14px; font-size:13px; }
+    .relay-list { display:flex; flex-direction:column; gap:8px; }
+    .relay-row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--border-subtle); }
+    .relay-row small { display:block; color:var(--text-muted); font-size:12px; }
     .lead-scope-note { background:var(--bg-sunken, #F4F1EA); color:var(--text-main); border-radius:14px; padding:10px 14px; font-size:13px; line-height:1.45; margin:0 0 10px; }
     .team-quick { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:14px 0 4px; }
     .team-quick span { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-light); margin-right:4px; }
@@ -4591,6 +4595,10 @@
             <div class="card" style="display:flex; flex-direction:column; gap:10px;" id="esign-card">
               <h3 style="font-size:16px; font-weight:700;">Online MOU signing</h3>
               <div id="esign-settings"></div>
+            </div>
+            <div class="card" style="display:flex; flex-direction:column; gap:10px;" id="relay-card">
+              <h3 style="font-size:16px; font-weight:700;">Staff phones — sync without your Google account</h3>
+              <div id="relay-settings"></div>
             </div>
 
           </div>
@@ -10942,7 +10950,8 @@
             <div class="lk-err" id="lk-err">${escapeHtml(err)}</div>
             <div class="lk-note">Then set a password for each team member in <b>Team &amp; Roles</b>. Keep this password safe — only another admin can reset it.</div>
             <div class="lk-note" style="border-top:1px solid var(--border-subtle); padding-top:12px; margin-top:14px;">Setting up a new phone, iPad or laptop for a studio that already has passwords? Don’t create one here —</div>
-            <button type="button" class="btn btn-outline" data-cloud="connect" style="margin-top:8px;">Load studio data from Google Drive</button>`;
+            <button type="button" class="btn btn-outline" data-relay-link style="margin-top:8px;">Staff phone? Enter the link code from the admin</button>
+            <button type="button" class="btn btn-outline" data-cloud="connect" style="margin-top:8px;">Admin device: load studio data from Google Drive</button>`;
         } else {
           const target = lkMode.email ? (state.staff || []).find(x => x.email.toLowerCase() === lkMode.email.toLowerCase()) : null;
           box.innerHTML = `${lockLogoHtml()}<h2>${lkMode.kind === 'switch' ? 'Switch team member' : escapeHtml(studio)}</h2>
@@ -16166,6 +16175,7 @@ This MOU is subject to Pune jurisdiction.`
         if (state.activeTab === 'backup' && typeof renderLeadAlertSettings === 'function') renderLeadAlertSettings();
         if (state.activeTab === 'backup' && typeof renderIosRemSettings === 'function') renderIosRemSettings();
         if (state.activeTab === 'backup' && typeof renderEsignSettings === 'function') renderEsignSettings();
+        if (state.activeTab === 'backup' && typeof renderRelaySettings === 'function') renderRelaySettings();
         if (state.activeTab === 'backup' && typeof renderFeedSettings === 'function') renderFeedSettings();
         if (state.activeTab === 'leads' && typeof leadPopQueue !== 'undefined' && !leadPopQueue.length) document.title = BASE_TITLE;
       }
@@ -16457,7 +16467,30 @@ This MOU is subject to Pune jurisdiction.`
         try { localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cloud.cfg)); } catch (e) { /* ignore */ }
       }
       function cloudClientId() { return (cloud.cfg.clientId || DEFAULT_GOOGLE_CLIENT_ID || '').trim(); }
-      function cloudEnabled() { return Boolean(cloudClientId()) && cloud.cfg.connected === true; }
+      function cloudEnabled() { return (Boolean(cloudClientId()) || relayOn()) && cloud.cfg.connected === true; }
+      // A staff phone linked with a code syncs through the studio's helper script — no Google sign-in on the phone
+      function relayOn() { return Boolean(cloud && cloud.cfg && cloud.cfg.relay && cloud.cfg.relay.s && cloud.cfg.relay.d); }
+      const relayUrl = sid => `https://script.google.com/macros/s/${sid}/exec`;
+      async function relayPost(url, body) {
+        let res;
+        try { res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }); }
+        catch (e) { throw new Error(navigator.onLine === false ? 'Offline' : 'The studio sync helper didn’t answer — try again in a minute'); }
+        let j = null; try { j = await res.json(); } catch (e) { /* not JSON */ }
+        if (!j) throw new Error('The studio sync helper didn’t answer properly — ask the admin to check it is deployed with access “Anyone”');
+        if (!j.ok && !j.conflict) { const er = new Error(j.error || 'Sync helper problem'); if (j.unlinked) er.code = 'unlinked'; throw er; }
+        return j;
+      }
+      const relayCall = body => relayPost(relayUrl(cloud.cfg.relay.s), Object.assign({ d: cloud.cfg.relay.d }, body));
+      function relayCodeParse(code) {
+        const m = String(code || '').replace(/\s+/g, '').match(/^IDS-([A-Za-z0-9_-]{20,})\.([a-f0-9]{32})$/);
+        return m ? { s: m[1], d: m[2] } : null;
+      }
+      function relayUnlinked() {
+        // the admin removed this phone: take the studio data off it
+        try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(CLOUD_CFG_KEY); localStorage.removeItem('ids_last_user'); sessionStorage.clear(); } catch (e) { /* ignore */ }
+        alert('This phone has been unlinked by the studio admin. The studio data has been removed from it.');
+        location.reload();
+      }
       function cloudHttpOk() { return /^https?:$/.test(location.protocol); }
 
       // ---------- data shape that is shared between devices ----------
@@ -16585,6 +16618,7 @@ This MOU is subject to Pune jurisdiction.`
       async function getCloudToken(interactive) {
         if (cloud.token && cloud.tokenExp > Date.now() + 60000 && tokenHasScopes()) return cloud.token;
         if (!interactive) return null;
+        if (relayOn()) throw new Error('This phone syncs through the studio helper, without Google sign-in — Google features (Sheets, Calendar, Drive files) run on the admin’s device');
         if (!cloudHttpOk()) throw new Error('Google Drive works when the app is opened from its web address (GitHub Pages), not from a file on this device.');
         const clientId = cloudClientId();
         if (!clientId) throw new Error('Add your Google Client ID first (Backup & Branding → Google Drive).');
@@ -16702,28 +16736,46 @@ This MOU is subject to Pune jurisdiction.`
 
       // ---------- the sync itself ----------
       async function cloudSync(opts = {}) {
-        if (!cloudClientId()) return;
+        if (!cloudClientId() && !relayOn()) return;
         if (!opts.interactive && !cloudEnabled()) return;
         if (cloud.busy) { cloud.queued = true; return; }
         if (!navigator.onLine) { setCloudStatus('offline'); return; }
         cloud.busy = true;
         setCloudStatus('syncing');
         try {
-          const token = await getCloudToken(Boolean(opts.interactive));
-          if (!token) { setCloudStatus('signin'); return; }
-          const folderId = await ensureDriveFolder();
-          const meta = await findDataFile(folderId);
+          let meta, readRemote, writeRemote, createRemote;
+          const relay = relayOn();
+          if (relay) {
+            const m = await relayCall({ a: 'meta' });
+            meta = m.exists ? { id: 'relay', version: m.version, modifiedTime: m.modifiedTime } : null;
+            if (!meta) throw new Error('The studio data isn’t in Google Drive yet — connect Google Drive on the admin’s device first');
+            readRemote = async () => { const g = await relayCall({ a: 'get' }); meta.version = g.version; return g.data; };
+            writeRemote = async json => {
+              const r = await relayCall({ a: 'put', data: json, ifVersion: meta.version });
+              if (r.conflict) { const er = new Error('Another device saved at the same moment — syncing again'); er.code = 'conflict'; throw er; }
+              return r;
+            };
+            createRemote = writeRemote;
+          } else {
+            const token = await getCloudToken(Boolean(opts.interactive));
+            if (!token) { setCloudStatus('signin'); return; }
+            const folderId = await ensureDriveFolder();
+            meta = await findDataFile(folderId);
+            readRemote = () => gApi(`${DRIVE}/files/${meta.id}?alt=media`);
+            writeRemote = uploadDataFile;
+            createRemote = json => createDataFile(folderId, json);
+          }
           const localData = cloudPayload();
           const localJson = JSON.stringify(localData);
 
           if (!meta) {
             // First device to connect: this device's data becomes the studio's data in Drive
-            const f = await createDataFile(folderId, localJson);
+            const f = await createRemote(localJson);
             cloud.remoteVersion = f.version;
             setCloudBase(localJson);
           } else if (String(meta.version) !== String(cloud.remoteVersion) || !cloud.base) {
             // Drive has changes from another device (or this device is new)
-            const remote = await gApi(`${DRIVE}/files/${meta.id}?alt=media`);
+            const remote = await readRemote();
             const remoteData = typeof remote === 'string' ? JSON.parse(remote) : remote;
             let merged;
             if (!cloud.base) {
@@ -16739,7 +16791,7 @@ This MOU is subject to Pune jurisdiction.`
             const mergedJson = JSON.stringify(merged);
             if (mergedJson !== localJson) applyCloudData(merged);
             if (mergedJson !== JSON.stringify(remoteData)) {
-              const f = await uploadDataFile(mergedJson);
+              const f = await writeRemote(mergedJson);
               cloud.remoteVersion = f.version;
             } else {
               cloud.remoteVersion = meta.version;
@@ -16747,7 +16799,7 @@ This MOU is subject to Pune jurisdiction.`
             setCloudBase(mergedJson);
           } else if (baseForStorage(localJson) !== cloud.base) {
             // Only this device changed: save to Drive
-            const f = await uploadDataFile(localJson);
+            const f = await writeRemote(localJson);
             cloud.remoteVersion = f.version;
             setCloudBase(localJson);
           }
@@ -16756,10 +16808,14 @@ This MOU is subject to Pune jurisdiction.`
           cloud.cfg.connected = true;
           saveCloudCfg();
           setCloudStatus('synced');
-          rememberCloudAccount();
-          prepareRenewClient();
-          if (opts.interactive || Date.now() - cloud.lastMetaCheck > META_POLL_MS) importMetaLeads().catch(() => {});
+          if (!relay) {
+            rememberCloudAccount();
+            prepareRenewClient();
+            if (opts.interactive || Date.now() - cloud.lastMetaCheck > META_POLL_MS) importMetaLeads().catch(() => {});
+          }
         } catch (err) {
+          if (err.code === 'unlinked') { relayUnlinked(); return; }
+          if (err.code === 'conflict') { cloud.queued = true; setCloudStatus('pending'); return; }
           cloud.lastError = err.message || String(err);
           if (err.code === 401 || /sign-in/i.test(cloud.lastError)) setCloudStatus('signin');
           else if (!navigator.onLine) setCloudStatus('offline');
@@ -16785,7 +16841,7 @@ This MOU is subject to Pune jurisdiction.`
       function saveCloudToken() {
         try { localStorage.setItem(CLOUD_TOKEN_KEY, JSON.stringify({ token: cloud.token, exp: cloud.tokenExp, scopes: cloud.tokenScopes })); } catch (e) { /* ignore */ }
       }
-      const tokenNeedsRenewal = () => cloud.cfg.connected && cloudClientId() && cloudHttpOk() && (!cloud.token || cloud.tokenExp < Date.now() + 5 * 60000);
+      const tokenNeedsRenewal = () => !relayOn() && cloud.cfg.connected && cloudClientId() && cloudHttpOk() && (!cloud.token || cloud.tokenExp < Date.now() + 5 * 60000);
       async function prepareRenewClient() {
         if (!cloudClientId() || !cloudHttpOk()) return;
         try { await loadScriptOnce('https://accounts.google.com/gsi/client'); } catch (e) { return; }
@@ -17178,7 +17234,7 @@ This MOU is subject to Pune jurisdiction.`
         try { renderConnStatus(); } catch (e) { /* ignore */ }
         const chip = document.getElementById('cloud-chip');
         if (chip) {
-          const show = Boolean(cloudClientId()) && cloudHttpOk();
+          const show = (Boolean(cloudClientId()) && cloudHttpOk()) || relayOn();
           chip.hidden = !show;
           const labels = { off: 'Connect Drive', signin: 'Tap to reconnect Drive', pending: 'Saving…', syncing: 'Syncing…', synced: 'Saved to Drive', offline: 'Offline', error: 'Sync problem' };
           chip.dataset.state = st;
@@ -17194,6 +17250,15 @@ This MOU is subject to Pune jurisdiction.`
         if (!box) return;
         const cid = cloudClientId();
         const httpOk = cloudHttpOk();
+        if (relayOn()) {
+          box.innerHTML = `<div class="cloud-row"><div style="flex:1; min-width:0;">
+              <div style="font-weight:600;">Status: <span class="cloud-dot" data-state="${cloud.status}"></span>${escapeHtml({ synced: 'Up to date' + (cloud.lastSync ? ' · ' + new Date(cloud.lastSync).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : ''), syncing: 'Syncing…', pending: 'Saving…', offline: 'Offline — changes will sync when you are back online', error: 'Problem: ' + cloud.lastError }[cloud.status] || '')}</div>
+              <div class="hub-muted" style="margin-top:2px;">This device is linked to the studio${cloud.cfg.relay.name ? ` as <b>${escapeHtml(cloud.cfg.relay.name)}</b>` : ''} and syncs through the studio’s helper — no Google sign-in needed here.</div></div>
+            <div class="cloud-actions"><button type="button" class="btn btn-outline btn-sm" data-cloud="sync">Sync now</button><button type="button" class="btn btn-danger-soft btn-sm" data-cloud="disconnect">Unlink</button></div></div>`;
+          try { renderMetaStatus(); } catch (e) { /* ignore */ }
+          if (typeof renderFeedSettings === 'function') renderFeedSettings();
+          return;
+        }
         const connected = cloud.cfg.connected && cloud.token;
         const statusText = {
           off: 'Not connected', signin: 'Paused — Google sign-in expired. Tap anywhere (or “Connect Google Drive”) to reconnect. Your changes are kept and will sync.', pending: 'Saving…', syncing: 'Syncing…',
@@ -17403,7 +17468,7 @@ This MOU is subject to Pune jurisdiction.`
       document.addEventListener('click', async function (e) {
         const btn = e.target.closest('[data-cloud], #cloud-chip');
         if (!btn) return;
-        const act = btn.id === 'cloud-chip' ? (cloud.token ? 'sync' : 'connect') : btn.dataset.cloud;
+        const act = btn.id === 'cloud-chip' ? (cloud.token || relayOn() ? 'sync' : 'connect') : btn.dataset.cloud;
         if (act === 'save-id') {
           const v = (document.getElementById('cloud-client-id')?.value || '').trim();
           if (v && !/\.apps\.googleusercontent\.com$/.test(v)) { showToast('That does not look like a Google Client ID (…apps.googleusercontent.com)'); return; }
@@ -17417,7 +17482,7 @@ This MOU is subject to Pune jurisdiction.`
           await cloudSync({ interactive: true });
           if (cloud.status === 'synced') {
             startCloudPolling();
-            startMetaPolling();
+            if (!relayOn()) startMetaPolling();
             if (act === 'connect') showToast('Connected — your studio data now saves to Google Drive');
           }
           return;
@@ -17425,7 +17490,7 @@ This MOU is subject to Pune jurisdiction.`
         if (act === 'disconnect') {
           if (!await appConfirm('Stop syncing this device with Google Drive? Your data stays in Drive and on this device.')) return;
           try { if (cloud.token && window.google && window.google.accounts) window.google.accounts.oauth2.revoke(cloud.token, () => {}); } catch (err) { /* ignore */ }
-          cloud.token = null; cloud.tokenExp = 0; cloud.cfg.connected = false;
+          cloud.token = null; cloud.tokenExp = 0; cloud.cfg.connected = false; delete cloud.cfg.relay;
           try { localStorage.removeItem(CLOUD_TOKEN_KEY); sessionStorage.removeItem(CLOUD_TOKEN_KEY); } catch (err) { /* ignore */ }
           saveCloudCfg();
           clearInterval(cloud.pollTimer); clearInterval(cloud.metaTimer);
@@ -17493,8 +17558,9 @@ This MOU is subject to Pune jurisdiction.`
 
       // Start: if this device was connected before, pick up where it left off
       setTimeout(() => {
-        setCloudStatus(cloudEnabled() ? (cloud.token ? 'syncing' : 'signin') : 'off');
-        if (cloudEnabled() && cloud.token) {
+        setCloudStatus(cloudEnabled() ? (cloud.token || relayOn() ? 'syncing' : 'signin') : 'off');
+        if (cloudEnabled() && relayOn()) { cloudSync().then(() => startCloudPolling()); }
+        else if (cloudEnabled() && cloud.token) {
           cloudSync().then(() => { startCloudPolling(); startMetaPolling(); });
         }
       }, 300);
@@ -21837,6 +21903,104 @@ This MOU is subject to Pune jurisdiction.`
         bd.classList.remove('open');
         bd.setAttribute('aria-hidden', 'true');
       }
+
+      // ===== Staff phones: sync through a helper on the studio Google account (no Google sign-in on the phone) =====
+      const RELAY_ADMIN_KEY = 'ids_relay_admin';
+      function relayAdmin() { try { return JSON.parse(localStorage.getItem(RELAY_ADMIN_KEY) || '{}') || {}; } catch (e) { return {}; } }
+      function saveRelayAdmin(o) { try { localStorage.setItem(RELAY_ADMIN_KEY, JSON.stringify(o)); } catch (e) { /* ignore */ } }
+      const relaySid = url => (String(url || '').match(/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]{20,})\/exec/) || [])[1] || '';
+      let relayDevices = null; let relayNewCode = null; let relayListAt = 0;
+      const relayAdminCall = body => { const a = relayAdmin(); return relayPost(relayUrl(relaySid(a.url)), Object.assign({ k: a.key }, body)); };
+      function renderRelaySettings() {
+        const box = document.getElementById('relay-settings'); if (!box) return;
+        if (relayOn()) { box.innerHTML = '<div class="hub-muted" style="font-size:13px;">This device is a linked staff device — see the Google Drive card above.</div>'; return; }
+        if (!getCurrentPermissions().canManageTeam) { box.innerHTML = '<div class="hub-muted" style="font-size:13px;">Only an admin can set this up.</div>'; return; }
+        const a = relayAdmin();
+        if (!a.key) { a.key = [...crypto.getRandomValues(new Uint8Array(18))].map(b => b.toString(16).padStart(2, '0')).join(''); saveRelayAdmin(a); }
+        const ready = Boolean(relaySid(a.url));
+        const fmt = t => t ? new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'not yet';
+        box.innerHTML = `
+          <div class="hub-muted" style="font-size:13px;">Staff phones sync the studio data through a small free helper on <b>your</b> studio Google account — they never sign in to Google, and you never share your Gmail. Each phone gets its own code; remove a phone here and its studio data is wiped the next time it opens.</div>
+          ${ready ? '' : `<ol class="es-steps">
+            <li>Open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a> with the <b>studio Google account</b> → a new project opens.</li>
+            <li>Delete what’s there and paste the helper: <button type="button" class="btn btn-outline btn-sm" data-relay-copy>Copy helper script</button> <span class="hub-muted">(your key is already in it)</span></li>
+            <li><b>Deploy → New deployment</b> → type <b>Web app</b> → Execute as <b>Me</b>, Who has access <b>Anyone</b> → Deploy, and allow the permissions.</li>
+            <li>Copy the <b>Web app URL</b> and paste it here:</li>
+          </ol>`}
+          <div class="es-row"><input class="input" id="relay-url" placeholder="https://script.google.com/macros/s/…/exec" value="${escapeHtml(a.url || '')}" style="flex:1 1 280px;" /><button type="button" class="btn ${ready ? 'btn-outline' : 'btn-primary'} btn-sm" data-relay-save>${ready ? 'Update' : 'Save &amp; test'}</button></div>
+          <details class="cloud-advanced"><summary>Helper key</summary><div class="hub-muted" style="margin-top:6px; font-size:12.5px;">Key: <span class="es-key">${escapeHtml(a.key)}</span> <button type="button" class="btn btn-outline btn-sm" data-copy-text="${escapeHtml(a.key)}">Copy</button> <button type="button" class="btn btn-outline btn-sm" data-relay-copy>Copy helper script</button><br>Setting this up on another admin laptop? Paste the same Web app URL there and this key: <input class="input" id="relay-key" value="" placeholder="paste key" style="max-width:260px; margin-top:6px;" /> <button type="button" class="btn btn-outline btn-sm" data-relay-setkey>Use key</button></div></details>
+          ${ready ? `
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;"><button type="button" class="btn btn-primary btn-sm" data-relay-add>+ Link a staff phone</button><button type="button" class="btn btn-outline btn-sm" data-relay-list>Refresh list</button></div>
+            ${relayNewCode ? `<div class="relay-code-box"><div><b>Link code for ${escapeHtml(relayNewCode.name)}</b> — enter it on their phone (open the app → “Staff phone? Enter the link code”). Shown once.</div><div class="es-key" style="word-break:break-all; margin:6px 0;">${escapeHtml(relayNewCode.code)}</div><button type="button" class="btn btn-outline btn-sm" data-copy-text="${escapeHtml(relayNewCode.code)}">Copy code</button> <button type="button" class="btn btn-outline btn-sm" data-relay-wa>Send on WhatsApp</button></div>` : ''}
+            <div class="relay-list">${relayDevices === null ? '<div class="hub-muted" style="font-size:13px;">Loading linked phones…</div>' : relayDevices.length ? relayDevices.map(d => `<div class="relay-row"><div><strong>${escapeHtml(d.name)}</strong><small>Linked ${escapeHtml(fmt(d.made))} · last sync ${escapeHtml(fmt(d.seen))}</small></div><button type="button" class="btn btn-danger-soft btn-sm" data-relay-remove="${escapeHtml(d.id)}" data-relay-name="${escapeHtml(d.name)}">Remove</button></div>`).join('') : '<div class="hub-muted" style="font-size:13px;">No staff phones linked yet.</div>'}</div>` : ''}`;
+        if (ready && (relayDevices === null || Date.now() - relayListAt > 60000)) { relayListAt = Date.now(); relayRefresh(); }
+      }
+      async function relayRefresh() {
+        try { const r = await relayAdminCall({ a: 'listDevices' }); relayDevices = r.devices || []; }
+        catch (err) { relayDevices = []; showToast(err.message); }
+        renderRelaySettings();
+      }
+      async function relayLinkWithCode(code) {
+        const c = relayCodeParse(code);
+        if (!c) { showToast('That code doesn’t look right — it starts with IDS- (copy it exactly from the admin)'); return false; }
+        let hello;
+        try { hello = await relayPost(relayUrl(c.s), { a: 'hello', d: c.d }); }
+        catch (err) { showToast(err.message); return false; }
+        cloud.cfg.relay = { s: c.s, d: c.d, name: hello.name || '' };
+        cloud.cfg.connected = true;
+        cloud.base = null; cloud.remoteVersion = null;
+        saveCloudCfg();
+        await cloudSync({ interactive: true });
+        if (cloud.status === 'synced') { startCloudPolling(); showToast(`Linked${hello.name ? ' as ' + hello.name : ''} — studio data loaded. Now sign in with your own username and password.`); return true; }
+        return false;
+      }
+      document.addEventListener('click', async e => {
+        const t = e.target;
+        if (t.closest('[data-relay-link]')) {
+          const code = window.prompt('Enter the link code from the studio admin (starts with IDS-)');
+          if (code) await relayLinkWithCode(code);
+          return;
+        }
+        if (!t.closest('#relay-settings')) return;
+        if (t.closest('[data-relay-copy]')) {
+          let txt = ''; try { const r = await fetch(siteBase() + 'sync/sync-helper.gs', { cache: 'no-store' }); if (r.ok) txt = await r.text(); } catch (err) { /* ignore */ }
+          if (!txt) { window.open('https://github.com/' + ghRepo().owner + '/' + ghRepo().repo + '/blob/main/sync/sync-helper.gs', '_blank', 'noopener'); showToast('Opened the helper script — copy it from there and put your key in place of PASTE-YOUR-KEY'); return; }
+          txt = txt.replace("const MASTER_KEY = 'PASTE-YOUR-KEY';", `const MASTER_KEY = '${relayAdmin().key}';`);
+          try { await navigator.clipboard.writeText(txt); showToast('Helper script copied — your key is already in it'); } catch (err) { window.prompt('Copy the helper script', txt); }
+          return;
+        }
+        if (t.closest('[data-relay-setkey]')) {
+          const k = (document.getElementById('relay-key').value || '').trim();
+          if (!/^[a-f0-9]{24,}$/.test(k)) { showToast('Paste the key exactly as shown on the first admin device'); return; }
+          const a = relayAdmin(); a.key = k; saveRelayAdmin(a); relayDevices = null; renderRelaySettings(); showToast('Key saved'); return;
+        }
+        if (t.closest('[data-relay-save]')) {
+          const url = (document.getElementById('relay-url').value || '').trim();
+          if (!relaySid(url)) { showToast('That isn’t a Google Apps Script Web app URL — it looks like https://script.google.com/macros/s/…/exec'); return; }
+          const a = relayAdmin(); a.url = url; saveRelayAdmin(a);
+          try {
+            await relayAdminCall({ a: 'meta' }).then(m => { if (!m.exists) showToast('Helper works — but the studio data isn’t in Drive yet. Connect Google Drive above first.'); else showToast('Helper ready ✓ — now link your staff phones'); });
+          } catch (err) { a.url = ''; saveRelayAdmin(a); showToast(err.message); }
+          relayDevices = null; renderRelaySettings(); return;
+        }
+        if (t.closest('[data-relay-list]')) { relayDevices = null; renderRelaySettings(); return; }
+        if (t.closest('[data-relay-add]')) {
+          const name = (window.prompt('Whose phone is this? (e.g. Rohan – sales phone)') || '').trim(); if (!name) return;
+          try { const r = await relayAdminCall({ a: 'addDevice', name }); relayNewCode = { name, code: `IDS-${relaySid(relayAdmin().url)}.${r.code}` }; relayDevices = null; renderRelaySettings(); }
+          catch (err) { showToast(err.message); }
+          return;
+        }
+        if (t.closest('[data-relay-wa]') && relayNewCode) {
+          const msg = `Interior Dezign Studio OS — link code for ${relayNewCode.name}\n\n1. Open ${siteBase()} on your phone and add it to the Home Screen\n2. Open it from the Home Screen and tap “Staff phone? Enter the link code”\n3. Paste this code:\n\n${relayNewCode.code}\n\nThen sign in with your own username and password. Please don’t share this code.`;
+          window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener'); return;
+        }
+        const rm = t.closest('[data-relay-remove]');
+        if (rm) {
+          if (!await appConfirm(`Remove ${rm.dataset.relayName}? That phone stops syncing at once, and the studio data is wiped from it the next time it opens.`, { ok: 'Remove phone', danger: true })) return;
+          try { const r = await relayAdminCall({ a: 'removeDevice', id: rm.dataset.relayRemove }); relayDevices = r.devices || []; relayNewCode = null; renderRelaySettings(); showToast(`${rm.dataset.relayName} removed`); }
+          catch (err) { showToast(err.message); }
+        }
+      });
 
       // ===== Phone / browser Back button =====
       // Back closes what is open (window, menu, search), then goes to the previous screen,
