@@ -1,8 +1,57 @@
-// Interior Dezign Studio OS — small service worker.
-// It lets phones, iPads and installed apps show notifications and opens the app when one is tapped.
-// It does not cache the app, so every visit loads the newest version.
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+// Interior Dezign Studio OS — service worker (v2)
+// • Opens like an app even with no internet: the app and its libraries are kept on the device.
+// • Always loads the newest version when online (network first), the saved copy only when offline.
+// • Shows notifications and opens the app when one is tapped.
+const CACHE = 'ids-app-v2';
+const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const LIB_HOSTS = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'unpkg.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).catch(() => {}).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  const keys = await caches.keys();
+  await Promise.all(keys.filter(k => k.startsWith('ids-app-') && k !== CACHE).map(k => caches.delete(k)));
+  await self.clients.claim();
+})()));
+
+const withTimeout = (p, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms); p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); });
+
+self.addEventListener('fetch', event => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  const sameOrigin = url.origin === self.location.origin;
+  // app pages (index, sign, work): newest from the network, saved copy when offline or very slow
+  if (sameOrigin && (req.mode === 'navigate' || /\.(html|json|png|js|gs)$/.test(url.pathname) || url.pathname.endsWith('/'))) {
+    if (url.pathname.endsWith('/sw.js')) return;
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      try {
+        const res = await withTimeout(fetch(req), req.mode === 'navigate' ? 6000 : 10000);
+        if (res && res.ok) cache.put(req.mode === 'navigate' ? new Request(url.origin + url.pathname) : req, res.clone()).catch(() => {});
+        return res;
+      } catch (err) {
+        const hit = await cache.match(req.mode === 'navigate' ? url.origin + url.pathname : req, { ignoreSearch: true })
+          || (req.mode === 'navigate' ? await cache.match('./index.html') || await cache.match('./') : null);
+        if (hit) return hit;
+        throw err;
+      }
+    })());
+    return;
+  }
+  // PDF / Excel / ZIP libraries and fonts: use the saved copy, refresh it in the background
+  if (LIB_HOSTS.includes(url.hostname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const hit = await cache.match(req);
+      const net = fetch(req).then(res => { if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone()).catch(() => {}); return res; });
+      if (hit) { net.catch(() => {}); return hit; }
+      return net;
+    })());
+  }
+  // everything else (Google, Drive, Apps Script helpers) goes straight to the network
+});
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();

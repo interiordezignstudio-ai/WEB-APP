@@ -3774,6 +3774,27 @@
       html .team-add-row > :is(input[name="name"], input[name="email"], button) { grid-column: 1 / -1; }
       html .team-add-row > * { width: 100% !important; min-width: 0; }
     }
+
+    /* ===== Feel like an app on phones ===== */
+    .install-card { display:flex; gap:12px; align-items:center; background: var(--bg-card); border-radius: 20px; padding: 14px 16px; margin: 0 0 14px; box-shadow: var(--raise, none); }
+    .install-card img { width: 44px; height: 44px; border-radius: 12px; flex: 0 0 auto; }
+    .install-card .ic-text { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.4; }
+    .install-card .ic-text b { display:block; font-size: 15px; }
+    .install-card .ic-x { background: none; border: none; font-size: 20px; color: var(--text-muted); padding: 4px 6px; cursor: pointer; }
+    .ios-steps { margin: 8px 0 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 15px; }
+    .ios-steps li { display:flex; gap:12px; align-items:center; }
+    .ios-steps .n { width: 28px; height: 28px; border-radius: 50%; background: var(--teal, #0F4C4F); color: #FFF; display:grid; place-items:center; font-weight: 700; flex: 0 0 auto; }
+    @media (max-width: 1023px) {
+      /* the page doesn't bounce or pull down like a website */
+      html, body { overscroll-behavior-y: none; }
+      /* long-press on buttons and menus doesn't pop up "copy / open link" */
+      :is(button, .btn, .nav-item, .mobile-nav, .mobile-nav-btn, .hub-tab, .topbar, .page-title, label, .badge, img.brand-logo, .brand-logo img) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+      /* typing: the bottom bar steps aside instead of riding up on the keyboard */
+      body.kb-open .mobile-nav { transform: translateY(120%); opacity: 0; pointer-events: none; }
+      .mobile-nav { transition: transform .2s ease, opacity .2s ease; }
+    }
+    /* opened from the Home Screen icon: room for the phone's status bar and the home bar */
+    html.standalone .topbar { padding-top: max(env(safe-area-inset-top, 0px), 0px); }
     /* window headers match the window (no white strip on the cream sheet) */
     html:not([data-theme="dark"]) .modal-box > .modal-header { background: inherit !important; }
     @media (hover: none) {
@@ -3979,6 +4000,7 @@
             </div>
           </div>
 
+          <div id="install-card"></div>
           <div class="kpi-grid home-kpis" id="dash-kpis"></div>
 
           <div class="home-grid">
@@ -13401,6 +13423,11 @@ This MOU is subject to Pune jurisdiction.`
       (function () {
         let qs; try { qs = new URLSearchParams(location.search); } catch (e) { return; }
         const qv = (qs.get('quick') || '').toLowerCase();
+        if (qv === 'lead') {
+          try { history.replaceState(history.state, '', location.pathname); } catch (e) { /* ignore */ }
+          setTimeout(() => afterUnlock(() => { try { if (getCurrentPermissions().tabs.includes('leads')) { switchTab('leads'); document.querySelector('[data-action="open-new-lead"]')?.click(); } } catch (err) { /* ignore */ } }), 1200);
+          return;
+        }
         if (!/^pay(-in|-out)?$/.test(qv)) return;
         const dir = qv === 'pay-in' ? 'in' : qv === 'pay-out' ? 'out' : (qs.get('dir') || '');
         const amount = qs.get('amount') || '';
@@ -16194,7 +16221,7 @@ This MOU is subject to Pune jurisdiction.`
         try { noteTabForBack(); } catch (err) { /* not ready yet */ }
         syncTopbarAndNavigation();
         syncBannerRemoveButton();
-        if (state.activeTab === 'dashboard') renderDashboard();
+        if (state.activeTab === 'dashboard') { renderDashboard(); try { renderInstallCard(); } catch (err) { /* not ready yet */ } }
         if (state.activeTab === 'leads') renderLeads();
         if (state.activeTab === 'clients') renderClients();
         syncBoqBackToClient();
@@ -22046,6 +22073,39 @@ This MOU is subject to Pune jurisdiction.`
           catch (err) { showToast(err.message); }
         }
       });
+
+      // ===== Install as an app (Home Screen icon) and app-like behaviour =====
+      let installEvt = null;
+      const isPhoneLike = () => window.matchMedia('(max-width: 1023px)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
+      const isIosDevice = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      function appIsInstalled() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; }
+      if (appIsInstalled()) document.documentElement.classList.add('standalone');
+      window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; renderInstallCard(); });
+      window.addEventListener('appinstalled', () => { installEvt = null; try { localStorage.setItem('ids_install_hide', '1'); } catch (e) { /* ignore */ } renderInstallCard(); showToast('App installed — open it from your Home Screen'); });
+      function renderInstallCard() {
+        const box = document.getElementById('install-card'); if (!box) return;
+        let hidden = false; try { hidden = localStorage.getItem('ids_install_hide') === '1'; } catch (e) { /* ignore */ }
+        const show = !appIsInstalled() && !hidden && isPhoneLike() && (installEvt || isIosDevice());
+        box.innerHTML = show ? `<div class="install-card"><img src="icon-192.png" alt="" /><div class="ic-text"><b>Install the app on this phone</b>Opens full-screen from your Home Screen, works without internet, and gets reminders.</div><button type="button" class="btn btn-primary btn-sm" data-install-app>Install</button><button type="button" class="ic-x" data-install-hide aria-label="Not now">×</button></div>` : '';
+      }
+      function openIosInstall() {
+        const ipad = /iPad/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        const notSafari = /CriOS|FxiOS|EdgiOS/i.test(navigator.userAgent);
+        appConfirm(notSafari
+          ? 'Install from Safari\n\nOn iPhone, apps are installed from Safari.\n1. Copy this page’s link\n2. Open it in Safari\n3. Tap Share, then “Add to Home Screen”'
+          : `Install on your ${ipad ? 'iPad' : 'iPhone'}\n\n1. Tap the Share button ${ipad ? 'at the top' : 'at the bottom'} of Safari (the square with an arrow ↑)\n2. Scroll down and tap “Add to Home Screen”\n3. Tap “Add”\n\nThen open “Dezign Studio” from your Home Screen — it runs full-screen like an app.`, { ok: 'Got it', cancel: false, danger: false });
+      }
+      document.addEventListener('click', async e => {
+        if (e.target.closest('[data-install-hide]')) { try { localStorage.setItem('ids_install_hide', '1'); } catch (err) { /* ignore */ } renderInstallCard(); return; }
+        if (!e.target.closest('[data-install-app]')) return;
+        if (installEvt) { installEvt.prompt(); try { const r = await installEvt.userChoice; if (r && r.outcome === 'accepted') installEvt = null; } catch (err) { /* ignore */ } renderInstallCard(); return; }
+        if (isIosDevice()) { openIosInstall(); return; }
+        showToast('Open your browser menu (⋮) and choose “Install app” or “Add to Home screen”');
+      });
+      // keyboard open on a phone: hide the bottom bar so it doesn't sit on top of the keyboard
+      const kbField = el => el && el.matches && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=button]):not([type=submit]), textarea, select, [contenteditable="true"]');
+      document.addEventListener('focusin', e => { if (kbField(e.target) && isPhoneLike()) document.body.classList.add('kb-open'); });
+      document.addEventListener('focusout', () => setTimeout(() => { if (!kbField(document.activeElement)) document.body.classList.remove('kb-open'); }, 80));
 
       // ===== Phone / browser Back button =====
       // Back closes what is open (window, menu, search), then goes to the previous screen,

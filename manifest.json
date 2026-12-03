@@ -5,7 +5,7 @@
   "scope": "./",
   "display": "standalone",
   "background_color": "#F7F4EF",
-  "theme_color": "#A44A22",
+  "theme_color": "#F7F4EF",
   "icons": [
     {
       "src": "icon-192.png",
@@ -17,10 +17,27 @@
       "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "shortcuts": [
+    {
+      "name": "New lead",
+      "short_name": "New lead",
+      "url": "./?quick=lead",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
     {
       "name": "Quick payment",
       "short_name": "Payment",
@@ -33,5 +50,15 @@
         }
       ]
     }
+  ],
+  "id": "./",
+  "description": "Interior Dezign Studio — leads, clients, estimates and site work",
+  "orientation": "portrait",
+  "display_override": [
+    "standalone"
+  ],
+  "categories": [
+    "business",
+    "productivity"
   ]
 }
