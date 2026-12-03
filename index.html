@@ -10964,7 +10964,8 @@
             <div class="lk-err" id="lk-err">${escapeHtml(err)}</div>
             ${lkMode.kind === 'switch' ? '<button type="button" class="lk-link" data-lk-cancel>Cancel</button>' : `<div class="lk-note">Forgot your password, or don’t have one yet? Ask the studio admin to set it in Team &amp; Roles.</div>
             <div class="lk-note" style="border-top:1px solid var(--border-subtle); padding-top:12px; margin-top:12px;">Admin and forgot it? If you had a PIN before, it works as your password. Or:</div>
-            <button type="button" class="btn btn-outline" data-lk-google style="margin-top:8px;">Forgot password? Verify with Google</button>`}`;
+            <button type="button" class="btn btn-outline" data-lk-google style="margin-top:8px;">Forgot password? Verify with Google</button>
+            ${relayOn() ? '' : '<button type="button" class="lk-link" data-relay-link style="margin-top:10px;">Staff phone? Enter the link code from the admin</button>'}`}`;
         }
         setTimeout(() => { const f = document.getElementById(lkMode.kind === 'setup' ? 'lk-pw' : (document.getElementById('lk-email') && !document.getElementById('lk-email').value ? 'lk-email' : 'lk-pw')); if (f) f.focus(); }, 60);
       }
@@ -17276,6 +17277,7 @@ This MOU is subject to Pune jurisdiction.`
               ${connected ? `<button type="button" class="btn btn-outline btn-sm" data-cloud="sync">Sync now</button>
                 <button type="button" class="btn btn-danger-soft btn-sm" data-cloud="disconnect">Disconnect</button>`
                 : `<button type="button" class="btn btn-primary btn-sm" data-cloud="connect" ${cid && httpOk ? '' : 'disabled'}>Connect Google Drive</button>`}
+              <button type="button" class="btn btn-outline btn-sm" data-relay-link>Staff phone: enter link code</button>
             </div>
           </div>
           ${connected ? `<label class="alert-opt" style="margin-top:10px;"><input type="checkbox" data-cloud-calendar ${cloud.cfg.calendar ? 'checked' : ''} /> <span><strong>Add meetings to Google Calendar automatically</strong><small>Site visits, office and online meetings go straight into the studio calendar (online ones get a Google Meet link). Google asks once for permission.</small></span></label>` : ''}
@@ -21946,6 +21948,9 @@ This MOU is subject to Pune jurisdiction.`
         let hello;
         try { hello = await relayPost(relayUrl(c.s), { a: 'hello', d: c.d }); }
         catch (err) { showToast(err.message); return false; }
+        // a phone that was signed in to Google before stops using that sign-in
+        cloud.token = null; cloud.tokenExp = 0; delete cloud.cfg.email; delete cloud.cfg.fileId;
+        try { localStorage.removeItem(CLOUD_TOKEN_KEY); sessionStorage.removeItem(CLOUD_TOKEN_KEY); } catch (e) { /* ignore */ }
         cloud.cfg.relay = { s: c.s, d: c.d, name: hello.name || '' };
         cloud.cfg.connected = true;
         cloud.base = null; cloud.remoteVersion = null;
