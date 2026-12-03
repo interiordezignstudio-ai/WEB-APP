@@ -3740,6 +3740,46 @@
     .feed-row .meta strong { display:block; overflow-wrap:anywhere; }
     .feed-row .acts { display:flex; gap:6px; flex-wrap:wrap; }
     .feed-paused { opacity:.65; }
+
+    /* ===== Phone polish: no tap-zoom, compact headers, one-row actions, steady top bar ===== */
+    @media (max-width: 767px) {
+      /* iPhone zooms the page when a field under 16px is tapped — keep every field at 16px */
+      html :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea) { font-size: 16px !important; }
+      html, body { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+      /* top bar: search never slides under the + button */
+      .topbar-left { flex: 1 1 auto; min-width: 0; }
+      .topbar-right { flex: 0 0 auto; }
+      .tb-search { width: auto !important; flex: 1 1 auto; min-width: 0; }
+      .tb-search-text { font-size: 14px; }
+      /* page headers: smaller title, actions in one swipeable row with the main action first */
+      html .page-header { gap: 10px !important; margin-bottom: 14px !important; }
+      html .page-title { font-size: 27px !important; line-height: 1.12 !important; letter-spacing: -0.01em; }
+      html .page-sub { font-size: 13.5px !important; line-height: 1.45 !important; margin-top: 4px !important; }
+      html .page-header > div:last-child:not(:first-child) {
+        flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
+        scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 4px; width: calc(100% + 32px); max-width: none; align-self: stretch;
+      }
+      html .page-header > div:last-child:not(:first-child)::-webkit-scrollbar { display: none; }
+      html .page-header > div:last-child:not(:first-child) > * { flex: 0 0 auto; white-space: nowrap; }
+      html .page-header > div:last-child:not(:first-child) > .btn-primary { order: -1; }
+      /* touch: no sticky hover lifts after a tap, no grey flash */
+      * { -webkit-tap-highlight-color: transparent; }
+      button, a, .btn, [role="tab"], select { touch-action: manipulation; }
+      /* comfortable tap targets */
+      html .btn-sm { min-height: 36px; }
+      /* long words and links never push the page sideways */
+      .card, .hub-panel, .modal { overflow-wrap: anywhere; }
+      /* team form: name, email and role stacked */
+      html .team-add-row { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; }
+      html .team-add-row > :is(input[name="name"], input[name="email"], button) { grid-column: 1 / -1; }
+      html .team-add-row > * { width: 100% !important; min-width: 0; }
+    }
+    /* window headers match the window (no white strip on the cream sheet) */
+    html:not([data-theme="dark"]) .modal-box > .modal-header { background: inherit !important; }
+    @media (hover: none) {
+      html .kpi-card:hover, html .version-card:hover, html[data-skin="soft"] .kpi-card:hover { transform: none !important; }
+      html .btn:hover { transform: none !important; }
+    }
 </style>
 </head>
 <body>
