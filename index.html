@@ -5809,7 +5809,7 @@
         ['canEditClients', 'Edit clients', 'Client details, notes, selections, site'],
         ['canManageCatalog', 'Edit item catalog', 'Add, change and delete catalog items'],
         ['canEditBoq', 'Edit estimates', 'Change BOQ items, rates and options'],
-        ['canSeeMoney', 'See amounts', 'Totals, rates, payments and bills'],
+        ['canSeeMoney', 'See amounts', 'Estimate totals and rates'],
         ['canSeeBaseCost', 'See base cost & margin', 'Internal cost and profit'],
         ['canEditBilling', 'Bills & payments', 'GST bills, POs, site bills, payments'],
         ['canManageTeam', 'Manage team & access', 'Add staff, change access, set PINs']
@@ -5818,6 +5818,8 @@
         o = o || {};
         const out = { tabs: ACCESS_SCREENS.map(x => x[0]).filter(t => t === 'dashboard' || t === 'attendance' || (o.tabs || []).includes(t)).concat(['portfolio', 'social', 'matcalc', 'tasks']) };
         ACCESS_ABILITIES.forEach(([k]) => { out[k] = Boolean(o[k]); });
+        // Client payments & accounts (received, due, bills, site bills): on for people with Bills & payments, unless set
+        out.canSeeFinance = out.canSeeMoney && (o.canSeeFinance !== undefined ? Boolean(o.canSeeFinance) : (out.tabs.includes('billing') || out.tabs.includes('payments')));
         return out;
       }
       function getRoles() {
@@ -6623,7 +6625,7 @@
 
         // ---- header ----
         document.getElementById('dash-welcome').textContent = `${greet}, ${firstName}`;
-        const attnCount = dueLeads.length + meetingsToCheck.length + meetingsToday.length + lateTasks.length + (perms.canSeeMoney ? unpaidSent.length : 0) + awaitingApproval.length;
+        const attnCount = dueLeads.length + meetingsToCheck.length + meetingsToday.length + lateTasks.length + (perms.canSeeFinance ? unpaidSent.length : 0) + awaitingApproval.length;
         const dateLabel = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
         document.getElementById('dash-scope-desc').textContent =
           `${dateLabel}. ${attnCount ? `${attnCount} thing${attnCount === 1 ? '' : 's'} need${attnCount === 1 ? 's' : ''} your attention.` : 'You are all caught up.'}`;
@@ -6638,7 +6640,7 @@
         const tiles = [];
         if (perms.tabs.includes('clients')) tiles.push(tile('Active projects', activeClients.length, activeClients.length ? `${clients.length - activeClients.length} on hold / completed` : 'No active projects', 'clients'));
         if (perms.tabs.includes('leads')) tiles.push(tile('Open leads', openLeads.length, perms.canSeeMoney ? `Pipeline ${formatLakhs(pipelineVal)}` : `${dueLeads.length} follow-ups due`, 'leads'));
-        if (perms.canSeeMoney && perms.tabs.includes('billing')) tiles.push(tile('Payment due', formatLakhs(dueVal), unpaidSent.length ? `${unpaidSent.length} bill${unpaidSent.length === 1 ? '' : 's'} sent, not paid` : (drafts.length ? `${drafts.length} draft bill${drafts.length === 1 ? '' : 's'} to send` : 'Nothing pending'), 'billing', dueVal > 0 ? 'var(--accent-rose)' : ''));
+        if (perms.canSeeFinance && perms.tabs.includes('billing')) tiles.push(tile('Payment due', formatLakhs(dueVal), unpaidSent.length ? `${unpaidSent.length} bill${unpaidSent.length === 1 ? '' : 's'} sent, not paid` : (drafts.length ? `${drafts.length} draft bill${drafts.length === 1 ? '' : 's'} to send` : 'Nothing pending'), 'billing', dueVal > 0 ? 'var(--accent-rose)' : ''));
         tiles.push(tile('Tasks due', todayTasks.length + lateTasks.length, lateTasks.length ? `${lateTasks.length} overdue` : `${openTasks.length} open in total`, '#dash-tasks-list', lateTasks.length ? 'var(--accent-rose)' : ''));
         document.getElementById('dash-kpis').innerHTML = tiles.join('');
 
@@ -6676,7 +6678,7 @@
             <span class="home-due ${r.cls}">${r.text}</span>
           </div>`);
         });
-        if (perms.canSeeMoney) unpaidSent.forEach(i => {
+        if (perms.canSeeFinance) unpaidSent.forEach(i => {
           rows.push(`<button type="button" class="home-row home-row-btn" data-preview-invoice="${i.id}">
             <span class="home-dot" style="background:#1D6A96;"></span>
             <div class="home-row-main"><strong>Collect ${formatINR(getInvoiceGross(i))}</strong><small>${escapeHtml(i.invoiceNo)} · ${escapeHtml(String(i.clientName || '').replace(/\s*\(.*\)$/, ''))}</small></div>
@@ -6763,7 +6765,7 @@
         document.getElementById('dash-projects').innerHTML = activeClients.length ? activeClients.slice(0, 6).map(c => {
           const idx = Math.max(0, EXEC_STAGES.indexOf(c.stage));
           const pct = Math.round(((idx + 0.5) / EXEC_STAGES.length) * 100);
-          const fin = perms.canSeeMoney ? getClientFinance(c) : null;
+          const fin = perms.canSeeFinance ? getClientFinance(c) : null;
           const [bg, fg] = clientAvatarTone(c.name);
           return `<button type="button" class="home-project" data-hub-open-client="${c.id}" data-hub-open-tab="overview">
             <span class="hub-avatar" style="background:${bg}; color:${fg}; width:38px; height:38px; font-size:13px;">${escapeHtml(clientInitials(c.name))}</span>
@@ -7522,7 +7524,7 @@
           const [bg, fg] = clientAvatarTone(c.name);
           const stageIdx = Math.max(0, EXEC_STAGES.indexOf(c.stage));
           const pct = c.status === 'Completed' ? 100 : Math.round(((stageIdx + 0.5) / EXEC_STAGES.length) * 100);
-          const fin = perms.canSeeMoney ? getClientFinance(c) : null;
+          const fin = perms.canSeeFinance ? getClientFinance(c) : null;
           const isActive = c.id === state.activeClientId;
           return `
             <button type="button" class="hub-item${isActive ? ' active' : ''}" data-hub-select="${c.id}">
@@ -7596,12 +7598,13 @@
       function renderClientWorkspace(c, perms) {
         const fin = getClientFinance(c);
         const [bg, fg] = clientAvatarTone(c.name);
-        const tab = HUB_TABS.some(t => t[0] === state.hubTab) ? state.hubTab : 'overview';
+        const hubTabs = HUB_TABS.filter(([k]) => perms.canSeeFinance || (k !== 'payments' && k !== 'sitebills'));
+        const tab = hubTabs.some(t => t[0] === state.hubTab) ? state.hubTab : 'overview';
         const stageIdx = Math.max(0, EXEC_STAGES.indexOf(c.stage));
         const tasks = getClientTasks(c.id);
         const openTasks = tasks.filter(t => !t.done).length;
         const tabCounts = {
-          payments: fin.invoices.length,
+          payments: perms.canSeeFinance ? fin.invoices.length : 0,
           tasks: openTasks,
           notes: c.notes.length,
           files: c.links.length + (c.driveUrl ? 1 : 0)
@@ -7645,7 +7648,7 @@
               <button type="button" class="btn btn-outline btn-sm" data-hub-goto="notes">+ Site Note</button>
               ${c.driveUrl && safeHttpUrl(c.driveUrl) ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(safeHttpUrl(c.driveUrl))}" target="_blank" rel="noopener">Drive Folder ↗</a>` : ''}
               <button type="button" class="btn btn-outline btn-sm" data-mou-open="${c.id}" title="MOU / agreement filled in with this client’s details">📝 MOU${c.mou && c.mou.signedAt ? ' ✓' : ''}</button>
-              ${perms.canSeeMoney ? `<button type="button" class="btn btn-outline btn-sm" data-archive="${c.id}" title="ZIP with every PDF, an Excel workbook, photos and a master file">📦 Project archive</button>` : ''}
+              ${perms.canSeeFinance ? `<button type="button" class="btn btn-outline btn-sm" data-archive="${c.id}" title="ZIP with every PDF, an Excel workbook, photos and a master file">📦 Project archive</button>` : ''}
               ${perms.canEditClients ? `<button type="button" class="btn btn-danger-soft btn-sm" data-client-del="${c.id}" style="margin-left:auto;">Delete client</button>` : ''}
             </div>
             ${keepBannerHtml(c, perms)}
@@ -7662,7 +7665,7 @@
           </div>
 
           <div class="hub-tabs" role="tablist">
-            ${HUB_TABS.map(([key, label]) => `
+            ${hubTabs.map(([key, label]) => `
               <button type="button" role="tab" class="hub-tab${key === tab ? ' active' : ''}" data-hub-tab="${key}" aria-selected="${key === tab}">
                 ${label}${tabCounts[key] ? `<span class="hub-tab-count">${tabCounts[key]}</span>` : ''}
               </button>
@@ -7674,7 +7677,7 @@
       }
 
       function hubKpis(fin, perms) {
-        if (!perms.canSeeMoney) return '';
+        if (!perms.canSeeFinance) return '';
         return `
           <div class="hub-kpis">
             <div class="hub-kpi">
@@ -7716,7 +7719,7 @@
         const recentNotes = c.notes.slice(0, 3);
         const upcoming = tasks.filter(t => !t.done).sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate))).slice(0, 4);
         const obs = clientOnboarding(c);
-        const obCard = perms.canSeeMoney && !obs.complete ? `
+        const obCard = perms.canSeeFinance && !obs.complete ? `
           <div class="card ob-card">
             <div class="hub-card-title" style="margin-bottom:8px;">Onboarding</div>
             <div class="ob-steps ob-inline">
@@ -7838,7 +7841,7 @@
       }
 
       function renderHubPayments(c, fin, perms) {
-        if (!perms.canSeeMoney) {
+        if (!perms.canSeeFinance) {
           return '<div class="card hub-muted">Payment details are hidden for your role.</div>';
         }
         const statusOpts = inv => ['Draft', 'Sent', 'Paid'].map(s => `<option value="${s}" ${inv.status === s ? 'selected' : ''}>${s}</option>`).join('');
@@ -8365,7 +8368,7 @@
             commitState();
             renderClients();
             showToast(`Marked ${c.status}`);
-            if (c.status === 'Completed' && getCurrentPermissions().canSeeMoney) {
+            if (c.status === 'Completed' && getCurrentPermissions().canSeeFinance) {
               setTimeout(async () => {
                 if (await appConfirm(`${c.name} is completed 🎉\n\nDownload the project archive now? One ZIP with every estimate, PO, bill and payment statement as PDF, an Excel workbook, all photos, and a master file you can import back into the app any time.`, { ok: 'Download archive', danger: false })) buildProjectArchive(c);
               }, 350);
@@ -9816,7 +9819,8 @@
                 <div class="team-area">
                   <div><strong>Money</strong><small>What amounts they can see</small></div>
                   <div class="team-toggles">
-                    <label><input type="checkbox" data-team-flag="canSeeMoney" ${pm.canSeeMoney ? 'checked' : ''} ${canManage ? '' : 'disabled'} /> Totals, rates &amp; payments</label>
+                    <label><input type="checkbox" data-team-flag="canSeeMoney" ${pm.canSeeMoney ? 'checked' : ''} ${canManage ? '' : 'disabled'} /> Estimate totals &amp; rates</label>
+                    <label><input type="checkbox" data-team-flag="canSeeFinance" ${pm.canSeeFinance ? 'checked' : ''} ${canManage && pm.canSeeMoney ? '' : 'disabled'} /> Client payments, bills &amp; balances</label>
                     <label><input type="checkbox" data-team-flag="canSeeBaseCost" ${pm.canSeeBaseCost ? 'checked' : ''} ${canManage ? '' : 'disabled'} /> Base cost &amp; margin</label>
                   </div>
                 </div>
@@ -9868,7 +9872,7 @@
         const t = e.target; if (!t.dataset || !t.dataset.teamFlag || !t.closest('#team-render-target')) return;
         const st = state.staff.find(x => x.id === state.teamSel); if (!st) return;
         const k = t.dataset.teamFlag; const v = t.checked;
-        if (teamChange(st, x => { const p2 = staffPerms(x); p2[k] = v; if (k === 'canSeeBaseCost' && v) p2.canSeeMoney = true; if (k === 'canSeeMoney' && !v) p2.canSeeBaseCost = false; x.perms = normPerm(p2); })) showToast('Saved');
+        if (teamChange(st, x => { const p2 = staffPerms(x); p2[k] = v; if (k === 'canSeeBaseCost' && v) p2.canSeeMoney = true; if (k === 'canSeeMoney' && !v) { p2.canSeeBaseCost = false; p2.canSeeFinance = false; } if (k === 'canSeeFinance' && v) p2.canSeeMoney = true; x.perms = normPerm(p2); })) showToast('Saved');
       });
       document.addEventListener('click', e => {
         const ed = e.target.closest('[data-team-edit]'); if (ed) { state.teamEditId = ed.dataset.teamEdit; renderTeam(); document.querySelector('#team-edit-form [name="name"]')?.focus(); return; }
@@ -20288,7 +20292,7 @@ This MOU is subject to Pune jurisdiction.`
       }
       function renderHubSiteBills(c, perms) {
         ensureSite();
-        if (!perms.canSeeMoney) return '<div class="card hub-muted">Site bills are hidden for your role.</div>';
+        if (!perms.canSeeFinance) return '<div class="card hub-muted">Site bills are hidden for your role.</div>';
         const bills = state.siteBills.filter(b => b.clientId === c.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
         const T = bills.map(sbTotals);
         const sumK = k => T.reduce((s2, t) => s2 + t[k], 0);
