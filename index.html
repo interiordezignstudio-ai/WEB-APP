@@ -2260,6 +2260,7 @@
     .cloud-chip[data-state="offline"] { color: var(--text-light); }
     @keyframes cloudPulse { 50% { opacity: 0.35; } }
     .cloud-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .cloud-row > div:first-child { flex: 1 1 240px !important; min-width: 0; overflow-wrap: anywhere; }
     .cloud-actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .cloud-note { padding: 10px 12px; border-radius: 12px; background: var(--accent-terracotta-soft); color: var(--accent-terracotta-dark); font-size: 13px; margin-bottom: 10px; }
     .cloud-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text-light); margin: 0 6px 1px 4px; }
@@ -3756,13 +3757,13 @@
       html .page-header { gap: 10px !important; margin-bottom: 14px !important; }
       html .page-title { font-size: 27px !important; line-height: 1.12 !important; letter-spacing: -0.01em; }
       html .page-sub { font-size: 13.5px !important; line-height: 1.45 !important; margin-top: 4px !important; }
-      html .page-header > div:last-child:not(:first-child) {
+      html .page-header > div:last-child:not(:first-child):has(> .btn, > button) {
         flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
         scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 4px; width: calc(100% + 32px); max-width: none; align-self: stretch;
       }
-      html .page-header > div:last-child:not(:first-child)::-webkit-scrollbar { display: none; }
-      html .page-header > div:last-child:not(:first-child) > * { flex: 0 0 auto; white-space: nowrap; }
-      html .page-header > div:last-child:not(:first-child) > .btn-primary { order: -1; }
+      html .page-header > div:last-child:not(:first-child):has(> .btn, > button)::-webkit-scrollbar { display: none; }
+      html .page-header > div:last-child:not(:first-child):has(> .btn, > button) > * { flex: 0 0 auto; white-space: nowrap; }
+      html .page-header > div:last-child:not(:first-child):has(> .btn, > button) > .btn-primary { order: -1; }
       /* touch: no sticky hover lifts after a tap, no grey flash */
       * { -webkit-tap-highlight-color: transparent; }
       button, a, .btn, [role="tab"], select { touch-action: manipulation; }
@@ -3839,6 +3840,19 @@
     #app-splash { position: fixed; inset: 0; z-index: 9999; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--shell, #E9E5DE); font-family: var(--font-display); font-weight: 700; font-size: 17px; color: var(--text-main); transition: opacity .35s ease; }
     #app-splash img { width: 84px; height: 84px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
     html.standalone.splash-out #app-splash { opacity: 0; pointer-events: none; }
+
+    /* payment rows: the details keep a readable width; buttons move to the next line instead */
+    .pay-row > div:not(.pay-ico):not(.pay-acts):not([class*="amt"]):first-of-type { flex: 1 1 180px !important; min-width: 0; }
+    /* client page: received / paid columns stack when the details side is narrow */
+    @media (max-width: 1280px) { .hub-main .pay-cols { grid-template-columns: 1fr; } }
+    /* Quick BOQ on phones: item name on its own line, quantity and amount under it */
+    @media (max-width: 480px) {
+      .qb-row { grid-template-columns: 26px minmax(0, 1fr) auto !important; row-gap: 4px; }
+      .qb-row.qb-head { display: none; }
+      .qb-row > span:nth-of-type(1) { grid-column: 2 / -1; }
+      .qb-row > .qb-q { grid-column: 2; }
+      .qb-row > .qb-amt { grid-column: 3; text-align: right; }
+    }
     /* window headers match the window (no white strip on the cream sheet) */
     html:not([data-theme="dark"]) .modal-box > .modal-header { background: inherit !important; }
     @media (hover: none) {
@@ -9519,7 +9533,7 @@
                   ${isApp ? '<span class="badge badge-emerald">✓ Approved</span>' : (isAct ? '<span style="font-size:11px; font-weight:700; color:var(--accent-terracotta);">Editing</span>' : '')}
                 </div>
                 <div id="ver-card-title-${k}" style="font-weight:700; font-size:14.5px; color:var(--text-main);">${escapeHtml(v.title)}</div>
-                <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-top:2px;">
+                <div style="display:flex; justify-content:space-between; align-items:baseline; gap:2px 8px; margin-top:2px; flex-wrap:wrap;">
                   <strong id="ver-card-total-${k}" class="tabular" style="font-size:19px; color:${isAct ? 'var(--accent-terracotta)' : 'var(--text-main)'};">
                     ${perms.canSeeMoney ? formatINR(sums[k].grandTotal) : `${sums[k].itemCount} Items`}
                   </strong>
@@ -17392,8 +17406,8 @@ This MOU is subject to Pune jurisdiction.`
             <div class="cloud-actions">
               ${connected ? `<button type="button" class="btn btn-outline btn-sm" data-cloud="sync">Sync now</button>
                 <button type="button" class="btn btn-danger-soft btn-sm" data-cloud="disconnect">Disconnect</button>`
-                : `<button type="button" class="btn btn-primary btn-sm" data-cloud="connect" ${cid && httpOk ? '' : 'disabled'}>Connect Google Drive</button>`}
-              <button type="button" class="btn btn-outline btn-sm" data-relay-link>Staff phone: enter link code</button>
+                : `<button type="button" class="btn btn-primary btn-sm" data-cloud="connect" ${cid && httpOk ? '' : 'disabled'}>Connect Google Drive</button>
+                <button type="button" class="btn btn-outline btn-sm" data-relay-link>Staff phone: enter link code</button>`}
             </div>
           </div>
           ${connected ? `<label class="alert-opt" style="margin-top:10px;"><input type="checkbox" data-cloud-calendar ${cloud.cfg.calendar ? 'checked' : ''} /> <span><strong>Add meetings to Google Calendar automatically</strong><small>Site visits, office and online meetings go straight into the studio calendar (online ones get a Google Meet link). Google asks once for permission.</small></span></label>` : ''}
