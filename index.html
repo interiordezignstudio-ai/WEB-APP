@@ -3859,6 +3859,40 @@
       html .kpi-card:hover, html .version-card:hover, html[data-skin="soft"] .kpi-card:hover { transform: none !important; }
       html .btn:hover { transform: none !important; }
     }
+    /* Site requirements */
+    .sr-meta { max-width: 220px; margin-bottom: 14px; }
+    .sr-add { margin-bottom: 14px; }
+    .chip.chip-dash { border-style: dashed; background: transparent; }
+    .sr-empty { padding: 14px; border: 1px dashed var(--border-strong); border-radius: 12px; color: var(--text-muted); font-size: 13.5px; margin-bottom: 14px; }
+    .sr-room { border: 1px solid var(--border-subtle); border-radius: 14px; padding: 14px; margin-bottom: 12px; background: var(--bg-sunken); }
+    .sr-room-head { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .sr-room-name { flex: 1 1 auto; min-width: 0; font-weight: 700; font-size: 15px; }
+    .sr-del { flex: 0 0 auto; color: #B4233F; }
+    .sr-hint { font-size: 11.5px; color: var(--text-light); margin-bottom: 6px; }
+    .sr-room .chip.on { background: var(--accent-terracotta); border-color: var(--accent-terracotta); color: #fff; }
+    .sr-items { margin: 12px 0 10px; display: flex; flex-direction: column; gap: 8px; }
+    .sr-item { display: flex; gap: 8px; align-items: flex-start; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 8px; }
+    .sr-num { flex: 0 0 22px; height: 22px; border-radius: 50%; background: var(--bg-alabaster); color: var(--accent-terracotta); font-size: 12px; font-weight: 700; display: grid; place-items: center; margin-top: 9px; }
+    .sr-fields { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 6px; }
+    .sr-iname { font-weight: 600; }
+    .sr-x { flex: 0 0 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: #B4233F; font-size: 15px; cursor: pointer; margin-top: 2px; }
+    .sr-x:hover { background: rgba(180, 35, 63, 0.08); }
+    .sr-notes { margin-top: 6px; }
+    .sr-room > [data-sr-add-item] { margin-top: 10px; }
+    .sr-notes textarea, .sr-item .form-input, .sr-room-name, #sr-date { width: 100%; box-sizing: border-box; }
+    .sr-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-subtle); position: sticky; bottom: -1px; background: inherit; }
+    #modal-site-req .modal-box { background: var(--bg-card); }
+    .sr-sum { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+    .sr-sum-room { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 10px; font-size: 13.5px; }
+    .sr-sum-room strong { font-weight: 700; }
+    .sr-sum-room em { color: var(--text-muted); font-style: normal; }
+    .sr-sum-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    @media (max-width: 600px) {
+      .sr-fields { grid-template-columns: 1fr; }
+      .sr-sum-room { grid-template-columns: 1fr; gap: 0; }
+      .sr-meta { max-width: none; }
+      .sr-room { padding: 12px; }
+    }
 </style>
 </head>
 <body>
@@ -4890,6 +4924,18 @@
         <button class="btn btn-outline btn-sm" data-close-modal="modal-lead-detail">✕</button>
       </div>
       <div id="lead-detail-body"></div>
+    </div>
+  </div>
+
+  <!-- Site requirements (room by room) -->
+  <div class="modal-backdrop" id="modal-site-req">
+    <div class="modal-box modal-lg">
+      <div class="modal-header">
+        <h3 class="font-serif" style="font-size:20px; font-weight:700;" id="sr-title">Site requirements</h3>
+        <button class="btn btn-outline btn-sm" data-sr-done aria-label="Close">✕</button>
+      </div>
+      <div id="sr-body"></div>
+      <div class="sr-foot"><span class="hub-muted">Saved as you type</span><button type="button" class="btn btn-primary" data-sr-done>Done</button></div>
     </div>
   </div>
 
@@ -19002,6 +19048,8 @@ This MOU is subject to Pune jurisdiction.`
 
           ${l.estimate ? `<div class="ld-section"><div class="ld-h">Estimate</div><div class="hub-muted">Sent ${escapeHtml(l.estimate.sentDate || '')}${l.estimate.amount ? ' · ' + formatINR(l.estimate.amount) : ''}${l.estimate.estNo ? ' · ' + escapeHtml(l.estimate.estNo) : ''} · by ${escapeHtml(staffName(l.estimate.by))}</div></div>` : ''}
 
+          ${siteReqHtml(l)}
+
           ${leadFilesHtml(l, perms)}
 
           <div class="ld-section">
@@ -19028,6 +19076,309 @@ This MOU is subject to Pune jurisdiction.`
               </div>`).join('')}</div>` : '<div class="hub-muted">No calls yet. Use “+ Add call / discussion” to record one, also for earlier dates.</div>'}
           </div>
           ${l.notes ? `<div class="ld-section"><div class="ld-h">Lead notes</div><div style="font-size:13px; white-space:pre-wrap; color:var(--text-muted);">${escapeHtml(l.notes)}</div></div>` : ''}`;
+      }
+
+      // ---------- Site requirements: room by room, recorded at the site meeting ----------
+      const SR_BED = ['Bed with storage', 'Wardrobe', 'Side tables', 'Dressing unit', 'Study table', 'TV unit', 'Bed back panel', 'Loft', 'False ceiling', 'Curtains & blinds', 'Wallpaper', 'Painting', 'Lights'];
+      const SR_ROOMS = [
+        ['Living room', ['TV unit', 'Sofa', 'Center table', 'Side table', 'Wall paneling', 'False ceiling', 'Shoe rack', 'Crockery unit', 'Bar unit', 'Bookshelf / display', 'Partition / jaali', 'Curtains & blinds', 'Wallpaper', 'Painting', 'Lights']],
+        ['Master bedroom', SR_BED],
+        ['Bedroom', SR_BED],
+        ['Kids bedroom', ['Bed with storage', 'Bunk bed', 'Wardrobe', 'Study table', 'Bookshelf', 'Toy storage', 'Side tables', 'Loft', 'False ceiling', 'Wallpaper', 'Curtains & blinds', 'Painting', 'Lights']],
+        ['Guest bedroom', SR_BED],
+        ['Kitchen', ['Modular kitchen', 'Tall unit', 'Loft cabinets', 'Chimney & hob', 'Built-in appliances', 'Breakfast counter', 'Countertop', 'Dado / backsplash', 'Sink & tap', 'Pantry unit', 'Lights']],
+        ['Dining', ['Dining table', 'Crockery unit', 'Wash basin counter', 'Mirror', 'Wall paneling', 'False ceiling', 'Lights']],
+        ['Foyer / entrance', ['Shoe rack', 'Console & mirror', 'Main door', 'Name plate', 'Wall paneling', 'Key holder', 'Lights']],
+        ['Pooja room', ['Pooja unit', 'Back panel', 'Doors / jaali', 'Storage', 'Lights']],
+        ['Study / office', ['Study table', 'Bookshelf', 'Chair', 'Storage', 'Lights']],
+        ['Bathroom', ['Vanity unit', 'Mirror cabinet', 'Shower partition', 'Tiles', 'Fittings', 'Lights']],
+        ['Balcony', ['Seating', 'Planters', 'Deck flooring', 'Blinds', 'Swing', 'Lights']],
+        ['Utility', ['Washing machine unit', 'Storage', 'Drying rack']],
+        ['Whole house', ['Painting', 'False ceiling', 'Electrical work', 'Lights', 'Flooring', 'Curtains', 'Civil changes', 'Home automation']]
+      ];
+      const SR_OTHER = ['Storage', 'Wall paneling', 'False ceiling', 'Curtains & blinds', 'Painting', 'Lights'];
+      let srLeadId = '';
+      let srSaveTimer = null;
+      function srData(l) {
+        if (!l.siteReq || typeof l.siteReq !== 'object') l.siteReq = { rooms: [], notes: '', date: getDateOffset(0) };
+        if (!Array.isArray(l.siteReq.rooms)) l.siteReq.rooms = [];
+        return l.siteReq;
+      }
+      function srHasAny(l) { const s = l && l.siteReq; return !!(s && ((s.rooms || []).some(r => (r.items || []).length) || String(s.notes || '').trim())); }
+      function srCount(s) { return (s.rooms || []).reduce((n, r) => n + (r.items || []).filter(i => String(i.name || '').trim()).length, 0); }
+      function srSuggest(room) { const hit = SR_ROOMS.find(([n]) => n === room.type); return hit ? hit[1] : SR_OTHER; }
+      function srChanged(l) {
+        const s = srData(l);
+        s.updatedAt = new Date().toISOString(); s.by = getCurrentStaff().email;
+        clearTimeout(srSaveTimer);
+        srSaveTimer = setTimeout(srFlush, 500);
+      }
+      function srFlush() {
+        clearTimeout(srSaveTimer); srSaveTimer = null;
+        commitState();
+        if (detailLeadId && document.getElementById('modal-lead-detail')?.classList.contains('open')) renderLeadDetail(detailLeadId);
+      }
+      function openSiteReq(id) {
+        const l = findLead(id); if (!l) return;
+        srLeadId = id; srData(l);
+        document.getElementById('sr-title').textContent = `Site requirements · ${l.name}`;
+        renderSiteReq();
+        openModal('modal-site-req');
+        const b = document.querySelector('#modal-site-req .modal-box'); if (b) b.scrollTop = 0;
+      }
+      function renderSiteReq(focus) {
+        const l = findLead(srLeadId); const box = document.getElementById('sr-body');
+        if (!l || !box) return;
+        const s = srData(l);
+        const mb = document.querySelector('#modal-site-req .modal-box'); const top = mb ? mb.scrollTop : 0;
+        box.innerHTML = `
+          <div class="sr-meta">
+            <label class="form-label" for="sr-date">Site meeting date</label>
+            <input type="date" class="input" id="sr-date" value="${escapeHtml(s.date || getDateOffset(0))}">
+          </div>
+          <div class="sr-add">
+            <div class="form-label">Add a room</div>
+            <div class="chip-row">${SR_ROOMS.map(([n]) => `<button type="button" class="chip" data-sr-add-room="${escapeHtml(n)}">+ ${escapeHtml(n)}</button>`).join('')}<button type="button" class="chip chip-dash" data-sr-add-room="">+ Other room</button></div>
+          </div>
+          ${s.rooms.length ? '' : '<div class="sr-empty">Tap a room above, then tap the things the client wants in it — like <b>TV unit</b> in the living room or <b>Bed</b> and <b>Wardrobe</b> in a bedroom.</div>'}
+          ${s.rooms.map(r => {
+            const picked = new Set((r.items || []).map(i => String(i.name || '').trim().toLowerCase()));
+            return `<div class="sr-room" data-sr-room="${r.id}">
+              <div class="sr-room-head">
+                <input class="input sr-room-name" value="${escapeHtml(r.name)}" data-sr-room-name="${r.id}" aria-label="Room name" placeholder="Room name">
+                <button type="button" class="btn btn-outline btn-sm sr-del" data-sr-del-room="${r.id}" aria-label="Delete room">Delete room</button>
+              </div>
+              <div class="sr-hint">Tap to add · tap again to remove</div>
+              <div class="chip-row">${srSuggest(r).map(n => `<button type="button" class="chip${picked.has(n.toLowerCase()) ? ' on' : ''}" data-sr-pick="${escapeHtml(n)}" data-room-id="${r.id}">${picked.has(n.toLowerCase()) ? '✓ ' : ''}${escapeHtml(n)}</button>`).join('')}</div>
+              ${(r.items || []).length ? `<div class="sr-items">${r.items.map((it, i) => `<div class="sr-item">
+                <span class="sr-num">${i + 1}</span>
+                <div class="sr-fields">
+                  <input class="input sr-iname" value="${escapeHtml(it.name || '')}" placeholder="What is needed" data-sr-iname="${it.id}" data-room-id="${r.id}">
+                  <input class="input sr-inote" value="${escapeHtml(it.note || '')}" placeholder="Size, finish, colour, notes…" data-sr-inote="${it.id}" data-room-id="${r.id}">
+                </div>
+                <button type="button" class="sr-x" data-sr-del-item="${it.id}" data-room-id="${r.id}" aria-label="Delete ${escapeHtml(it.name || 'item')}">✕</button>
+              </div>`).join('')}</div>` : ''}
+              <button type="button" class="btn btn-outline btn-sm" data-sr-add-item="${r.id}">+ Other item</button>
+            </div>`;
+          }).join('')}
+          <div class="sr-notes">
+            <label class="form-label" for="sr-notes">Other notes for the client</label>
+            <textarea class="textarea" id="sr-notes" rows="3" placeholder="Budget, timeline, things to keep, what to check next…">${escapeHtml(s.notes || '')}</textarea>
+          </div>`;
+        if (mb) mb.scrollTop = top;
+        if (focus) { const el = box.querySelector(focus); if (el) { el.focus(); el.scrollIntoView({ block: 'center' }); } }
+      }
+      function srRoom(l, id) { return srData(l).rooms.find(r => r.id === id); }
+      document.addEventListener('click', async e => {
+        const t = e.target;
+        const open = t.closest('[data-sr-open]');
+        if (open) { openSiteReq(open.dataset.srOpen); return; }
+        if (t.closest('[data-sr-done]')) { srFlush(); closeModal('modal-site-req'); return; }
+        const pdfB = t.closest('[data-sr-pdf]');
+        if (pdfB) { srFlush(); sendSiteReq(pdfB.dataset.srPdf, false); return; }
+        const sendB = t.closest('[data-sr-send]');
+        if (sendB) { srFlush(); sendSiteReq(sendB.dataset.srSend, true); return; }
+        if (!t.closest('#modal-site-req')) return;
+        const l = findLead(srLeadId); if (!l) return;
+        const s = srData(l);
+        const addRoom = t.closest('[data-sr-add-room]');
+        if (addRoom) {
+          const type = addRoom.dataset.srAddRoom;
+          let name = type || 'Room';
+          const same = s.rooms.filter(r => r.type === type && type).length;
+          if (type && same) name = `${type} ${same + 1}`;
+          const r = { id: uid('sr'), type: type || '', name: type ? name : '', items: [] };
+          s.rooms.push(r); srChanged(l);
+          renderSiteReq(type ? `[data-sr-room="${r.id}"] .chip-row button` : `[data-sr-room-name="${r.id}"]`);
+          return;
+        }
+        const pick = t.closest('[data-sr-pick]');
+        if (pick) {
+          const r = srRoom(l, pick.dataset.roomId); if (!r) return;
+          const n = pick.dataset.srPick;
+          const i = r.items.findIndex(x => String(x.name || '').trim().toLowerCase() === n.toLowerCase());
+          if (i >= 0) {
+            if (String(r.items[i].note || '').trim() && !(await appConfirm(`Remove ${n}?\n\nThe notes you wrote for it will be removed too.`, { ok: 'Remove', danger: true }))) return;
+            r.items.splice(i, 1);
+          } else r.items.push({ id: uid('si'), name: n, note: '' });
+          srChanged(l); renderSiteReq();
+          return;
+        }
+        const addItem = t.closest('[data-sr-add-item]');
+        if (addItem) {
+          const r = srRoom(l, addItem.dataset.srAddItem); if (!r) return;
+          const it = { id: uid('si'), name: '', note: '' };
+          r.items.push(it); srChanged(l); renderSiteReq(`[data-sr-iname="${it.id}"]`);
+          return;
+        }
+        const delItem = t.closest('[data-sr-del-item]');
+        if (delItem) {
+          const r = srRoom(l, delItem.dataset.roomId); if (!r) return;
+          r.items = r.items.filter(x => x.id !== delItem.dataset.srDelItem);
+          srChanged(l); renderSiteReq();
+          return;
+        }
+        const delRoom = t.closest('[data-sr-del-room]');
+        if (delRoom) {
+          const r = srRoom(l, delRoom.dataset.srDelRoom); if (!r) return;
+          if ((r.items || []).length && !(await appConfirm(`Delete ${r.name || 'this room'}?\n\nIts ${r.items.length} item${r.items.length === 1 ? '' : 's'} will be removed too.`))) return;
+          s.rooms = s.rooms.filter(x => x.id !== r.id);
+          srChanged(l); renderSiteReq();
+        }
+      });
+      document.addEventListener('input', e => {
+        const t = e.target; if (!t.closest || !t.closest('#modal-site-req')) return;
+        const l = findLead(srLeadId); if (!l) return;
+        const s = srData(l);
+        if (t.id === 'sr-date') s.date = t.value;
+        else if (t.id === 'sr-notes') s.notes = t.value;
+        else if (t.dataset.srRoomName) { const r = srRoom(l, t.dataset.srRoomName); if (r) r.name = t.value; }
+        else if (t.dataset.srIname || t.dataset.srInote) {
+          const r = srRoom(l, t.dataset.roomId); const it = r && r.items.find(x => x.id === (t.dataset.srIname || t.dataset.srInote));
+          if (!it) return;
+          if (t.dataset.srIname) it.name = t.value; else it.note = t.value;
+        } else return;
+        srChanged(l);
+      });
+      // item names typed in: refresh the ticks on the room's chips once the field is left
+      document.addEventListener('change', e => {
+        const t = e.target; if (!t.closest || !t.closest('#modal-site-req')) return;
+        if (t.dataset.srIname !== undefined || t.dataset.srRoomName !== undefined) renderSiteReq();
+      });
+      function siteReqHtml(l) {
+        const s = l.siteReq || {};
+        const rooms = (s.rooms || []).filter(r => (r.items || []).some(i => String(i.name || '').trim()));
+        return `<div class="ld-section sr-section">
+          <div class="ld-h" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;"><span>Site requirements${srHasAny(l) ? ` <span class="hub-muted" style="font-weight:500;">· ${srCount(s)} item${srCount(s) === 1 ? '' : 's'}${s.date ? ' · ' + escapeHtml(fmtDay(s.date)) : ''}</span>` : ''}</span>
+            <button type="button" class="btn ${srHasAny(l) ? 'btn-outline' : 'btn-primary'} btn-sm" data-sr-open="${l.id}">${srHasAny(l) ? 'Edit' : '+ Record at site'}</button></div>
+          ${srHasAny(l) ? `<div class="sr-sum">${rooms.map(r => `<div class="sr-sum-room"><strong>${escapeHtml(r.name || 'Room')}</strong><span>${r.items.filter(i => String(i.name || '').trim()).map(i => escapeHtml(i.name) + (i.note ? ` <em>(${escapeHtml(i.note)})</em>` : '')).join(', ')}</span></div>`).join('')}
+            ${s.notes ? `<div class="sr-sum-room"><strong>Notes</strong><span style="white-space:pre-wrap;">${escapeHtml(s.notes)}</span></div>` : ''}</div>
+            <div class="sr-sum-actions">
+              <button type="button" class="btn btn-wa btn-sm" data-sr-send="${l.id}">Send PDF to client</button>
+              <button type="button" class="btn btn-outline btn-sm" data-sr-pdf="${l.id}">Download PDF</button>
+              ${s.sentAt ? `<span class="hub-muted">Sent ${escapeHtml(fmtDay(s.sentAt))} by ${escapeHtml(staffFirst(s.sentBy))}</span>` : ''}
+            </div>`
+          : '<div class="hub-muted">At the site meeting, note what the client wants in each room — TV unit in the living room, bed and wardrobe in the bedroom… — then send them a neat PDF.</div>'}
+        </div>`;
+      }
+      // PDF text: the built-in PDF fonts only know Western letters, so swap the rest
+      const srTxt = v => String(v == null ? '' : v).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/₹/g, 'Rs.').replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g, '');
+      function srLoadImg(url) {
+        return new Promise(res => { if (!url) return res(null); const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = url; });
+      }
+      async function siteReqPdf(l) {
+        const ok = typeof window.ensureJsPdf === 'function' ? await window.ensureJsPdf() : !!(window.jspdf && window.jspdf.jsPDF);
+        if (!ok) return null;
+        const s = srData(l);
+        const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+        const W = 210, H = 297, M = 16, CW = W - M * 2;
+        const [banner, footer] = await Promise.all([srLoadImg(getBrandBannerUrl()), srLoadImg(getBrandFooterUrl())]);
+        const imgFmt = im => /^data:image\/png/i.test(im.src) ? 'PNG' : 'JPEG';
+        const footH = footer && footer.naturalWidth ? W * footer.naturalHeight / footer.naturalWidth : 0;
+        const bottom = H - Math.max(footH, 6) - 10;
+        const sp = state.studioProfile || {};
+        let y = M;
+        if (banner && banner.naturalWidth) {
+          const bh = W * banner.naturalHeight / banner.naturalWidth;
+          try { doc.addImage(banner, imgFmt(banner), 0, 0, W, bh); y = bh + 9; } catch (e) { y = M; }
+        }
+        if (y === M) {
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(28, 25, 23); doc.text(srTxt(sp.name || 'Interior studio'), M, y + 2);
+          const addr = pdfAddress(); if (addr) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(98, 90, 83); doc.text(doc.splitTextToSize(srTxt(addr), CW), M, y + 8); }
+          y += 18;
+        }
+        const newPage = () => { doc.addPage(); y = M + 4; };
+        const need = h => { if (y + h > bottom) newPage(); };
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(19); doc.setTextColor(28, 25, 23);
+        doc.text('Site requirements', M, y); y += 4;
+        doc.setDrawColor(164, 74, 34); doc.setLineWidth(0.7); doc.line(M, y, M + 22, y); y += 7;
+        // client box
+        const info = [['Client', l.name], ['Phone', l.phone], ['Site', l.location || (l.requirements || {}).area], ['Property', l.property], ['Site meeting', s.date ? fmtDay(s.date) : ''], ['Noted by', staffName(s.by || getCurrentStaff().email)]].filter(([, v]) => String(v || '').trim());
+        const rowsN = Math.ceil(info.length / 2);
+        const boxH = rowsN * 10 + 4;
+        doc.setFillColor(247, 244, 239); doc.setDrawColor(236, 230, 222); doc.setLineWidth(0.3); doc.roundedRect(M, y, CW, boxH, 2, 2, 'FD');
+        info.forEach(([k, v], i) => {
+          const cx = M + 5 + (i % 2) * (CW / 2), cy = y + 6 + Math.floor(i / 2) * 10;
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(163, 154, 144); doc.text(k.toUpperCase(), cx, cy);
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(28, 25, 23);
+          doc.text(doc.splitTextToSize(srTxt(v), CW / 2 - 10)[0] || '', cx, cy + 4.6);
+        });
+        y += boxH + 9;
+        const rooms = s.rooms.map(r => ({ name: r.name || 'Room', items: (r.items || []).filter(i => String(i.name || '').trim()) })).filter(r => r.items.length);
+        rooms.forEach(r => {
+          need(20);
+          doc.setFillColor(30, 25, 22); doc.roundedRect(M, y, CW, 8.5, 1.5, 1.5, 'F');
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(255, 255, 255);
+          doc.text(srTxt(r.name), M + 4, y + 5.8);
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(220, 211, 200);
+          doc.text(`${r.items.length} item${r.items.length === 1 ? '' : 's'}`, W - M - 4, y + 5.8, { align: 'right' });
+          y += 8.5 + 1;
+          r.items.forEach((it, i) => {
+            doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
+            const noteLines = it.note ? doc.splitTextToSize(srTxt(it.note), CW - 60) : [];
+            doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5);
+            const nameLines = doc.splitTextToSize(srTxt(it.name), 50);
+            const h = Math.max(nameLines.length * 4.6, noteLines.length * 4.3) + 4.4;
+            need(h + 1);
+            const by = y + 4.6; // first text baseline inside this row
+            doc.setTextColor(164, 74, 34); doc.setFontSize(9.5); doc.text(`${i + 1}.`, M + 2, by);
+            doc.setTextColor(28, 25, 23); doc.setFontSize(10.5); doc.text(nameLines, M + 9, by, { lineHeightFactor: 1.25 });
+            if (noteLines.length) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(98, 90, 83); doc.text(noteLines, M + 62, by, { lineHeightFactor: 1.3 }); }
+            y += h;
+            if (i < r.items.length - 1) { doc.setDrawColor(236, 230, 222); doc.setLineWidth(0.2); doc.line(M + 9, y, W - M, y); }
+          });
+          y += 4;
+        });
+        if (String(s.notes || '').trim()) {
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
+          const nl = doc.splitTextToSize(srTxt(s.notes), CW - 8);
+          need(14 + Math.min(nl.length, 6) * 4.3);
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(28, 25, 23); doc.text('Other notes', M, y); y += 6;
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(64, 58, 52);
+          nl.forEach(line => { need(5); doc.text(line, M, y); y += 4.3; });
+          y += 4;
+        }
+        need(16);
+        doc.setDrawColor(236, 230, 222); doc.setLineWidth(0.3); doc.line(M, y, W - M, y); y += 6;
+        doc.setFont('helvetica', 'italic'); doc.setFontSize(9); doc.setTextColor(98, 90, 83);
+        doc.text(doc.splitTextToSize('This is what we noted at your site meeting. If anything is missing or different, just let us know and we will update it before preparing your design and estimate.', CW), M, y);
+        const pages = doc.getNumberOfPages();
+        for (let p = 1; p <= pages; p++) {
+          doc.setPage(p);
+          if (footer && footH) { try { doc.addImage(footer, imgFmt(footer), 0, H - footH, W, footH); } catch (e) { /* skip */ } }
+          if (pages > 1) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(163, 154, 144); doc.text(`Page ${p} of ${pages}`, W - M, H - footH - 4, { align: 'right' }); }
+        }
+        return doc.output('blob');
+      }
+      async function sendSiteReq(id, toClient) {
+        const l = findLead(id); if (!l) return;
+        if (!srHasAny(l)) { showToast('Add at least one item first'); return; }
+        if (sendSiteReq._busy) return; sendSiteReq._busy = true;
+        showToast('Making the PDF…');
+        let blob = null;
+        try { blob = await siteReqPdf(l); } catch (err) { console.error(err); blob = null; }
+        sendSiteReq._busy = false;
+        if (!blob) { showToast('The PDF could not be made — check the internet and try again'); return; }
+        const fileName = `Site_requirements_${arcSafe(l.name)}.pdf`;
+        if (!toClient) { deliverPdfFile(blob, fileName); return; }
+        const sp = state.studioProfile || {};
+        const first = String(l.name || '').trim().split(/\s+/)[0] || '';
+        const msg = `Hi ${first}, thank you for meeting us at your site. Here is the room-by-room list of what we noted. Please have a look and tell us if anything needs to be added or changed.\n– ${getCurrentStaff().name}, ${sp.name || ''}`.replace(/, $/, '');
+        const markSent = () => { const s = srData(l); s.sentAt = new Date().toISOString(); s.sentBy = getCurrentStaff().email; commitState(); if (detailLeadId === l.id) renderLeadDetail(l.id); };
+        let file = null; try { file = new File([blob], fileName, { type: 'application/pdf' }); } catch (e) { file = null; }
+        if (isTouchDevice() && file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          try { await navigator.share({ files: [file], text: msg, title: 'Site requirements' }); markSent(); showToast('Sent'); }
+          catch (err) { if (!err || err.name !== 'AbortError') { deliverPdfFile(blob, fileName); } }
+          return;
+        }
+        // computer: save the PDF, then open the client's WhatsApp chat with the message ready
+        deliverPdfFile(blob, fileName);
+        const digits = phoneDigits(l.phone || '');
+        const url = (digits ? whatsappLink(l.phone) : 'https://wa.me/') + '?text=' + encodeURIComponent(msg);
+        window.__idsLastOpen = url;
+        window.open(url, '_blank', 'noopener');
+        markSent();
+        showToast('PDF saved — attach it in the WhatsApp chat that just opened');
       }
 
       // ---------- reminders ----------
