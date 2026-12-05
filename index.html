@@ -22883,9 +22883,25 @@ This MOU is subject to Pune jurisdiction.`
         showToast('Open your browser menu (⋮) and choose “Install app” or “Add to Home screen”');
       });
       // keyboard open on a phone: hide the bottom bar so it doesn't sit on top of the keyboard
-      const kbField = el => el && el.matches && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=button]):not([type=submit]), textarea, select, [contenteditable="true"]');
-      document.addEventListener('focusin', e => { if (kbField(e.target) && isPhoneLike()) document.body.classList.add('kb-open'); });
-      document.addEventListener('focusout', () => setTimeout(() => { if (!kbField(document.activeElement)) document.body.classList.remove('kb-open'); }, 80));
+      // (dropdowns don't open a keyboard; and on Android a box can stay focused after the keyboard is closed
+      // with Back, so the bar hides only while the keyboard really takes up the bottom of the screen)
+      const kbField = el => el && el.matches && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=button]):not([type=submit]):not([type=date]):not([type=time]):not([type=datetime-local]):not([type=month]):not([type=color]), textarea, [contenteditable="true"]');
+      const vvTall = {};
+      const vvH = () => { const v = window.visualViewport; return v ? v.height * (v.scale || 1) : window.innerHeight; };
+      function kbSync() {
+        const key = window.innerWidth > window.innerHeight ? 'l' : 'p';
+        const h = vvH();
+        const focused = kbField(document.activeElement) && isPhoneLike();
+        if (!focused || !vvTall[key]) vvTall[key] = Math.max(vvTall[key] || 0, h);
+        const open = focused && (window.visualViewport ? h < vvTall[key] - 120 : true);
+        document.body.classList.toggle('kb-open', open);
+      }
+      document.addEventListener('focusin', () => { kbSync(); setTimeout(kbSync, 350); setTimeout(kbSync, 800); });
+      document.addEventListener('focusout', () => setTimeout(kbSync, 80));
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', kbSync);
+      window.addEventListener('resize', kbSync);
+      window.addEventListener('orientationchange', () => setTimeout(kbSync, 300));
+      kbSync();
 
       // ===== Phone / browser Back button =====
       // Back closes what is open (window, menu, search), then goes to the previous screen,
