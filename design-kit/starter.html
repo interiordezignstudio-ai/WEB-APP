@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en" class="glass">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#E9E7E4">
+<title>My OS — IDZ UI starter</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@1&display=swap">
+<link rel="stylesheet" href="idz-ui.css">
+</head>
+<body>
+<!-- 1. SHELL: sidebar (laptop) → icon rail (iPad) → hidden on phone -->
+<div class="app">
+ <aside class="side" aria-label="Main">
+  <div class="logo"><div class="mark">IDZ</div><div><b>Interior Dezign</b><small>Studio OS</small></div></div>
+  <nav class="navs">
+   <a class="nav" href="#home"><svg class="i"><use href="#i-home"/></svg><span>Home</span></a>
+   <a class="nav" href="#clients"><svg class="i"><use href="#i-users"/></svg><span>Clients</span><em class="cnt">2</em></a>
+   <a class="nav" href="#files"><svg class="i"><use href="#i-folder"/></svg><span>Files</span></a>
+   <a class="nav" href="#settings-page"><svg class="i"><use href="#i-set"/></svg><span>Settings</span></a>
+  </nav>
+  <div class="grow"></div>
+  <button class="nav foldbtn" data-ui-fold aria-label="Fold sidebar"><svg class="i"><use href="#i-side"/></svg><span>Fold sidebar</span></button>
+  <a class="me" href="#settings-page"><div class="av">MS</div><div><b>Meera Shah</b><small>Owner</small></div></a>
+ </aside>
+
+ <main class="panel"><div class="inner" id="page"></div></main>
+</div>
+
+<!-- 2. PHONE DOCK: shows only under 640px -->
+<nav class="dock" aria-label="Main">
+ <a href="#home" aria-label="Home"><svg class="i"><use href="#i-home"/></svg></a>
+ <a href="#clients" aria-label="Clients"><svg class="i"><use href="#i-users"/></svg><em class="cnt">2</em></a>
+ <button class="add" id="dockAdd" aria-label="Create"><svg class="i"><use href="#i-plus"/></svg></button>
+ <a href="#files" aria-label="Files"><svg class="i"><use href="#i-folder"/></svg></a>
+ <a href="#settings-page" aria-label="Settings"><svg class="i"><use href="#i-set"/></svg></a>
+</nav>
+
+<script src="idz-ui.js"></script>
+<script>
+{
+/* --- sample data (replace with your OS's own) --- */
+const clients=[{id:'c1',name:'Ananya Kapoor',sub:'3BHK living + kitchen · Baner',st:['2 days late','p-bad']},{id:'c2',name:'Rohan Mehta',sub:'Wardrobe · Aundh',st:['Today','p-wait']},{id:'c3',name:'Café Lumen',sub:'Café fit-out · Koregaon Park',st:['Paid','p-ok']}];
+const esc=UI.esc,ic=UI.icon;
+
+/* the top bar every page shares (hidden on phone; .ph shows instead) */
+const bars=t=>`<div class="ph"><div class="mark">IDZ</div><div class="t">${t}</div><button class="ib" data-ui-palette aria-label="Search">${ic('search')}</button></div>
+ <div class="top"><button class="search" data-ui-palette>${ic('search',20)}<span>Search…</span><kbd>⌘K</kbd></button><div class="grow"></div><button class="ib" aria-label="Alerts">${ic('bell')}<i></i></button><button class="btn" id="newBtn">${ic('plus')}New client</button></div>`;
+const row=c=>`<div class="row" role="button" tabindex="0" data-id="${c.id}"><div class="ini">${esc(c.name.split(' ').map(w=>w[0]).join('').slice(0,2))}</div><div class="who"><b>${esc(c.name)}</b><span>${esc(c.sub)}</span></div><span class="pill ${c.st[1]} hide-s">${esc(c.st[0])}</span><span class="rd wa">${ic('chat')}</span><span class="rd">${ic('phone')}</span></div>`;
+
+const PAGES={
+ home:()=>`${bars('Home')}
+  <section class="rise"><div class="sub" style="font-size:14px">Saturday, 5 December</div><h1>Good morning, <em>Meera</em></h1></section>
+  <section class="grid4">${[['users','Clients',12,'int'],['doc','Estimates out',650000,'lakh'],['bill','To collect',490000,'lakh'],['site','Active sites',3,'int']].map(([i,l,v,f],k)=>
+   `<button class="card stat rise" data-tilt style="--i:${k+1}"><div class="tile">${ic(i)}</div><div><div class="lbl">${l}</div><div class="val" data-roll="${v}" data-format="${f}">0</div><div class="sub">Sample figure</div><div class="mini"><i style="flex:.6;background:var(--acc)"></i><i style="flex:.4;background:var(--bs)"></i></div></div></button>`).join('')}</section>
+  <section class="cols"><div class="card rise" style="--i:5"><h2>Clients <a class="lk" href="#clients">See all</a></h2><div class="list">${clients.map(row).join('')}</div></div>
+   <div class="card rise" style="--i:6"><h2>Progress</h2><div class="who"><b>Kapoor residence</b><span>False ceiling · 72%</span></div><div class="bar"><i style="width:72%"></i></div></div></section>`,
+ clients:()=>`${bars('Clients')}<div class="phead rise"><div><h1>Clients</h1><p>Right-click a row, or press and hold on a phone</p></div></div>
+  <div class="chips rise" style="--i:1"><button class="chip on">All <small>3</small></button><button class="chip">Late</button><button class="chip">Paid</button></div>
+  <div class="card rise" style="--i:2"><div class="list">${clients.map(row).join('')}</div></div>`,
+ files:()=>`${bars('Files')}<div class="phead rise"><div><h1>Files</h1></div></div><div class="card rise empty"><b>No files yet</b>Your own pages go here — any content inside .inner gets the look.</div>`,
+ 'settings-page':()=>{const p=UI.prefs.get(),seg=(k,o)=>`<div class="seg">${o.map(([v,l])=>`<button class="${p[k]===v?'on':''}" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  return `${bars('Settings')}<div class="phead rise"><div><h1>Settings</h1><p>Saved on this device</p></div></div><div class="card rise" style="--i:1">
+  <div class="setrow"><div><b>Style</b><small>Soft is opaque; Glass shows the room.</small></div>${seg('style',[['soft','Soft'],['glass','Glass']])}</div>
+  <div class="setrow"><div><b>Appearance</b></div>${seg('theme',[['auto','Auto'],['light','Light'],['dark','Dark']])}</div>
+  <div class="setrow"><div><b>Accent</b></div><div style="display:flex;gap:4px">${Object.entries(UI.ACCENTS).map(([k,v])=>`<button class="sw ${p.accent===k?'on':''}" data-k="accent" data-v="${k}" aria-label="${k}"><i style="background:${v[0]}"></i></button>`).join('')}</div></div>
+  <div class="setrow"><div><b>Motion</b></div>${seg('motion',[['full','Full'],['reduced','Reduced']])}</div>
+  <div class="setrow"><div><b>Wallpaper</b><small>Your own photo, shrunk to 1600px.</small></div><label class="btn o">${ic('img',20)}Choose photo<input type="file" accept="image/*" id="wp" hidden></label><button class="btn q" data-k="wallpaper" data-v="">Default</button></div>
+  <div class="setrow"><div><b>Frost</b></div><input type="range" min="0" max="30" value="${p.frost}" id="frost" aria-label="Frost" style="width:200px"></div></div>`}
+};
+
+/* simple hash router: draw the page, then let the kit animate it */
+function draw(){const k=location.hash.slice(1);const f=PAGES[k]||PAGES.home;document.getElementById('page').innerHTML=f();document.querySelector('.panel').scrollTop=0;UI.roll();
+ document.getElementById('newBtn').onclick=newClient;
+ const wp=document.getElementById('wp');if(wp)wp.onchange=async e=>{await UI.prefs.wallpaperFromFile(e.target.files[0]);UI.toast('Wallpaper set')};
+ const fr=document.getElementById('frost');if(fr)fr.oninput=()=>UI.prefs.set({frost:+fr.value});}
+addEventListener('hashchange',draw);
+
+/* settings buttons */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const o={};o[b.dataset.k]=b.dataset.v;UI.prefs.set(o);draw()});
+/* row click → window */
+document.addEventListener('click',e=>{const r=e.target.closest('.row[data-id]');if(!r||UI.windowOpen)return;const c=clients.find(x=>x.id===r.dataset.id);openClient(c)});
+
+function openClient(c){
+ const w=UI.openWindow({title:c.name,body:`<div class="fg"><div class="f"><label for="cn">Name</label><input class="in" id="cn" value="${esc(c.name)}"></div><div class="f"><label for="cs">Project</label><input class="in" id="cs" value="${esc(c.sub)}"></div><div class="f full"><span class="flab">Stage</span><div class="steps"><button class="done">New</button><button class="done">Contacted</button><button class="on">Site visit</button><button>Won</button></div></div></div>`,
+  footer:`<button class="btn del" id="del">Delete</button><div class="grow"></div><button class="btn o" data-ui-close>Cancel</button><button class="btn" id="save">Save</button>`});
+ w.querySelector('#save').onclick=()=>{c.name=w.querySelector('#cn').value||c.name;c.sub=w.querySelector('#cs').value;UI.closeWindow();draw();UI.toast('Saved')};
+ w.querySelector('#del').onclick=()=>{const i=clients.indexOf(c);clients.splice(i,1);UI.closeWindow();draw();UI.toast(c.name+' deleted',()=>{clients.splice(i,0,c);draw()})};
+}
+function newClient(){const c={id:'c'+Date.now(),name:'New client',sub:'',st:['New','']};clients.unshift(c);draw();openClient(c)}
+document.getElementById('dockAdd').onclick=()=>UI.menu([{label:'New client',icon:'users',run:newClient},{label:'New estimate',icon:'doc',run:()=>UI.toast('Hook up your own action')}]);
+
+/* right-click / long-press menu on any client row */
+UI.contextMenu('.row[data-id]',el=>{const c=clients.find(x=>x.id===el.dataset.id);return[
+ {label:'Open',icon:'users',run:()=>openClient(c)},{label:'Copy name',icon:'copy',run:()=>navigator.clipboard?.writeText(c.name).then(()=>UI.toast('Copied'),()=>UI.toast('Copy blocked here'))},null,
+ {label:'Delete',icon:'trash',danger:true,run:()=>{const i=clients.indexOf(c);clients.splice(i,1);draw();UI.toast('Deleted',()=>{clients.splice(i,0,c);draw()})}}]});
+
+/* start the kit: settings, highlight, icons, ⌘K search, intro */
+UI.init({name:'Interior Dezign',mark:'IDZ',
+ palette:()=>[...Object.keys(PAGES).map(k=>({label:'Go to '+k.replace('-page',''),icon:'arrow',run:()=>location.hash=k})),...clients.map(c=>({label:c.name,sub:c.sub,kind:'Client',icon:'users',run:()=>openClient(c)}))]});
+draw();
+}
+</script>
+</body>
+</html>

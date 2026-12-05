@@ -11,7 +11,7 @@
         // one look for everyone: the Soft style
         var sk = 'soft'; localStorage.setItem('ids_skin', 'soft'); localStorage.setItem('ids_style', 'refined');
         document.documentElement.setAttribute('data-skin', 'soft');
-        if (localStorage.getItem('ids_glass') === 'on') { var gr = document.documentElement; gr.setAttribute('data-glass', 'on'); gr.setAttribute('data-wall', localStorage.getItem('ids_wall') || 'room'); var ac = localStorage.getItem('ids_accent') || 'coral'; gr.setAttribute('data-accent', ac === 'blue' ? 'ocean' : ac === 'rose' ? 'coral' : ac); gr.setAttribute('data-frost', localStorage.getItem('ids_frost') || '3'); var mo = localStorage.getItem('ids_motion') || 'cinematic'; gr.setAttribute('data-motion', mo === 'full' ? 'cinematic' : mo); }
+        if (localStorage.getItem('ids_glass') !== 'off') { var gr = document.documentElement; gr.setAttribute('data-glass', 'on'); gr.setAttribute('data-wall', localStorage.getItem('ids_wall') || 'painted'); var ac = localStorage.getItem('ids_accent') || 'blue'; gr.setAttribute('data-accent', ({ coral: 'blue', ocean: 'blue', rose: 'blue', amber: 'walnut', violet: 'indigo' })[ac] || ac); gr.setAttribute('data-frost', localStorage.getItem('ids_frost') || '3'); var mo = localStorage.getItem('ids_motion') || 'cinematic'; gr.setAttribute('data-motion', mo === 'full' ? 'cinematic' : mo); }
         if (localStorage.getItem('ids_navlabels') !== 'off') document.documentElement.setAttribute('data-navlabels', 'on');
         localStorage.removeItem('ids_session'); // sign-ins never outlive the app (password asked every time it opens)
         var ssn = null; try { ssn = sessionStorage.getItem('ids_session'); } catch (e2) { /* ignore */ }
@@ -4505,6 +4505,165 @@
     html[data-motion="cinematic"] #g-ind:not(.dock-anim) { transition: none; }
     /* home tiles: lean toward the pointer */
     html[data-motion="cinematic"] :is(#dash-kpis .kpi-card, .hub-kpi, .gh-w, .version-card) { transform-style: preserve-3d; }
+    /* =========================================================
+       IDZ UI — the calm, Apple-like look (from IDZ-UI-MASTER.md / idz-ui.css):
+       neutral glass, a light sidebar with a grey gliding pill, one quiet accent (blue by default),
+       fixed red / orange / green only for status, system font, the painted room behind everything.
+       ========================================================= */
+    html[data-accent="blue"]     { --acc: #0066CC; --acc-h: #0058B0; --acc-b: #4DA3FF; --acc-d: #0066CC; }
+    html[data-accent="graphite"] { --acc: #5B5B60; --acc-h: #48484C; --acc-b: #AEAEB2; --acc-d: #5B5B60; }
+    html[data-accent="indigo"]   { --acc: #4B49C8; --acc-h: #3E3CAB; --acc-b: #8E8CFF; --acc-d: #4B49C8; }
+    html[data-accent="teal"]     { --acc: #00707E; --acc-h: #005C68; --acc-b: #5AC8D8; --acc-d: #00707E; }
+    html[data-accent="walnut"]   { --acc: #7A5C3E; --acc-h: #654B32; --acc-b: #C9A27C; --acc-d: #7A5C3E; }
+    .pop-accent button[data-accent-set="blue"]     { background: #0066CC; }
+    .pop-accent button[data-accent-set="graphite"] { background: #5B5B60; }
+    .pop-accent button[data-accent-set="indigo"]   { background: #4B49C8; }
+    .pop-accent button[data-accent-set="teal"]     { background: #00707E; }
+    .pop-accent button[data-accent-set="walnut"]   { background: #7A5C3E; }
+
+    /* tokens */
+    html[data-skin][data-glass="on"][data-accent] {
+      --idz-tm: #1D1D1F; --idz-tmu: #6E6E73; --idz-tl: #76767B; --link: var(--acc);
+      --idz-bs: rgba(0, 0, 0, .08); --idz-bst: rgba(0, 0, 0, .14);
+      --idz-ok: #248A3D; --idz-bad: #D70015; --idz-wait: #B25000; --idz-okt: #1F7A35; --idz-badt: #C40012; --idz-waitt: #A34A00;
+      --idz-field: rgba(255, 255, 255, .72); --idz-fieldb: rgba(0, 0, 0, .09);
+      --idz-card: rgba(255, 255, 255, .74); --idz-edge: rgba(255, 255, 255, .85);
+      --idz-chrome: rgba(246, 246, 248, .80); --idz-chrome-solid: rgba(250, 250, 252, .98); --idz-ink: #1D1D1F; --idz-sel: rgba(0, 0, 0, .07);
+      --idz-panel: rgba(255, 255, 255, .28); --idz-panelb: rgba(255, 255, 255, .6);
+      --idz-win: rgba(251, 251, 253, .94); --idz-menu: rgba(251, 251, 253, .95);
+      --idz-tilebg: color-mix(in srgb, var(--acc) 11%, #fff); --idz-tileink: var(--acc);
+      --idz-sh: inset 0 1px 0 rgba(255, 255, 255, .7), 0 1px 2px rgba(0, 0, 0, .04), 0 14px 34px -20px rgba(0, 0, 0, .22);
+      --idz-shw: 0 24px 60px -20px rgba(0, 0, 0, .28);
+      --wall-base: #E9E7E4;
+      --text-main: var(--idz-tm); --text-muted: var(--idz-tmu); --text-light: var(--idz-tl);
+      --border-subtle: var(--idz-bs); --border-strong: var(--idz-bst);
+      --g-card-bg: var(--idz-card); --g-edge-card: var(--idz-edge); --g-field: var(--idz-field); --g-field-border: var(--idz-fieldb);
+      --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    }
+    html[data-skin][data-glass="on"][data-accent][data-theme="dark"] {
+      --idz-tm: rgba(255, 255, 255, .92); --idz-tmu: rgba(235, 235, 245, .66); --idz-tl: rgba(235, 235, 245, .6); --link: var(--acc-b);
+      --idz-bs: rgba(255, 255, 255, .1); --idz-bst: rgba(255, 255, 255, .18); --idz-okt: #4CD964; --idz-badt: #FF6961; --idz-waitt: #FFB340;
+      --idz-field: rgba(255, 255, 255, .08); --idz-fieldb: rgba(255, 255, 255, .12);
+      --idz-card: rgba(44, 44, 46, .62); --idz-edge: rgba(255, 255, 255, .08);
+      --idz-chrome: rgba(36, 36, 38, .78); --idz-chrome-solid: rgba(34, 34, 36, .97); --idz-ink: rgba(255, 255, 255, .9); --idz-sel: rgba(255, 255, 255, .12);
+      --idz-panel: rgba(20, 20, 22, .35); --idz-panelb: rgba(255, 255, 255, .08);
+      --idz-win: rgba(38, 38, 40, .94); --idz-menu: rgba(38, 38, 40, .96);
+      --idz-tilebg: color-mix(in srgb, var(--acc-b) 18%, #2C2C2E); --idz-tileink: var(--acc-b);
+      --idz-sh: inset 0 1px 0 rgba(255, 255, 255, .06), 0 14px 34px -20px rgba(0, 0, 0, .7);
+      --wall-base: #141416;
+    }
+    html[data-skin][data-glass="on"][data-accent] body { font-family: var(--font-ui); color: var(--idz-tm); }
+
+    /* the painted room (drawn in CSS, blurred once) */
+    html[data-glass="on"][data-wall="painted"] #glass-wall {
+      inset: -40px; filter: blur(var(--wall-blur, 14px)) saturate(.7); transform: none; background-color: var(--wall-base); background-repeat: no-repeat;
+      background-image: radial-gradient(60% 50% at 30% 30%, rgba(255, 236, 205, .95), transparent 70%), linear-gradient(90deg, transparent 18%, rgba(255, 250, 240, .9) 19%, rgba(255, 250, 240, .9) 37%, transparent 38%), radial-gradient(30% 18% at 72% 64%, #8A5A3C, transparent 70%), radial-gradient(26% 12% at 70% 70%, #B9805A, transparent 72%), radial-gradient(14% 30% at 90% 45%, #6F7F5A, transparent 70%), linear-gradient(180deg, #E7DACB 0%, #D9C8B4 58%, #A27C5C 60%, #8B6648 100%);
+      background-size: 100% 100%, 100% 52%, 100% 100%, 100% 100%, 100% 100%, 100% 100%; background-position: 0 0, 0 8%, 0 0, 0 0, 0 0, 0 0;
+    }
+    html[data-glass="on"][data-wall="painted"] #glass-wall i { display: none; }
+    html[data-glass="on"][data-wall="painted"] #glass-wall::after { content: ""; position: absolute; inset: 0; background: radial-gradient(80% 60% at 50% 40%, transparent, rgba(0, 0, 0, .12)); }
+    html[data-skin][data-glass="on"][data-theme="dark"][data-wall="painted"] #glass-wall::after { background: rgba(0, 0, 0, .6); }
+    html[data-glass="on"][data-frost="1"] { --wall-blur: 6px; }
+    html[data-glass="on"][data-frost="2"] { --wall-blur: 10px; }
+    html[data-glass="on"][data-frost="3"] { --wall-blur: 14px; }
+    html[data-glass="on"][data-frost="4"] { --wall-blur: 20px; }
+    html[data-glass="on"][data-frost="5"] { --wall-blur: 28px; }
+    .pop-wall button[data-wall-set="painted"] { background: linear-gradient(180deg, #E7DACB 0%, #F3E6D2 40%, #D9C8B4 58%, #A27C5C 60%, #8B6648 100%); }
+
+    /* the big page panel: a light, see-through sheet */
+    html[data-glass="on"] .main-wrapper { position: relative; isolation: isolate; }
+    html[data-skin][data-glass="on"][data-accent] .main-wrapper::before {
+      content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+      background: var(--idz-panel); border: 1px solid var(--idz-panelb); -webkit-backdrop-filter: none; backdrop-filter: none;
+    }
+    @media (min-width: 768px) { html[data-glass="on"] .main-wrapper { border-radius: 40px !important; } }
+    @media (max-width: 767px) {
+      html[data-skin][data-glass="on"][data-accent] .main-wrapper::before { border: 0; border-radius: 0; background: linear-gradient(180deg, rgba(255, 255, 255, .4), rgba(255, 255, 255, .22)); }
+      html[data-skin][data-glass="on"][data-accent][data-theme="dark"] .main-wrapper::before { background: rgba(20, 20, 22, .3); }
+    }
+
+    /* cards: plain white glass, no accent tint */
+    html[data-skin][data-glass="on"][data-accent] :is(.card, .kpi-card, .version-card, .install-card, .hub-kpi, .sb-card, .sel-card, .won-card, .pay-proj, .sr-room, .final-card, .gh-w) {
+      background: var(--idz-card) !important; border: 1px solid var(--idz-edge) !important; box-shadow: var(--idz-sh) !important;
+    }
+
+    /* sidebar: light frosted chrome, dark ink, grey pill on the open page, accent icon */
+    @media (min-width: 768px) {
+      html[data-skin][data-glass="on"][data-accent] .sidebar {
+        background: var(--idz-chrome) !important; border: 1px solid var(--idz-panelb) !important; box-shadow: none !important; border-radius: 34px;
+        --nav-ink: var(--idz-ink); --nav-muted: var(--idz-tmu); --teal-ink: var(--idz-ink); --text-main: var(--idz-ink); --text-muted: var(--idz-tmu); --text-light: var(--idz-tl); --border-strong: var(--idz-bst);
+        color: var(--idz-ink);
+      }
+      html[data-skin][data-glass="on"][data-accent] .sidebar .nav-item { color: var(--idz-ink) !important; font-weight: 500; }
+      html[data-skin][data-glass="on"][data-accent] .sidebar .nav-item .nav-ico { color: var(--idz-tmu) !important; }
+      html[data-skin][data-glass="on"][data-accent] .sidebar :is(.brand-name) { color: var(--idz-ink) !important; }
+      html[data-skin][data-glass="on"][data-accent] .sidebar :is(.brand-sub, .nav-section, #conn-text) { color: var(--idz-tmu) !important; }
+      html[data-skin][data-glass="on"][data-accent] .sidebar .nav-item:hover:not(.active) { background: color-mix(in srgb, var(--idz-sel) 60%, transparent) !important; }
+      html[data-skin][data-glass="on"][data-accent] .sidebar :is(.nl-toggle, .theme-switch) { background: var(--idz-field) !important; color: var(--idz-ink) !important; border: 1px solid var(--idz-fieldb) !important; box-shadow: none !important; }
+      html[data-skin][data-glass="on"][data-accent] .sidebar .theme-switch button { color: var(--idz-tmu) !important; }
+      html[data-skin][data-glass="on"][data-accent] .sidebar .theme-switch button.on { background: var(--acc) !important; color: #fff !important; }
+      html[data-glass="on"][data-accent] #g-ind { background: var(--idz-sel); box-shadow: none; }
+      html[data-glass="on"][data-accent] #desktop-nav.has-ind .nav-item.active, html[data-glass="on"][data-accent] #desktop-nav.has-ind .nav-item.active .nav-label { color: var(--idz-ink) !important; font-weight: 600; }
+      html[data-glass="on"][data-accent] #desktop-nav.has-ind .nav-item.active .nav-ico { color: var(--link) !important; }
+      html[data-glass="on"][data-accent] .sidebar .nav-item.active:not(.has-ind *) { background: var(--idz-sel) !important; }
+      html[data-glass="on"][data-accent] #desktop-nav.has-ind .nav-item.active .nav-badge { box-shadow: none; }
+    }
+    html[data-glass="on"][data-accent] :is(.nav-badge, .gh-badge, .mnav-badge) { background: var(--idz-bad) !important; color: #fff !important; }
+
+    /* phone dock: solid light pill, grey circle + accent icon on the open page */
+    html[data-skin][data-glass="on"][data-accent] .mobile-nav { background: var(--idz-chrome-solid) !important; border: 1px solid var(--idz-bs) !important; box-shadow: 0 10px 30px -12px rgba(0, 0, 0, .3) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+    html[data-skin][data-glass="on"][data-accent] .mobile-nav-btn { color: var(--idz-tmu) !important; }
+    html[data-skin][data-glass="on"][data-accent] .mobile-nav-btn .mnav-ico { color: var(--idz-tmu) !important; }
+    html[data-skin][data-glass="on"][data-accent] .mobile-nav-btn.active { color: var(--idz-tm) !important; }
+    html[data-skin][data-glass="on"][data-accent] .mobile-nav-btn.active .mnav-ico { background: var(--idz-sel) !important; color: var(--link) !important; box-shadow: none !important; }
+
+    /* phone home tiles: quiet accent-tinted tiles instead of bright gradients */
+    html[data-glass="on"][data-accent] .gh-ico { background: var(--idz-tilebg); border: 0; box-shadow: inset 0 0 0 1px var(--idz-bs); }
+    html[data-glass="on"][data-accent] .gh-ico::before { display: none; }
+    html[data-glass="on"][data-accent] .gh-ico svg { color: var(--idz-tileink); filter: none; stroke-width: 1.9; }
+
+    /* buttons */
+    html[data-skin][data-glass="on"][data-accent] .btn { border-radius: 999px; }
+    html[data-skin][data-glass="on"][data-accent] :is(.btn-primary, .btn-accent) { background: var(--acc) !important; color: #fff !important; border-color: transparent !important; box-shadow: 0 1px 2px rgba(0, 0, 0, .12) !important; }
+    html[data-skin][data-glass="on"][data-accent] :is(.btn-primary, .btn-accent):hover { background: var(--acc-h) !important; }
+    html[data-skin][data-glass="on"][data-accent] .btn-outline { background: var(--idz-field) !important; border: 1px solid var(--idz-fieldb) !important; color: var(--idz-tm) !important; box-shadow: none !important; }
+    html[data-skin][data-glass="on"][data-accent] .btn-emerald { background: color-mix(in srgb, var(--idz-ok) 13%, transparent) !important; color: var(--idz-okt) !important; border-color: transparent !important; box-shadow: none !important; }
+    html[data-skin][data-glass="on"][data-accent] :is(.btn-wa, .btn-wa-solid) { background: var(--idz-field) !important; border: 1px solid var(--idz-fieldb) !important; color: var(--idz-tm) !important; box-shadow: none !important; }
+    html[data-skin][data-glass="on"][data-accent] :is(.btn-danger, .btn-rose) { background: none !important; color: var(--idz-badt) !important; border-color: transparent !important; box-shadow: none !important; }
+    html[data-glass="on"]:not([data-motion="reduced"]) .btn { transition: transform .2s var(--spring, cubic-bezier(.34, 1.56, .64, 1)), background-color .2s, box-shadow .2s; }
+    html[data-glass="on"]:not([data-motion="reduced"]) .btn:active:not(:disabled) { transform: scale(.95); }
+    html[data-skin][data-glass="on"][data-accent] .hub-tab.active { background: #1D1D1F !important; color: #fff !important; }
+    html[data-skin][data-glass="on"][data-accent][data-theme="dark"] .hub-tab.active { background: #F5F5F7 !important; color: #1D1D1F !important; }
+
+    /* fields */
+    html[data-skin][data-glass="on"][data-accent] :is(.input, input.input, select.input, textarea.input, .search-box, .cmdk-input) { border-radius: 12px; }
+    html[data-skin][data-glass="on"][data-accent] :is(.input, .search-box):focus-within { border-color: var(--acc) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 22%, transparent) !important; }
+
+    /* windows, menus and search: near-solid with a soft shadow (these may blur) */
+    html[data-skin][data-glass="on"][data-accent] :is(.modal-box) { background: var(--idz-win) !important; border: 1px solid var(--idz-panelb) !important; box-shadow: var(--idz-shw) !important; border-radius: 24px; }
+    html[data-skin][data-glass="on"][data-accent] :is(.pop-menu, .cmdk) { background: var(--idz-menu) !important; border: 1px solid var(--idz-panelb) !important; box-shadow: var(--idz-shw) !important; }
+
+    /* toast: a dark pill at the bottom */
+    html[data-skin][data-glass="on"][data-accent] .toast-box { top: auto !important; bottom: 28px !important; background: rgba(29, 29, 31, .94) !important; color: #fff !important; border: 0 !important; border-radius: 22px !important; padding: 10px 20px !important; box-shadow: var(--idz-shw) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+    html[data-skin][data-glass="on"][data-accent] .toast-box::before { display: none !important; }
+    html[data-skin][data-glass="on"][data-accent] .toast-box * { color: inherit; }
+    html[data-skin][data-glass="on"][data-accent] .toast-undo { background: none !important; color: #4DA3FF !important; }
+    @media (max-width: 767px) { html[data-skin][data-glass="on"][data-accent] .toast-box { bottom: calc(104px + var(--safe-b)) !important; } }
+
+    /* the intro: dark, logo pops, the name in serif italic */
+    html[data-glass="on"] #g-boot { background: #0B0B0C !important; }
+    html[data-glass="on"] #g-boot .gb-name { font-family: "Instrument Serif", Georgia, serif !important; font-style: italic !important; font-weight: 400; letter-spacing: 0; margin-right: 0; font-size: clamp(30px, 8vw, 40px) !important; }
+    html[data-glass="on"] #g-boot .gb-logo { filter: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, .1); }
+    html[data-glass="on"] #g-boot .gb-bar i { background: #fff !important; }
+
+    /* status keeps its own colours (orange = due today / waiting, red = late, green = done), never the accent */
+    html[data-skin][data-glass="on"][data-accent] { --brass: var(--idz-bst); }
+    html[data-skin][data-glass="on"][data-accent] .home-dot[style*="terracotta"] { background: var(--idz-bad) !important; }
+    html[data-skin][data-glass="on"][data-accent] :is(.home-due.due-today, .lead-next.due-today .lead-next-when) { color: var(--idz-waitt) !important; }
+    html[data-skin][data-glass="on"][data-accent] :is(.lead-next.due-today, .ld-next.due-today) { background: color-mix(in srgb, var(--idz-wait) 12%, transparent) !important; border-color: transparent !important; }
+    html[data-skin][data-glass="on"][data-accent] .badge-amber { background: color-mix(in srgb, var(--idz-wait) 12%, transparent) !important; color: var(--idz-waitt) !important; border-color: transparent !important; }
+    html[data-skin][data-glass="on"][data-accent] .badge-rose { background: color-mix(in srgb, var(--idz-bad) 11%, transparent) !important; color: var(--idz-badt) !important; border-color: transparent !important; }
+    html[data-skin][data-glass="on"][data-accent] .badge-emerald { background: color-mix(in srgb, var(--idz-ok) 11%, transparent) !important; color: var(--idz-okt) !important; border-color: transparent !important; }
 </style>
 </head>
 <body>
@@ -4682,6 +4841,7 @@
               <div class="pop-theme" role="group" aria-label="Style"><button type="button" data-glass-set="off">Soft</button><button type="button" data-glass-set="on"><svg class="pi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/></svg>Glass</button></div>
               <div class="pop-title glass-only">Wallpaper</div>
               <div class="pop-wall glass-only" role="group" aria-label="Wallpaper">
+                <button type="button" data-wall-set="painted" title="Painted room" aria-label="Painted room wallpaper"></button>
                 <button type="button" data-wall-set="room" title="Room" aria-label="Room photo wallpaper"></button>
                 <button type="button" data-wall-set="studio" title="Studio" aria-label="Studio wallpaper (warm room)"></button>
                 <button type="button" data-wall-set="aurora" title="Aurora" aria-label="Aurora wallpaper"></button>
@@ -4693,11 +4853,11 @@
               </div>
               <div class="pop-title glass-only">Accent colour</div>
               <div class="pop-wall pop-accent glass-only" role="group" aria-label="Accent colour">
-                <button type="button" data-accent-set="coral" title="Coral" aria-label="Coral accent"></button>
+                <button type="button" data-accent-set="blue" title="Blue" aria-label="Blue accent"></button>
+                <button type="button" data-accent-set="graphite" title="Graphite" aria-label="Graphite accent"></button>
+                <button type="button" data-accent-set="indigo" title="Indigo" aria-label="Indigo accent"></button>
                 <button type="button" data-accent-set="teal" title="Teal" aria-label="Teal accent"></button>
-                <button type="button" data-accent-set="ocean" title="Ocean" aria-label="Ocean accent"></button>
-                <button type="button" data-accent-set="amber" title="Amber" aria-label="Amber accent"></button>
-                <button type="button" data-accent-set="violet" title="Violet" aria-label="Violet accent"></button>
+                <button type="button" data-accent-set="walnut" title="Walnut" aria-label="Walnut accent"></button>
               </div>
               <div class="pop-title glass-only">Glass frost</div>
               <label class="pop-frost glass-only"><span>Clear</span><input type="range" id="frost-range" min="1" max="5" step="1" value="3" aria-label="Glass frost"><span>Frosted</span></label>
@@ -12051,9 +12211,9 @@
       const glassOn = () => document.documentElement.getAttribute('data-glass') === 'on';
       function applyGlass() {
         let on = false, wall = 'aurora', img = '';
-        let accent = 'coral', frost = '3', motion = 'cinematic';
-        try { on = localStorage.getItem('ids_glass') === 'on'; wall = localStorage.getItem('ids_wall') || 'room'; img = localStorage.getItem('ids_wall_img') || ''; accent = ({ blue: 'ocean', rose: 'coral' })[localStorage.getItem('ids_accent')] || localStorage.getItem('ids_accent') || 'coral'; frost = localStorage.getItem('ids_frost') || '3'; motion = localStorage.getItem('ids_motion') || 'cinematic'; if (motion === 'full') motion = 'cinematic'; } catch (e) { /* ignore */ }
-        if (wall === 'photo' && !img) wall = 'room';
+        let accent = 'blue', frost = '3', motion = 'cinematic';
+        try { on = localStorage.getItem('ids_glass') !== 'off'; wall = localStorage.getItem('ids_wall') || 'painted'; img = localStorage.getItem('ids_wall_img') || ''; accent = ({ coral: 'blue', ocean: 'blue', rose: 'blue', amber: 'walnut', violet: 'indigo' })[localStorage.getItem('ids_accent')] || localStorage.getItem('ids_accent') || 'blue'; frost = localStorage.getItem('ids_frost') || '3'; motion = localStorage.getItem('ids_motion') || 'cinematic'; if (motion === 'full') motion = 'cinematic'; } catch (e) { /* ignore */ }
+        if (wall === 'photo' && !img) wall = 'painted';
         const root = document.documentElement;
         const ATTR = { 'data-glass': 'on', 'data-wall': wall, 'data-accent': accent, 'data-frost': frost, 'data-motion': motion };
         Object.keys(ATTR).forEach(k => { if (on) root.setAttribute(k, ATTR[k]); else root.removeAttribute(k); });

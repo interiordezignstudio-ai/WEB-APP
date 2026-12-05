@@ -9,8 +9,11 @@ Two styles share one set of screens. They are chosen in the account menu:
 
 | Style | When | Character |
 | --- | --- | --- |
-| **Soft** (default) | Everyday, low-power phones, printing | Opaque warm cards, teal actions |
-| **Glass** | Opt-in | A room photo behind smoked-glass chrome and frosted cards, tinted by one accent |
+| **Glass** (default) | Everyday | The **IDZ UI** look: calm, Apple-like neutral glass over a painted room, a light sidebar, one quiet accent |
+| **Soft** | Low-power phones, printing | Opaque warm cards, teal actions |
+
+The Glass style follows the IDZ UI kit (`design-kit/IDZ-UI-MASTER.md`, with `idz-ui.css`, `idz-ui.js` and `starter.html`).
+Its values are copied into `index.html` as `--idz-*` tokens in the "IDZ UI" block.
 
 Everything below is the **Glass** style unless marked *Soft*. All tokens live as
 CSS variables in `index.html`. Pages use the names, never raw values.
@@ -21,48 +24,51 @@ CSS variables in `index.html`. Pages use the names, never raw values.
 
 | Token | Light | Dark | Role |
 | --- | --- | --- | --- |
-| `--text-main` | `#161412` | `rgba(255,255,255,.92)` | Body text, headings |
-| `--text-muted` | `#554F48` | `rgba(255,255,255,.72)` | Secondary text, labels |
-| `--text-light` | `#6B645B` | `rgba(255,255,255,.58)` | Hints and timestamps only; never the sole carrier of meaning |
-| `--border-subtle` | `rgba(40,24,20,.09)` | `rgba(255,255,255,.12)` | Dividers, table rules |
-| `--border-strong` | `rgba(40,24,20,.16)` | `rgba(255,255,255,.20)` | Field outlines |
-| `--g-card-bg` | accent 7–10% over white .74 → .40 | accent 4–9% over white .13 → dark .35 | Every card (no blur on cards) |
-| `--g-edge-card` | accent 22% over white .70 | accent 18% over white .14 | Card edge |
-| `--g-chrome` | accent-deep 58% + `#1E1614`, at 72% | same | Sidebar and phone dock. **White text only** |
-| `--wall-base` | `#CFC4B6` | `#17120E` | Behind the photo; browser bar colour |
+| `--idz-tm` | `#1D1D1F` | white 92% | Main text |
+| `--idz-tmu` | `#6E6E73` | 66% | Secondary text, labels |
+| `--idz-tl` | `#76767B` | 60% | Hints and timestamps only |
+| `--idz-bs` / `--idz-bst` | black 8% / 14% | white 10% / 18% | Dividers / field outlines |
+| `--idz-card` | white 74% | `#2C2C2E` 62% | Every card (no blur, no accent tint) |
+| `--idz-chrome` | `#F6F6F8` 80% | `#242426` 78% | Sidebar. **Dark ink** on it |
+| `--idz-chrome-solid` | 98% | 97% | Phone dock |
+| `--idz-panel` | white 28% | dark 35% | The big page panel |
+| `--idz-field` | white 72% | white 8% | Inputs, chips, icon buttons, WhatsApp buttons |
+| `--idz-win` / `--idz-menu` | 94% / 95% | 94% / 96% | Windows / menus (these may blur) |
+| `--wall-base` | `#E9E7E4` | `#141416` | Behind the wallpaper; browser bar colour |
 
 ### Accent: one at a time, chosen by the user
 
-| Accent | `--acc` (buttons, white text, ≥4.5:1) | `--acc-b` (tints, dark-mode text) | `--acc-d` (chrome tint) |
+| Accent | `--acc` (buttons, white text) | `--acc-h` (hover) | `--acc-b` (dark-mode text) |
 | --- | --- | --- | --- |
-| Coral (default) | `#C2452D` | `#FF9B82` | `#CF4B35` |
-| Teal | `#0B7A65` | `#46D6B4` | `#0B7A65` |
-| Ocean | `#1D58CC` | `#74A9FF` | `#1D58CC` |
-| Amber | `#A35A08` | `#F8BD62` | `#B86A0C` |
-| Violet | `#5B3BD1` | `#AB95FF` | `#5B3BD1` |
+| Blue (default) | `#0066CC` | `#0058B0` | `#4DA3FF` |
+| Graphite | `#5B5B60` | `#48484C` | `#AEAEB2` |
+| Indigo | `#4B49C8` | `#3E3CAB` | `#8E8CFF` |
+| Teal | `#00707E` | `#005C68` | `#5AC8D8` |
+| Walnut | `#7A5C3E` | `#654B32` | `#C9A27C` |
 
-`--acc` drives primary buttons, the focus ring and links. `--acc-b` drives the glass
-tint and accent text in dark mode. The accent is never used for status.
+`--acc` drives primary buttons, the focus ring, links and the open page's icon. It is never used for status.
+People who had chosen an older accent move over: coral and ocean become blue, amber becomes walnut, violet becomes indigo.
 
 ### Status (fixed, never accent-coloured)
 
-| Color | Role |
-| --- | --- |
-| Green `#15803D` | Call, WhatsApp, paid, done |
-| Red `#B91C1C` / badge `#EF4444` | Overdue, late, delete, unread count |
-| Amber `#B45309` | Due soon, waiting |
+| Color | Text on tint (light / dark) | Role |
+| --- | --- | --- |
+| Green `#248A3D` | `#1F7A35` / `#4CD964` | Call, paid, done |
+| Orange `#B25000` | `#A34A00` / `#FFB340` | Due today, waiting |
+| Red `#D70015` | `#C40012` / `#FF6961` | Overdue, late, delete, unread count |
+
+Status shows as a pale tint with coloured text (pills, the Call button), never a solid bright fill.
 
 ### Contrast rules
 
 - Body text is at least 4.5:1 on the surface it really sits on, and large text (24px+) at least 3:1.
-- White on `--g-chrome` measures 5.0–6.1:1 over the room photo. Don't lower its opacity.
 - Muted text in dark mode is 58%, not 45%, so small labels still pass.
 
 ## Typography
 
 | Family | Use |
 | --- | --- |
-| **Inter** 400/500/600/700 | Everything |
+| **System font** (SF on Apple devices), then **Inter** 400/500/600/700 | Everything |
 | **Instrument Serif** *italic* 400 | Only the person's name in the home greeting, plus the intro |
 
 Size scale, with line height in brackets:
@@ -98,8 +104,8 @@ Page titles are 600 weight with −0.04em tracking. Numbers use `tabular-nums`.
 
 Shadows:
 
-- **Card:** `inset 0 1px 0 rgba(255,255,255,.55), 0 22px 44px -32px rgba(50,36,22,.55)`
-- **Window and menu:** `0 24px 60px -20px rgba(40,44,90,.35)`
+- **Card:** `inset 0 1px 0 rgba(255,255,255,.7), 0 1px 2px rgba(0,0,0,.04), 0 14px 34px -20px rgba(0,0,0,.22)`
+- **Window and menu:** `0 24px 60px -20px rgba(0,0,0,.28)`
 
 Live blur (`backdrop-filter`) is only on short-lived pop-ups: windows, menus and search.
 The wallpaper photo is blurred once, statically (`--wall-blur`, set by the frost slider),
@@ -109,18 +115,19 @@ at 56–62. Don't add `backdrop-filter` to anything that stays on screen.
 
 ## Components
 
-- **Primary button:** `--acc` fill, white text, pill shape. Pressing springs to 0.95. Hover goes to `--acc-h`. Disabled is grey with no shadow.
+- **Primary button:** `--acc` fill, white text, pill shape. Pressing springs to 0.95 in 200ms. Hover goes to `--acc-h`. Disabled is grey with no shadow.
 - **Secondary button** (`.btn-outline`): `--g-field` fill, 1px `--g-field-border`, text in `--text-main`.
 - **Quiet button:** text only, `--text-muted`, field fill on hover.
 - **Focus:** a 2px `--acc` outline with 2px offset, on every control. Never removed.
 - **Inputs:** `--g-field` fill, 1px border, radius 12, 16px text. Focus changes the border to `--acc`.
-- **Cards:** `--g-card-bg`, `--g-edge-card`, radius 30, the card shadow. Status lives in pills inside the card, not in the card colour.
+- **Cards:** `--idz-card`, `--idz-edge`, radius 30, the card shadow. Status lives in pills inside the card, not in the card colour.
 - **Navigation:**
-  - The sidebar is `--g-chrome` with white icons and text.
-  - The open page has a **white pill** with dark text (`#141414`). It slides between pages.
+  - The sidebar is light `--idz-chrome` with dark text and grey icons.
+  - The open page has a **grey pill** (`--idz-sel`, black 7%), bold text and an accent-coloured icon. It glides between pages.
   - Folded, it is a dock: icons grow near the pointer (1.42× in Calm, 1.5× in Cinematic) and their names show beside them.
-- **Phone dock:** the same chrome. The active icon sits on a white circle.
-- **Windows (modals):** strong glass (`--g-panel-strong`), radius 24, scale and fade in at 260ms. On phones the title strip is solid.
+- **Phone dock:** a near-solid light pill. The active icon is accent-coloured on a grey circle. Home tiles are pale accent tiles with an accent icon, not bright gradients.
+- **Messages (toasts):** a dark pill at the bottom (above the dock on phones), with a blue **Undo**.
+- **Windows (modals):** `--idz-win`, radius 24, scale and fade in at 260ms. On phones the title strip is solid.
 - **Menus and search:** about 94% opaque so their text reads over busy screens.
 
 ## Motion
@@ -174,14 +181,15 @@ In Calm, hover tilt and tap ripples are off, because they decorate things people
 
 - **Icons:** one set of 24px line icons, 1.8–2px stroke, round caps, drawn inline as SVG. No emoji as interface icons.
 - **Home-screen tiles:** a white icon on a gradient tile.
-- **Wallpaper:** the room photo by default.
+- **Wallpaper:** the painted room by default, drawn in CSS and blurred once (`--wall-blur`, set by the frost slider).
   - Users can set their own photo with **＋**. It's shrunk to 1600px and kept on the device.
-  - The default `room.jpg` came with the purchased template as demo content. Replace it with the studio's own project photo before relying on it publicly.
+  - The room photo (`room.jpg`) is still offered. It came with the purchased template as demo content, so replace it with the studio's own project photo before relying on it publicly.
 - **Logo:** the studio mark, unchanged, always on white.
 
 ## Don'ts
 
 - Don't use a second accent, or accent colour for status.
 - Don't put grey text on the photo without the frosted panel behind it.
+- Don't use bright or saturated fills, or gradients on icons.
 - Don't add blur to cards, lists or rows.
 - Don't use purple-blue gradients, gradient text or emoji icons.
