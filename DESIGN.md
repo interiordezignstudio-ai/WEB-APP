@@ -101,9 +101,11 @@ Shadows:
 - **Card:** `inset 0 1px 0 rgba(255,255,255,.55), 0 22px 44px -32px rgba(50,36,22,.55)`
 - **Window and menu:** `0 24px 60px -20px rgba(40,44,90,.35)`
 
-Blur is only on chrome: sidebar, dock, menus, windows and the page panel. Cards are
-tinted, not blurred, which keeps scrolling smooth on phones. Without `backdrop-filter`,
-panels turn about 88% opaque.
+Live blur (`backdrop-filter`) is only on short-lived pop-ups: windows, menus and search.
+The wallpaper photo is blurred once, statically (`--wall-blur`, set by the frost slider),
+and the sidebar, dock and page panel are see-through tints over it. Live blur behind them
+was re-drawn every frame and dropped page changes and scrolling to about 14 fps; now they run
+at 56–62. Don't add `backdrop-filter` to anything that stays on screen.
 
 ## Components
 

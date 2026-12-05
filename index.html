@@ -4341,8 +4341,6 @@
       html[data-glass="on"] #desktop-nav.has-ind .nav-item.active :is(.nav-ico, .nav-label), html[data-glass="on"] #desktop-nav.has-ind .nav-item.active { color: #141414 !important; }
       html[data-glass="on"] #desktop-nav.has-ind .nav-item.active .nav-badge { box-shadow: 0 0 0 2px #fff; }
       /* names float beside the dock icons when the menu is folded */
-      html[data-glass="on"]:not([data-navlabels="on"]) #desktop-nav .nav-item[data-short]::after { content: attr(data-short) !important; position: absolute; left: calc(100% + 16px); top: 50%; translate: -6px -50%; scale: calc(1 / var(--mag, 1)); transform-origin: left center; padding: 7px 11px; border-radius: 10px; background: rgba(255, 255, 255, .92); color: #161412; box-shadow: 0 18px 40px -16px rgba(30, 22, 14, .45); font-size: 12.5px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .2s, translate .3s; display: block !important; z-index: 5; }
-      html[data-glass="on"]:not([data-navlabels="on"]) #desktop-nav .nav-item[data-short]:hover::after { opacity: 1; translate: 0 -50%; }
       html[data-glass="on"]:not([data-navlabels="on"]) #desktop-nav { overflow: visible; }
     }
     /* phone dock */
@@ -4401,6 +4399,27 @@
       html[data-glass="on"]:is([data-wall="room"], [data-wall="photo"]) .main-wrapper::before { background: rgba(246, 240, 232, .88); }
       html[data-skin][data-glass="on"][data-theme="dark"]:is([data-wall="room"], [data-wall="photo"]) .main-wrapper::before { background: rgba(20, 14, 10, .9); }
     }
+    /* ---------- performance: blur the wallpaper once (static) instead of live-blurring it behind every panel ----------
+       Live backdrop blur on the big page panel, the sidebar and the dock was re-drawn on every frame (page changes, scrolling,
+       the moving colour blobs) and halved the frame rate. The panels are now see-through tints over an already-soft wallpaper;
+       live blur stays only on short-lived pop-ups (windows, menus, search). */
+    html[data-glass="on"] { --wall-blur: 16px; }
+    html[data-glass="on"][data-frost="1"] { --wall-blur: 4px; }
+    html[data-glass="on"][data-frost="2"] { --wall-blur: 10px; }
+    html[data-glass="on"][data-frost="4"] { --wall-blur: 24px; }
+    html[data-glass="on"][data-frost="5"] { --wall-blur: 32px; }
+    html[data-glass="on"]:is([data-wall="room"], [data-wall="photo"]) #glass-wall { filter: blur(var(--wall-blur)); transform: scale(1.08); }
+    html[data-glass="on"]:is([data-wall="room"], [data-wall="photo"]) #glass-wall.focus-in { animation: roomIn 1.6s cubic-bezier(.2, .8, .2, 1) both; }
+    @keyframes roomIn { from { opacity: 0; transform: scale(1.2); } to { opacity: 1; transform: scale(1.08); } }
+    html[data-skin][data-glass="on"] :is(.sidebar, .mobile-nav, .topbar, .tb-search, .nav-toggle, .account-btn, .rem-card),
+    html[data-skin][data-glass="on"][data-frost] :is(.sidebar, .mobile-nav, .rem-card),
+    html[data-skin][data-glass="on"].scrolled .topbar { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+    html[data-glass="on"]:is([data-wall="room"], [data-wall="photo"]) .main-wrapper::before { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgba(255, 252, 248, 0.40); }
+    html[data-skin][data-glass="on"][data-theme="dark"]:is([data-wall="room"], [data-wall="photo"]) .main-wrapper::before { background: rgba(18, 12, 9, 0.55); }
+    html[data-glass="on"][data-motion="reduced"] #glass-wall.focus-in { animation: none !important; }
+    /* the phone dock sits over scrolling text, so without live blur it needs to be nearly solid */
+    html[data-skin][data-glass="on"] .mobile-nav { background: rgba(58, 34, 28, 0.94) !important; }
+    @supports (color: color-mix(in srgb, red 50%, blue)) { html[data-skin][data-glass="on"][data-accent] .mobile-nav { background: color-mix(in srgb, color-mix(in srgb, var(--acc-d) 50%, #1e1614) 94%, transparent) !important; } }
     /* motion off */
     html[data-glass="on"][data-motion="reduced"] :is(#glass-wall, .g-words .w, .g-rise) { animation: none !important; }
     @media (prefers-reduced-motion: reduce) { html[data-glass="on"] :is(#glass-wall, .g-words .w, .g-rise) { animation: none !important; } }
@@ -12056,22 +12075,27 @@
       window.addEventListener('resize', () => placeNavInd(true));
 
       // dock magnify (computer, icons-only menu)
-      let magRaf = 0, magY = null;
+      let magRaf = 0, magY = null, magBase = null, magIndT = 0;
       function magApply() {
         magRaf = 0;
         const nav = document.getElementById('desktop-nav'); if (!nav) return;
-        const items = [...nav.querySelectorAll('.nav-item')].filter(n => n.offsetParent);
         const on = magY !== null && glassOn() && motionOK() && !document.documentElement.hasAttribute('data-navlabels') && window.innerWidth >= 768;
-        // measure first (without the current magnification), then write
-        const centres = items.map(n => { const r = n.getBoundingClientRect(); const m = parseFloat(n.style.getPropertyValue('--mag')) || 1; return r.top + r.height / 2 - (m - 1) * 0; });
-        items.forEach((n, i) => {
-          if (!on) { n.style.removeProperty('--mag'); return; }
-          const d = Math.abs(centres[i] - magY);
-          const k = Math.max(0, 1 - d / 120);
-          n.style.setProperty('--mag', (1 + 0.42 * Math.sin(k * Math.PI / 2)).toFixed(3));
+        if (!on) {
+          if (magBase) { magBase.items.forEach(n => n.style.removeProperty('--mag')); magBase = null; clearTimeout(magIndT); magIndT = setTimeout(() => placeNavInd(true), 160); }
+          return;
+        }
+        // resting centres are measured once (before anything grows), so growing icons never feed back into the maths
+        if (!magBase) {
+          const items = [...nav.querySelectorAll('.nav-item')].filter(n => n.offsetParent);
+          magBase = { items, centres: items.map(n => { const r = n.getBoundingClientRect(); return r.top + r.height / 2 + nav.scrollTop; }) };
+        }
+        const y = magY + nav.scrollTop;
+        magBase.items.forEach((n, i) => {
+          const k = Math.max(0, 1 - Math.abs(magBase.centres[i] - y) / 120);
+          const m = 1 + 0.42 * Math.sin(k * Math.PI / 2);
+          if (m < 1.005) n.style.removeProperty('--mag'); else n.style.setProperty('--mag', m.toFixed(3));
         });
-        const ind = document.getElementById('g-ind'); if (ind) { ind.classList.add('no-anim'); }
-        setTimeout(() => placeNavInd(true), 150);
+        clearTimeout(magIndT); magIndT = setTimeout(() => placeNavInd(true), 160);
       }
       document.addEventListener('mousemove', e => {
         if (!glassOn()) return;
@@ -12080,6 +12104,8 @@
         if (ny === magY) return;
         magY = ny; if (!magRaf) magRaf = requestAnimationFrame(magApply);
       }, { passive: true });
+      document.addEventListener('scroll', e => { if (e.target && e.target.id === 'desktop-nav' && magBase) { magBase.items.forEach(n => n.style.removeProperty('--mag')); magBase = null; } }, true);
+      window.addEventListener('resize', () => { magBase = null; });
 
       // rolling numbers on the home tiles
       const odoSeen = {};
@@ -12134,7 +12160,7 @@
       // press ripple on buttons
       document.addEventListener('pointerdown', e => {
         if (!motionOK()) return;
-        const b = e.target.closest && e.target.closest('.btn, .gh-ico, .nav-item');
+        const b = e.target.closest && e.target.closest('.btn, .gh-ico');
         if (!b || b.disabled) return;
         const r = b.getBoundingClientRect(); const size = Math.max(r.width, r.height) * 2.2;
         const cs = getComputedStyle(b);
