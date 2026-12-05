@@ -3893,6 +3893,14 @@
       .sr-meta { max-width: none; }
       .sr-room { padding: 12px; }
     }
+    /* Sync rates A ⇄ B ⇄ C switch */
+    .rate-sync-toggle { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border-strong); background: var(--bg-card); color: var(--text-muted); border-radius: 99px; padding: 5px 12px 5px 6px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .rate-sync-toggle .rs-knob { position: relative; width: 30px; height: 18px; border-radius: 99px; background: #CFC6BB; flex: 0 0 auto; transition: background .15s; }
+    .rate-sync-toggle .rs-knob::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s; }
+    .rate-sync-toggle.on { color: #1D6A96; border-color: rgba(29,106,150,.35); background: rgba(29,106,150,.07); }
+    .rate-sync-toggle.on .rs-knob { background: #1D6A96; }
+    .rate-sync-toggle.on .rs-knob::after { transform: translateX(12px); }
+    .rate-sync-toggle:not(.on) { color: #9A5B13; border-color: rgba(180,110,20,.4); background: rgba(240,170,60,.1); }
 </style>
 </head>
 <body>
@@ -4410,7 +4418,8 @@
             <div class="boq-option-left">
               <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-rate-mode" data-toggle-rate-mode>⇄ Mat + Lab Rates</button>
               <span class="badge badge-stone" id="boq-item-count">0 Line Items</span>
-              <span class="badge badge-sky" id="badge-auto-sync-status" title="Edits in any option update the other two with their own tier rates">A ⇄ B ⇄ C live sync</span>
+              <button type="button" class="rate-sync-toggle on" id="badge-auto-sync-status" data-rate-sync-toggle role="switch" aria-checked="true" title="On: a rate changed in one option updates the other two with their own tier rates. Off: each option keeps its own rates.">
+                <span class="rs-knob" aria-hidden="true"></span><span class="rs-text">Sync rates A ⇄ B ⇄ C</span></button>
               <button type="button" class="btn btn-outline btn-sm" data-tier-open="boq" title="Names, titles, scope, price % and default specs &amp; terms for Options A, B &amp; C">⚙ Option A/B/C settings</button>
             </div>
             <span style="display:flex; gap:8px; flex-wrap:wrap;"><button type="button" class="btn btn-emerald btn-sm" id="btn-approve-active-version">Approve this option for billing</button><button type="button" class="btn btn-primary btn-sm" id="btn-onboard-estimate" style="display:none;" title="Make this estimate a client project">Onboard as client →</button></span>
@@ -9023,6 +9032,21 @@
           targetVer.discountLabel = srcVer.discountLabel || '';
           targetVer.groups = (srcVer.groups || []).slice(); targetVer.curGroup = srcVer.curGroup || '';
           const targetMult = TIER_MULTIPLIERS[targetKey] || 1.0;
+          // "Sync rates" off: items that already exist in this option keep their own rates
+          const keepRates = Boolean(boq.ratesSeparate);
+          const usedPrev = new Set();
+          const findOwn = (roomSrc, rIdx, itemSrc, iIdx) => {
+            if (!keepRates) return null;
+            const rooms = targetVer.rooms || [];
+            const room = rooms.find(r => r.name === roomSrc.name) || rooms[rIdx];
+            const list = (room && room.items) || [];
+            const same = x => x && !usedPrev.has(x) && (x.code || '') === (itemSrc.code || '') && String(x.desc || '').trim() === String(itemSrc.desc || '').trim();
+            let hit = same(list[iIdx]) ? list[iIdx] : list.find(same);
+            if (!hit && itemSrc.code && list[iIdx] && !usedPrev.has(list[iIdx]) && list[iIdx].code === itemSrc.code) hit = list[iIdx];
+            if (!hit && list[iIdx] && !usedPrev.has(list[iIdx]) && rooms.length === (srcVer.rooms || []).length && list.length === (roomSrc.items || []).length) hit = list[iIdx]; // description being typed
+            if (hit) usedPrev.add(hit);
+            return hit || null;
+          };
 
           targetVer.rooms = (srcVer.rooms || []).map((roomSrc, rIdx) => {
             const existingRoom = (targetVer.rooms || [])[rIdx];
@@ -9060,6 +9084,8 @@
                     : Math.round((Number(catMatch.labourRate) || 0) * targetMult))
                   : Math.round(impliedBaseLab * targetMult);
 
+                const own = findOwn(roomSrc, rIdx, itemSrc, iIdx);
+                const keep = own && Boolean(own.labourOnly) === Boolean(itemSrc.labourOnly);
                 return {
                   id: prevItem && prevItem.id ? prevItem.id : uid('bi'),
                   code: itemSrc.code || '',
@@ -9072,7 +9098,9 @@
                   materialRate: itemSrc.labourOnly ? 0 : computedMatRate,
                   labourRate: computedLabRate,
                   rate: itemSrc.labourOnly ? (catMatch && computedLabRate > 0 ? computedLabRate : computedRate) : computedRate,
-                  ...(itemSrc.labourOnly ? { labourOnly: true } : {})
+                  ...(itemSrc.labourOnly ? { labourOnly: true } : {}),
+                  // rates not synced: this option keeps its own rates for the item
+                  ...(keep ? { id: own.id || prevItem?.id || uid('bi'), rate: Number(own.rate) || 0, materialRate: Number(own.materialRate) || 0, labourRate: Number(own.labourRate) || 0 } : {})
                 };
               })
             };
@@ -9325,7 +9353,29 @@
         return (boq && boq.versions && boq.versions[boq.activeVersion || 'A']) || {};
       }
 
+      // Sync rates A ⇄ B ⇄ C on / off (items, quantities and fees keep syncing either way)
+      document.addEventListener('click', async e => {
+        if (!e.target.closest('[data-rate-sync-toggle]')) return;
+        const boq = ensureBoqForClient(state.activeBoqClientId); if (!boq) return;
+        const cur = boq.activeVersion || 'A';
+        if (!boq.ratesSeparate) {
+          if (!(await appConfirm(`Stop syncing rates between Options A, B & C?\n\nEach option keeps its own rates — change a rate in one option and the other two stay as they are. New items, quantities, sizes and fees still copy to all three options.`, { ok: 'Stop syncing rates', danger: false }))) return;
+          boq.ratesSeparate = true;
+          showToast('Rate sync off — each option keeps its own rates');
+        } else {
+          if (!(await appConfirm(`Sync rates again from Option ${cur}?\n\nThe rates in the other two options will be reset to their tier rates worked out from Option ${cur}. Rates you typed in those options will be replaced.`, { ok: 'Sync rates', danger: true }))) return;
+          boq.ratesSeparate = false;
+          syncAllThreeOptionsFrom(boq, cur);
+          showToast('Rates synced again from Option ' + cur);
+        }
+        commitState();
+        if (typeof renderAll === 'function') renderAll(); else updateBoqTotalsDisplay(boq);
+      });
+
       function updateBoqTotalsDisplay(boq) {
+        { const t = document.getElementById('badge-auto-sync-status');
+          if (t && boq) { const on = !boq.ratesSeparate; t.classList.toggle('on', on); t.setAttribute('aria-checked', String(on));
+            t.querySelector('.rs-text').textContent = on ? 'Sync rates A ⇄ B ⇄ C' : 'Rates separate per option'; } }
         {
           const v = activeVerForGst(boq);
           const sl = document.getElementById('boq-sticky-label');
