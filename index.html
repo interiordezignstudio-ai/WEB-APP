@@ -11,7 +11,7 @@
         // one look for everyone: the Soft style
         var sk = 'soft'; localStorage.setItem('ids_skin', 'soft'); localStorage.setItem('ids_style', 'refined');
         document.documentElement.setAttribute('data-skin', 'soft');
-        if (localStorage.getItem('ids_glass') === 'on') { var gr = document.documentElement; gr.setAttribute('data-glass', 'on'); gr.setAttribute('data-wall', localStorage.getItem('ids_wall') || 'room'); var ac = localStorage.getItem('ids_accent') || 'coral'; gr.setAttribute('data-accent', ac === 'blue' ? 'ocean' : ac === 'rose' ? 'coral' : ac); gr.setAttribute('data-frost', localStorage.getItem('ids_frost') || '3'); gr.setAttribute('data-motion', localStorage.getItem('ids_motion') || 'full'); }
+        if (localStorage.getItem('ids_glass') === 'on') { var gr = document.documentElement; gr.setAttribute('data-glass', 'on'); gr.setAttribute('data-wall', localStorage.getItem('ids_wall') || 'room'); var ac = localStorage.getItem('ids_accent') || 'coral'; gr.setAttribute('data-accent', ac === 'blue' ? 'ocean' : ac === 'rose' ? 'coral' : ac); gr.setAttribute('data-frost', localStorage.getItem('ids_frost') || '3'); var mo = localStorage.getItem('ids_motion') || 'cinematic'; gr.setAttribute('data-motion', mo === 'full' ? 'cinematic' : mo); }
         if (localStorage.getItem('ids_navlabels') !== 'off') document.documentElement.setAttribute('data-navlabels', 'on');
         localStorage.removeItem('ids_session'); // sign-ins never outlive the app (password asked every time it opens)
         var ssn = null; try { ssn = sessionStorage.getItem('ids_session'); } catch (e2) { /* ignore */ }
@@ -4448,6 +4448,63 @@
     }
     html[data-glass="on"][data-motion="reduced"] *, html[data-glass="on"][data-motion="reduced"] *::before, html[data-glass="on"][data-motion="reduced"] *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-delay: 0ms !important; }
     html[data-glass="on"][data-motion="reduced"] :is(.modal-backdrop.open .modal-box, .pop-menu.open, .toast-box.show, .app-view) { animation: fadeIn 150ms ease !important; animation-duration: 150ms !important; }
+    /* =========================================================
+       CINEMATIC MOTION — the Glassy Dashboard v24 template's own motion, value for value.
+       Menu → Motion: Cinematic (this, default) · Calm (quick and quiet) · Reduced.
+       ========================================================= */
+    html { --spring: cubic-bezier(0.34, 1.56, 0.64, 1); --v24-ease: cubic-bezier(0.22, 1, 0.36, 1); }
+    .pop-theme[aria-label="Motion"] { flex-wrap: wrap; }
+    .pop-theme[aria-label="Motion"] button { flex: 1 1 auto; }
+    /* cards: rise out of the glass and tilt up, one after another; sink back when you leave */
+    html[data-motion="cinematic"] .g-wait { opacity: 0; }
+    html[data-motion="cinematic"] .g-in { animation: v24CardIn .95s var(--v24-ease) both; animation-delay: calc(var(--base, 0ms) + var(--i, 0) * 70ms); }
+    @keyframes v24CardIn { 0% { opacity: 0; transform: perspective(1400px) translateY(48px) rotateX(14deg) scale(.95); } 55% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+    html[data-motion="cinematic"] .app-view.leaving :is(.card, .kpi-card, .gh-w, .gh-tile, .version-card, .hub-kpi, .page-header) { animation: v24CardOut .22s ease-in both !important; }
+    @keyframes v24CardOut { to { opacity: 0; transform: translateY(12px) scale(.97); } }
+    html[data-motion="cinematic"] .app-view { animation: none; }
+    /* page title: words rise in one by one; the sub-line and buttons follow */
+    html[data-motion="cinematic"] .g-title .w { display: inline-block; animation: v24WordIn .9s cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--base, 0ms) + 120ms + var(--w) * 90ms); }
+    @keyframes v24WordIn { from { opacity: 0; transform: translateY(.55em) rotate(4deg); filter: blur(10px); } }
+    html[data-motion="cinematic"] .g-head-in .page-sub, html[data-motion="cinematic"] .g-head-in #dash-scope-desc { animation: v24Rise .8s var(--v24-ease) both; animation-delay: calc(var(--base, 0ms) + 450ms); }
+    html[data-motion="cinematic"] .g-head-in > div:last-child:not(:first-child) { animation: v24Rise .8s var(--v24-ease) both; animation-delay: calc(var(--base, 0ms) + 350ms); }
+    @keyframes v24Rise { from { opacity: 0; transform: translateY(14px); } }
+    /* opening: the glass panel lifts into place, the menu rises from the left, its buttons slide in */
+    html[data-motion="cinematic"].g-open .main-wrapper { animation: v24PanelIn 1.1s cubic-bezier(0.16, 1, 0.3, 1) both; }
+    @keyframes v24PanelIn { from { opacity: 0; transform: translateY(26px) scale(.975); } }
+    @media (min-width: 768px) {
+      html[data-motion="cinematic"].g-open .sidebar { animation: v24RailRise 1s cubic-bezier(0.16, 1, 0.3, 1) both; transform-origin: top center; }
+      html[data-motion="cinematic"].g-open #desktop-nav > .nav-item { animation: v24SlideRight .7s cubic-bezier(0.32, 0.72, 0, 1) both; animation-delay: calc(200ms + var(--ni, 0) * 50ms); }
+      html[data-motion="cinematic"].g-open #g-ind { animation: v24PopIn .7s var(--spring) 650ms both; }
+    }
+    @keyframes v24RailRise { from { opacity: 0; transform: translateX(-26px) scaleY(.88); } }
+    @keyframes v24SlideRight { from { opacity: 0; transform: translateX(-14px) scale(.85); } }
+    @keyframes v24PopIn { from { opacity: 0; transform: scale(.4); } }
+    /* buttons: spring press, drift toward the pointer (magnetic) */
+    html[data-glass="on"][data-motion="cinematic"] :is(.btn, .gh-ico) { translate: var(--mg-x, 0px) var(--mg-y, 0px); transition: translate .45s var(--v24-ease), transform .3s var(--spring), background-color .25s, box-shadow .3s !important; }
+    html[data-glass="on"][data-motion="cinematic"] .btn:active:not(:disabled) { transform: scale(.95); }
+    .v24-ripple { position: absolute; border-radius: 50%; background: currentColor; pointer-events: none; z-index: 0; }
+    .v24-rip-host { position: relative; overflow: hidden; isolation: isolate; }
+    /* menus pop from their corner with a spring; search drops in and its results rise */
+    html[data-glass="on"][data-motion="cinematic"] .pop-menu { animation: v24Pop .5s var(--spring); }
+    @keyframes v24Pop { from { opacity: 0; transform: translateY(-10px) scale(.92); } }
+    html[data-glass="on"][data-motion="cinematic"] .cmdk-backdrop.open { animation: fadeIn .25s ease; }
+    html[data-glass="on"][data-motion="cinematic"] .cmdk-backdrop.open .cmdk { animation: v24Palette .55s var(--spring); }
+    @keyframes v24Palette { from { opacity: .4; transform: translateY(-16px) scale(.94); } }
+    html[data-glass="on"][data-motion="cinematic"] .cmdk-backdrop.open .cmdk-item { animation: v24Rise .4s var(--v24-ease) both; }
+    html[data-glass="on"][data-motion="cinematic"] .cmdk-backdrop.open .cmdk-item:nth-child(2) { animation-delay: 102ms; }
+    html[data-glass="on"][data-motion="cinematic"] .cmdk-backdrop.open .cmdk-item:nth-child(3) { animation-delay: 124ms; }
+    html[data-glass="on"][data-motion="cinematic"] .cmdk-backdrop.open .cmdk-item:nth-child(4) { animation-delay: 146ms; }
+    html[data-glass="on"][data-motion="cinematic"] .cmdk-backdrop.open .cmdk-item:nth-child(n+5) { animation-delay: 168ms; }
+    html[data-glass="on"][data-motion="cinematic"] .cmdk-backdrop.open .cmdk-item:first-child { animation-delay: 80ms; }
+    /* messages spring in */
+    html[data-glass="on"][data-motion="cinematic"] .toast-box.show { animation: v24Toast .6s var(--spring) both; }
+    @keyframes v24Toast { from { opacity: 0; translate: 0 18px; scale: .9; } }
+    /* numbers roll like slot reels (2 s, 70 ms apart) */
+    html[data-motion="cinematic"] .odo-reel { transition: transform 2s cubic-bezier(0.16, 1, 0.3, 1); transition-delay: calc(var(--k, 0) * 70ms); }
+    /* dock marker: the drop-like stretch is done in script; transitions off so they don't fight */
+    html[data-motion="cinematic"] #g-ind:not(.dock-anim) { transition: none; }
+    /* home tiles: lean toward the pointer */
+    html[data-motion="cinematic"] :is(#dash-kpis .kpi-card, .hub-kpi, .gh-w, .version-card) { transform-style: preserve-3d; }
 </style>
 </head>
 <body>
@@ -4645,7 +4702,7 @@
               <div class="pop-title glass-only">Glass frost</div>
               <label class="pop-frost glass-only"><span>Clear</span><input type="range" id="frost-range" min="1" max="5" step="1" value="3" aria-label="Glass frost"><span>Frosted</span></label>
               <div class="pop-title glass-only">Motion</div>
-              <div class="pop-theme glass-only" role="group" aria-label="Motion"><button type="button" data-motion-set="full">Full</button><button type="button" data-motion-set="reduced">Reduced</button><button type="button" data-boot-replay title="Play the opening animation again"><svg class="pi" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7Z"/></svg>Intro</button></div>
+              <div class="pop-theme glass-only" role="group" aria-label="Motion"><button type="button" data-motion-set="cinematic" title="Like the Glassy Dashboard template">Cinematic</button><button type="button" data-motion-set="calm" title="Quick and quiet">Calm</button><button type="button" data-motion-set="reduced">Reduced</button><button type="button" data-boot-replay title="Play the opening animation again"><svg class="pi" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7Z"/></svg>Intro</button></div>
               <div class="pop-title nl-only">Left menu</div>
               <div class="pop-theme nl-only" role="group" aria-label="Left menu"><button type="button" data-navlabels-set="on">Icons + names</button><button type="button" data-navlabels-set="off">Icons only</button></div>
               <div class="pop-title">Switch team member</div>
@@ -11794,6 +11851,7 @@
         try { if (typeof switchTab === 'function') switchTab('dashboard'); else renderAll(); } catch (e) { try { renderAll(); } catch (e2) { /* ignore */ } }
         try { if (typeof scrollMainTop === 'function') scrollMainTop(); } catch (e) { /* ignore */ }
         document.documentElement.classList.add('arrive'); setTimeout(() => document.documentElement.classList.remove('arrive'), 1400);
+        try { setTimeout(() => glassOpening(), 0); } catch (err) { /* ignore */ }
         showToast(`Signed in as ${st.name}`);
         while (unlockQueue.length) { try { unlockQueue.shift()(); } catch (e) { /* ignore */ } }
       }
@@ -11993,8 +12051,8 @@
       const glassOn = () => document.documentElement.getAttribute('data-glass') === 'on';
       function applyGlass() {
         let on = false, wall = 'aurora', img = '';
-        let accent = 'coral', frost = '3', motion = 'full';
-        try { on = localStorage.getItem('ids_glass') === 'on'; wall = localStorage.getItem('ids_wall') || 'room'; img = localStorage.getItem('ids_wall_img') || ''; accent = ({ blue: 'ocean', rose: 'coral' })[localStorage.getItem('ids_accent')] || localStorage.getItem('ids_accent') || 'coral'; frost = localStorage.getItem('ids_frost') || '3'; motion = localStorage.getItem('ids_motion') || 'full'; } catch (e) { /* ignore */ }
+        let accent = 'coral', frost = '3', motion = 'cinematic';
+        try { on = localStorage.getItem('ids_glass') === 'on'; wall = localStorage.getItem('ids_wall') || 'room'; img = localStorage.getItem('ids_wall_img') || ''; accent = ({ blue: 'ocean', rose: 'coral' })[localStorage.getItem('ids_accent')] || localStorage.getItem('ids_accent') || 'coral'; frost = localStorage.getItem('ids_frost') || '3'; motion = localStorage.getItem('ids_motion') || 'cinematic'; if (motion === 'full') motion = 'cinematic'; } catch (e) { /* ignore */ }
         if (wall === 'photo' && !img) wall = 'room';
         const root = document.documentElement;
         const ATTR = { 'data-glass': 'on', 'data-wall': wall, 'data-accent': accent, 'data-frost': frost, 'data-motion': motion };
@@ -12074,7 +12132,7 @@
         const a = e.target.closest('[data-accent-set]');
         if (a) { try { localStorage.setItem('ids_accent', a.dataset.accentSet); } catch (err) { /* ignore */ } applyGlass(); return; }
         const m = e.target.closest('[data-motion-set]');
-        if (m) { try { localStorage.setItem('ids_motion', m.dataset.motionSet); } catch (err) { /* ignore */ } applyGlass(); showToast(m.dataset.motionSet === 'reduced' ? 'Motion reduced' : 'Full motion'); return; }
+        if (m) { try { localStorage.setItem('ids_motion', m.dataset.motionSet); } catch (err) { /* ignore */ } applyGlass(); showToast({ reduced: 'Motion reduced', calm: 'Calm motion', cinematic: 'Cinematic motion' }[m.dataset.motionSet] || 'Motion'); return; }
         if (e.target.closest('[data-boot-replay]')) { closeAllPops && closeAllPops(); glassBoot(true); }
       });
       document.addEventListener('input', e => {
@@ -12100,6 +12158,7 @@
         ind.style.width = box.width + 'px'; ind.style.height = box.height + 'px';
         const m = parseFloat(act.style.getPropertyValue('--mag')) || 1, dy = parseFloat(act.style.getPropertyValue('--dy')) || 0;
         ind.style.transform = `translate3d(${box.left}px, ${box.top + dy}px, 0) scale(${m})`;
+        if (instant !== true && instant !== 'dock' && indLast && cine() && (Math.abs(indLast.top - box.top) > 2 || Math.abs(indLast.left - box.left) > 2)) liquidMarker(ind, { x: indLast.left, y: indLast.top }, { x: box.left, y: box.top + dy }, box.width > 60, m);
         nav.classList.add('has-ind');
         indLast = box;
       }
@@ -12124,7 +12183,9 @@
         // each icon grows from its own centre; the others slide apart by exactly the extra room (transform only, no layout)
         const ms = magBase.all.map((n, i) => {
           if (!n.classList.contains('nav-item')) return 1;
-          const k = Math.max(0, 1 - Math.abs(magBase.centres[i] - y) / 120);
+          const d = Math.abs(magBase.centres[i] - y);
+          if (cine()) return d < 150 ? 1 + 0.5 * (Math.cos(Math.PI * d / 150) + 1) / 2 : 1; // the template's dock: up to 1.5×, 150 px reach
+          const k = Math.max(0, 1 - d / 120);
           return 1 + 0.42 * Math.sin(k * Math.PI / 2);
         });
         const extra = ms.map((m, i) => (m - 1) * magBase.sizes[i]);
@@ -12174,12 +12235,147 @@
       }
 
       // page change fade
-      function glassPageIn() { /* page changes use one short CSS fade (.app-view); nothing extra */ }
+      // ===== Cinematic motion (the Glassy Dashboard v24 template's own motion) =====
+      const cine = () => motionOK() && document.documentElement.getAttribute('data-motion') === 'cinematic';
+      const V24_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+      const REVEAL = '.card, .kpi-card, .gh-w, .gh-tile, .version-card, .hub-kpi, #dash-kpis';
+      let revealIO = null;
+      function glassPageIn(baseMs) {
+        if (!cine()) return;
+        const v = [...document.querySelectorAll('.app-view')].find(x => x.style.display !== 'none' && x.offsetParent !== null);
+        if (!v) return;
+        const base = (baseMs || 0) + 'ms';
+        // the page title: words rise one by one; the sub-line and the buttons follow
+        const head = v.querySelector('.page-header');
+        if (head) {
+          head.style.setProperty('--base', base);
+          head.classList.remove('g-head-in'); void head.offsetWidth; head.classList.add('g-head-in');
+          setTimeout(() => head.classList.remove('g-head-in'), (baseMs || 0) + 1400);
+          const h = head.querySelector('.page-title');
+          if (h && h.id !== 'dash-welcome' && h.childNodes.length === 1 && h.firstChild.nodeType === 3) {
+            const words = h.textContent.trim().split(/\s+/);
+            h.innerHTML = words.map((w, i) => `<span class="w" style="--w:${i}">${escapeHtml(w)}</span>`).join(' ');
+            h.style.setProperty('--base', base); h.classList.add('g-title');
+            setTimeout(() => { if (h.querySelector('.w')) { h.textContent = words.join(' '); } h.classList.remove('g-title'); }, (baseMs || 0) + 1400);
+          }
+        }
+        // cards: everything on screen lands in one staggered wave; the rest waits until it is scrolled to
+        let cards = [...v.querySelectorAll(REVEAL)].filter(c => !c.parentElement.closest(REVEAL) && c.offsetParent !== null);
+        if (revealIO) revealIO.disconnect();
+        document.querySelectorAll('.g-wait').forEach(el => el.classList.remove('g-wait'));
+        clearTimeout(glassPageIn._t);
+        const land = (el, i) => {
+          el.classList.remove('g-wait'); el.style.setProperty('--i', i); el.style.setProperty('--base', base);
+          el.classList.add('g-in');
+          el.addEventListener('animationend', function end(ev) { if (ev.target !== el) return; el.removeEventListener('animationend', end); el.classList.remove('g-in'); el.style.removeProperty('--base'); });
+        };
+        const vh = window.innerHeight;
+        const now = cards.filter(c => { const r = c.getBoundingClientRect(); return r.top < vh * 0.94 && r.bottom > 0; })
+          .sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return ra.top - rb.top || ra.left - rb.left; });
+        now.slice(0, 24).forEach(land);
+        const later = cards.filter(c => !now.includes(c) && c.offsetWidth > 0 && c.offsetHeight > 0).slice(0, 60);
+        if (!later.length || !('IntersectionObserver' in window)) return;
+        later.forEach(c => c.classList.add('g-wait'));
+        let wave = 0, waveAt = 0;
+        revealIO = new IntersectionObserver(entries => {
+          const t = performance.now(); if (t - waveAt > 180) { wave = 0; waveAt = t; }
+          entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top || a.boundingClientRect.left - b.boundingClientRect.left)
+            .forEach(e => { revealIO.unobserve(e.target); e.target.style.setProperty('--base', '0ms'); land(e.target, wave++); });
+        }, { rootMargin: '0px 0px -6% 0px', threshold: 0.04 });
+        later.forEach(c => revealIO.observe(c));
+        // safety: anything still waiting after a while just shows (never leave a card invisible)
+        glassPageIn._t = setTimeout(() => document.querySelectorAll('.g-wait').forEach(el => el.classList.remove('g-wait')), 8000);
+      }
+      // leaving a page: its cards sink back into the glass, then the new page arrives (taps on the menus only)
+      document.addEventListener('click', e => {
+        const t = e.target.closest && e.target.closest('#desktop-nav .nav-item[data-tab], .mobile-nav-btn[data-tab], [data-gh-tab]');
+        if (!t || t.__go || !cine()) return;
+        const tab = t.dataset.tab || t.dataset.ghTab;
+        if (!tab || tab === state.activeTab || tab === 'quickpay' || tab === 'trash') return;
+        const v = [...document.querySelectorAll('.app-view')].find(x => x.style.display !== 'none');
+        if (!v) return;
+        e.preventDefault(); e.stopImmediatePropagation();
+        v.classList.add('leaving');
+        setTimeout(() => { v.classList.remove('leaving'); t.__go = true; try { t.click(); } finally { t.__go = false; } }, 230);
+      }, true);
+      // the opening: panel lifts in, the menu rises, its buttons slide in one by one, then the cards land
+      function glassOpening() {
+        if (!cine()) return;
+        const root = document.documentElement;
+        [...document.querySelectorAll('#desktop-nav > .nav-item')].forEach((n, i) => n.style.setProperty('--ni', Math.min(i, 16)));
+        root.classList.remove('g-open'); void root.offsetWidth; root.classList.add('g-open');
+        setTimeout(() => root.classList.remove('g-open'), 1700);
+        glassPageIn(450);
+      }
+      // the white marker glides to the new page and stretches on the way like a drop
+      function liquidMarker(ind, from, to, wide, m) {
+        if (!ind.animate) return;
+        const vertical = Math.abs(to.y - from.y) >= Math.abs(to.x - from.x);
+        const stretch = vertical ? (wide ? 'scale(0.96, 1.4)' : 'scale(0.8, 1.38)') : 'scale(1.38, 0.8)';
+        const settle = vertical ? (wide ? 'scale(1.01, 0.92)' : 'scale(1.08, 0.92)') : 'scale(0.92, 1.08)';
+        ind.animate([
+          { transform: `translate3d(${from.x}px, ${from.y}px, 0)` },
+          { transform: `translate3d(${(from.x + to.x) / 2}px, ${(from.y + to.y) / 2}px, 0) ${stretch}`, offset: 0.45 },
+          { transform: `translate3d(${to.x}px, ${to.y}px, 0) ${settle}`, offset: 0.8 },
+          { transform: `translate3d(${to.x}px, ${to.y}px, 0) scale(${m})` }
+        ], { duration: 680, easing: V24_EASE });
+      }
+      // touch: a press blooms from the exact point; mouse: tiles lean in 3D, buttons drift toward the pointer
+      document.addEventListener('pointerdown', e => {
+        if (!cine()) return;
+        const host = e.target.closest && e.target.closest('.btn, .chip, .lead-view-chip, .hub-tab, .gh-ico');
+        if (!host || host.disabled) return;
+        const r = host.getBoundingClientRect(); const size = Math.max(r.width, r.height) * 2.4;
+        const cs = getComputedStyle(host); const add = cs.position === 'static' || cs.overflow === 'visible';
+        if (add) host.classList.add('v24-rip-host');
+        const dot = document.createElement('span'); dot.className = 'v24-ripple';
+        dot.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX - r.left - size / 2}px;top:${e.clientY - r.top - size / 2}px`;
+        host.appendChild(dot);
+        dot.animate([{ transform: 'scale(0)', opacity: 0.3 }, { transform: 'scale(1)', opacity: 0 }], { duration: 620, easing: V24_EASE }).onfinish = () => { dot.remove(); if (add && !host.querySelector('.v24-ripple')) host.classList.remove('v24-rip-host'); };
+      }, { passive: true });
+      (function () {
+        const TILT = '#dash-kpis .kpi-card, .hub-kpi, .gh-w, .version-card', MAG = '.btn, .gh-ico';
+        let px = 0, py = 0, target = null, queued = false, magnet = null, tiltRaf = 0; const tilts = new Map();
+        const step = () => {
+          tiltRaf = 0;
+          for (const [el, s] of tilts) {
+            s.x += (s.tx - s.x) * 0.15; s.y += (s.ty - s.y) * 0.15; s.z += (s.tz - s.z) * 0.15;
+            const done = Math.abs(s.x - s.tx) < 0.01 && Math.abs(s.y - s.ty) < 0.01 && Math.abs(s.z - s.tz) < 0.01;
+            if (done && !s.tx && !s.ty && !s.tz) { el.style.removeProperty('transform'); el.style.removeProperty('will-change'); tilts.delete(el); }
+            else el.style.transform = `perspective(900px) rotateX(${s.x.toFixed(2)}deg) rotateY(${s.y.toFixed(2)}deg) translateZ(${s.z.toFixed(1)}px)`;
+          }
+          if (tilts.size && !tiltRaf) tiltRaf = requestAnimationFrame(step);
+        };
+        const release = () => { if (!magnet) return; magnet.style.removeProperty('--mg-x'); magnet.style.removeProperty('--mg-y'); magnet = null; };
+        const frame = () => {
+          queued = false;
+          if (!cine() || !fineHover()) { release(); for (const s of tilts.values()) { s.tx = s.ty = s.tz = 0; } if (tilts.size && !tiltRaf) tiltRaf = requestAnimationFrame(step); return; }
+          const hit = target && target.closest ? target.closest(TILT) : null;
+          for (const [el, s] of tilts) if (el !== hit) { s.tx = 0; s.ty = 0; s.tz = 0; }
+          if (hit && !hit.classList.contains('g-in')) {
+            const r = hit.getBoundingClientRect(); let s = tilts.get(hit);
+            if (!s) { s = { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0 }; hit.style.willChange = 'transform'; }
+            s.tx = ((py - r.top) / r.height - 0.5) * -2 * 6; s.ty = ((px - r.left) / r.width - 0.5) * 2 * 6; s.tz = 10; tilts.set(hit, s);
+          }
+          if (tilts.size && !tiltRaf) tiltRaf = requestAnimationFrame(step);
+          const mag = target && target.closest ? target.closest(MAG) : null;
+          if (mag !== magnet) release();
+          if (mag && !mag.disabled && !mag.closest('.modal-box, .pop-menu, .cmdk, .mobile-nav')) {
+            const r = mag.getBoundingClientRect();
+            const cx = r.left + r.width / 2 - (parseFloat(mag.style.getPropertyValue('--mg-x')) || 0), cy = r.top + r.height / 2 - (parseFloat(mag.style.getPropertyValue('--mg-y')) || 0);
+            mag.style.setProperty('--mg-x', `${((px - cx) * 0.2).toFixed(1)}px`); mag.style.setProperty('--mg-y', `${((py - cy) * 0.26).toFixed(1)}px`); magnet = mag;
+          }
+        };
+        const queue = () => { if (!queued) { queued = true; requestAnimationFrame(frame); } };
+        window.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; px = e.clientX; py = e.clientY; target = e.target; queue(); }, { passive: true });
+        document.documentElement.addEventListener('pointerleave', () => { target = null; queue(); });
+      })();
 
       // opening animation (once per visit; tap to skip; replay from the menu)
       function glassBoot(force) {
         if (!glassOn() || (!force && !motionOK())) return;
-        if (!force) { try { if (sessionStorage.getItem('ids_boot')) return; sessionStorage.setItem('ids_boot', '1'); } catch (e) { /* ignore */ } }
+        if (!force) { try { if (sessionStorage.getItem('ids_boot')) { if (!appLocked()) setTimeout(glassOpening, 150); return; } sessionStorage.setItem('ids_boot', '1'); } catch (e) { /* ignore */ } }
+        if (!appLocked()) setTimeout(() => { try { glassOpening(); } catch (e) { /* ignore */ } }, 1500);
         const old = document.getElementById('g-boot'); if (old) old.remove();
         const img = document.querySelector('.sidebar-brand .brand-mark img');
         const name = ((document.querySelector('.sidebar-brand .brand-name') || {}).textContent || 'Interior Dezign Studio').trim();
@@ -12207,7 +12403,7 @@
         }
         if (/^[1-9]$/.test(e.key)) {
           const items = [...document.querySelectorAll('#desktop-nav .nav-item')].filter(n => !n.classList.contains('hidden-role') && getComputedStyle(n).display !== 'none');
-          const n = items[Number(e.key) - 1]; if (n) { e.preventDefault(); n.click(); const v = [...document.querySelectorAll('.app-view')].find(x => x.style.display !== 'none'); if (v) v.style.animation = 'none'; }
+          const n = items[Number(e.key) - 1]; if (n) { e.preventDefault(); n.click(); if (!cine()) { const v = [...document.querySelectorAll('.app-view')].find(x => x.style.display !== 'none'); if (v) v.style.animation = 'none'; } }
         }
       });
 
@@ -17230,6 +17426,7 @@ This MOU is subject to Pune jurisdiction.`
         renderAll();
         document.body.classList.remove('nav-open');
         if (changed) scrollMainTop();
+        if (changed) { try { glassPageIn(0); } catch (err) { /* ignore */ } }
       }
 
       function renderAll() {

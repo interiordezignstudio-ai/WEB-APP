@@ -125,6 +125,21 @@ at 56–62. Don't add `backdrop-filter` to anything that stays on screen.
 
 ## Motion
 
+**Motion has three settings** (account menu → Motion):
+
+- **Cinematic** (default) reproduces the Glassy Dashboard v24 template's motion value for value:
+  - Opening: the panel lifts 26px over 1.1s, the menu rises from the left and its buttons slide in 50ms apart, then the white marker pops in with a spring.
+  - Changing page: the old cards sink 12px in 0.22s, then the new cards rise 48px with a 14° tilt over 0.95s, 70ms apart. Cards further down rise when you scroll to them.
+  - Titles rise word by word, 90ms apart.
+  - The white marker stretches like a drop for 680ms.
+  - Numbers roll for 2s, 70ms apart.
+  - The dock grows up to 1.5× within 150px of the pointer.
+  - Buttons spring-press to 0.95, drift toward the mouse and ripple (620ms).
+  - Tiles tilt up to 6° toward the mouse.
+  - Menus, search and messages spring in.
+- **Calm** follows the rules below: quick and quiet.
+- **Reduced** removes movement and keeps short fades.
+
 Rules follow Emil Kowalski's animation skills, which are installed in `.claude/skills`.
 
 **Easing tokens.** Use these only; never hand-type a curve.
