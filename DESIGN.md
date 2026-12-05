@@ -118,7 +118,7 @@ at 56–62. Don't add `backdrop-filter` to anything that stays on screen.
 - **Navigation:**
   - The sidebar is `--g-chrome` with white icons and text.
   - The open page has a **white pill** with dark text (`#141414`). It slides between pages.
-  - Folded, it is a dock: icons grow up to 1.42× near the pointer and their names show beside them.
+  - Folded, it is a dock: icons grow near the pointer (1.42× in Calm, 1.5× in Cinematic) and their names show beside them.
 - **Phone dock:** the same chrome. The active icon sits on a white circle.
 - **Windows (modals):** strong glass (`--g-panel-strong`), radius 24, scale and fade in at 260ms. On phones the title strip is solid.
 - **Menus and search:** about 94% opaque so their text reads over busy screens.
@@ -150,6 +150,8 @@ Rules follow Emil Kowalski's animation skills, which are installed in `.claude/s
 | `--ease-in-out` | `cubic-bezier(0.77, 0, 0.175, 1)` | Things moving on screen (the page marker) |
 | `--ease-drawer` | `cubic-bezier(0.32, 0.72, 0, 1)` | Phone sheets |
 
+**Calm mode**, element by element:
+
 | Element | Motion |
 | --- | --- |
 | Search (Ctrl K) | **None.** It's opened many times a day |
@@ -166,7 +168,7 @@ Rules follow Emil Kowalski's animation skills, which are installed in `.claude/s
 
 Only `transform` and `opacity` are animated. **Reduce motion**, set either in the menu or on the
 device, removes all movement but keeps 150ms fades on windows, menus, messages and page changes.
-Hover tilt and tap ripples were removed: they decorated things people touch constantly.
+In Calm, hover tilt and tap ripples are off, because they decorate things people touch constantly. Cinematic turns them on to match the template.
 
 ## Imagery and icons
 
