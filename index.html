@@ -11,7 +11,7 @@
         // one look for everyone: the Soft style
         var sk = 'soft'; localStorage.setItem('ids_skin', 'soft'); localStorage.setItem('ids_style', 'refined');
         document.documentElement.setAttribute('data-skin', 'soft');
-        if (localStorage.getItem('ids_glass') === 'on') { document.documentElement.setAttribute('data-glass', 'on'); document.documentElement.setAttribute('data-wall', localStorage.getItem('ids_wall') || 'aurora'); }
+        if (localStorage.getItem('ids_glass') === 'on') { var gr = document.documentElement; gr.setAttribute('data-glass', 'on'); gr.setAttribute('data-wall', localStorage.getItem('ids_wall') || 'studio'); gr.setAttribute('data-accent', localStorage.getItem('ids_accent') || 'coral'); gr.setAttribute('data-frost', localStorage.getItem('ids_frost') || '3'); gr.setAttribute('data-motion', localStorage.getItem('ids_motion') || 'full'); }
         if (localStorage.getItem('ids_navlabels') !== 'off') document.documentElement.setAttribute('data-navlabels', 'on');
         localStorage.removeItem('ids_session'); // sign-ins never outlive the app (password asked every time it opens)
         var ssn = null; try { ssn = sessionStorage.getItem('ids_session'); } catch (e2) { /* ignore */ }
@@ -4154,6 +4154,121 @@
     .pop-wall button[data-wall-set="mono"] { background: linear-gradient(135deg, #334155, #94A3B8); }
     .pop-wall button[data-wall-set="photo"] { background: var(--g-field, #eee); color: var(--text-main); font-size: 16px; border: 1px dashed var(--border-strong); }
     html:not([data-glass="on"]) .glass-only { display: none !important; }
+    /* =========================================================
+       GLASS STEP 2 — warm Studio wallpaper, accent colours that tint the glass, frost level,
+       magnifying dock, sliding page marker, rolling numbers, intro, motion switch.
+       ========================================================= */
+    /* frost level: panel see-through amount (cards) + blur on the chrome. Blur values are written out because Safari ignores var() there. */
+    html[data-glass="on"] { --g-alpha: .58; --g-alpha-d: .09; --g-panel: rgba(255, 255, 255, var(--g-alpha)); }
+    html[data-skin][data-glass="on"][data-theme="dark"] { --g-panel: rgba(255, 255, 255, var(--g-alpha-d)); }
+    html[data-glass="on"][data-frost="1"] { --g-alpha: .38; --g-alpha-d: .05; }
+    html[data-glass="on"][data-frost="2"] { --g-alpha: .48; --g-alpha-d: .07; }
+    html[data-glass="on"][data-frost="4"] { --g-alpha: .68; --g-alpha-d: .12; }
+    html[data-glass="on"][data-frost="5"] { --g-alpha: .80; --g-alpha-d: .16; }
+    html[data-glass="on"][data-frost="1"] :is(.sidebar, .mobile-nav, .modal-box, .pop-menu, .cmdk, .lead-pop, .rem-card, .lk-card, .toast-box) { -webkit-backdrop-filter: blur(8px) saturate(150%); backdrop-filter: blur(8px) saturate(150%); }
+    html[data-glass="on"][data-frost="2"] :is(.sidebar, .mobile-nav, .modal-box, .pop-menu, .cmdk, .lead-pop, .rem-card, .lk-card, .toast-box) { -webkit-backdrop-filter: blur(14px) saturate(155%); backdrop-filter: blur(14px) saturate(155%); }
+    html[data-glass="on"][data-frost="4"] :is(.sidebar, .mobile-nav, .modal-box, .pop-menu, .cmdk, .lead-pop, .rem-card, .lk-card, .toast-box) { -webkit-backdrop-filter: blur(30px) saturate(165%); backdrop-filter: blur(30px) saturate(165%); }
+    html[data-glass="on"][data-frost="5"] :is(.sidebar, .mobile-nav, .modal-box, .pop-menu, .cmdk, .lead-pop, .rem-card, .lk-card, .toast-box) { -webkit-backdrop-filter: blur(40px) saturate(170%); backdrop-filter: blur(40px) saturate(170%); }
+
+    /* Studio wallpaper: a warm room — soft window light, timber and plaster tones */
+    html[data-glass="on"][data-wall="studio"] { --wall-base: #D8CCBD; --wall-1: #F4CDAE; --wall-2: #B48466; --wall-3: #FBF1E4; }
+    html[data-skin][data-glass="on"][data-theme="dark"][data-wall="studio"] { --wall-base: #17110D; --wall-1: #7A4026; --wall-2: #3A271C; --wall-3: #9A6440; }
+    html[data-glass="on"][data-wall="studio"] #glass-wall::before { content: ""; position: absolute; inset: 0; z-index: 1; background:
+      radial-gradient(60% 50% at 18% 0%, rgba(255, 247, 233, .75), transparent 70%),
+      linear-gradient(180deg, transparent 62%, rgba(120, 78, 50, .18) 100%); }
+    html[data-skin][data-glass="on"][data-theme="dark"][data-wall="studio"] #glass-wall::before { background:
+      radial-gradient(55% 45% at 18% 0%, rgba(255, 170, 110, .22), transparent 70%),
+      linear-gradient(180deg, transparent 55%, rgba(0, 0, 0, .35) 100%); }
+    .pop-wall button[data-wall-set="studio"] { background: linear-gradient(160deg, #FBF1E4, #E7B894 45%, #8A5A3B); }
+
+    /* accent colours: buttons, active menu, focus ring — and a hint of it in the glass */
+    html[data-accent="coral"]  { --acc: #C2452D; --acc-h: #A93A25; --acc-b: #FF8F70; }
+    html[data-accent="teal"]   { --acc: #0F766E; --acc-h: #0B5F59; --acc-b: #5EEAD4; }
+    html[data-accent="violet"] { --acc: #6D28D9; --acc-h: #5B21B6; --acc-b: #C4B5FD; }
+    html[data-accent="blue"]   { --acc: #1D4ED8; --acc-h: #1E40AF; --acc-b: #93C5FD; }
+    html[data-accent="rose"]   { --acc: #BE123C; --acc-h: #9F1239; --acc-b: #FDA4AF; }
+    html[data-skin][data-glass="on"][data-accent] {
+      --teal: var(--acc); --teal-hover: var(--acc-h); --teal-ink: var(--acc); --teal-soft: color-mix(in srgb, var(--acc) 14%, transparent);
+      --accent-terracotta: var(--acc); --accent-terracotta-dark: var(--acc-h); --accent-terracotta-soft: color-mix(in srgb, var(--acc) 12%, transparent); --rule: var(--acc);
+    }
+    html[data-skin][data-glass="on"][data-theme="dark"][data-accent] {
+      --teal: var(--acc); --teal-hover: var(--acc-h); --teal-ink: var(--acc-b); --teal-soft: color-mix(in srgb, var(--acc-b) 16%, transparent);
+      --accent-terracotta: var(--acc-b); --accent-terracotta-dark: var(--acc-b); --accent-terracotta-soft: color-mix(in srgb, var(--acc-b) 14%, transparent); --rule: var(--acc-b);
+    }
+    @supports (color: color-mix(in srgb, red 50%, blue)) {
+      html[data-skin][data-glass="on"][data-accent] { --g-panel: color-mix(in srgb, var(--acc-b) 8%, rgba(255, 255, 255, var(--g-alpha))); --g-border: color-mix(in srgb, var(--acc-b) 18%, rgba(255, 255, 255, .7)); }
+      html[data-skin][data-glass="on"][data-theme="dark"][data-accent] { --g-panel: color-mix(in srgb, var(--acc-b) 5%, rgba(255, 255, 255, var(--g-alpha-d))); --g-border: color-mix(in srgb, var(--acc-b) 14%, rgba(255, 255, 255, .18)); }
+    }
+    html[data-skin][data-glass="on"][data-accent] :is(.btn-primary, .tb-new) { background: var(--acc) !important; border-color: var(--acc) !important; color: #fff !important; box-shadow: 0 8px 18px -10px var(--acc) !important; }
+    html[data-skin][data-glass="on"][data-accent] :is(.btn-primary, .tb-new):hover { background: var(--acc-h) !important; }
+    .pop-accent button { border-radius: 50% !important; width: 28px !important; height: 28px !important; }
+    .pop-accent button[data-accent-set="coral"]  { background: #E8643F; }
+    .pop-accent button[data-accent-set="teal"]   { background: #14B8A6; }
+    .pop-accent button[data-accent-set="violet"] { background: #8B5CF6; }
+    .pop-accent button[data-accent-set="blue"]   { background: #3B82F6; }
+    .pop-accent button[data-accent-set="rose"]   { background: #F43F5E; }
+    .pop-frost { display: flex; align-items: center; gap: 10px; padding: 2px 14px 8px; font-size: 12px; color: var(--text-muted); }
+    .pop-frost input { flex: 1; accent-color: var(--accent-terracotta); min-height: 32px; }
+
+    /* greeting: name in an italic serif */
+    .dw-name { font-style: normal; }
+    html[data-glass="on"] .dw-name { font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: 0; }
+
+    /* desktop dock: icons grow as the pointer passes, like a macOS dock */
+    @media (min-width: 768px) {
+      html[data-glass="on"]:not([data-navlabels="on"]) #desktop-nav .nav-item { transform: scale(var(--mag, 1)); margin-block: calc((var(--mag, 1) - 1) * 22px); transition: transform 140ms ease-out, margin 140ms ease-out; }
+      html[data-glass="on"]:not([data-navlabels="on"]) .sidebar { overflow: visible; }
+      /* sliding marker behind the open page */
+      html[data-glass="on"] #desktop-nav { position: relative; }
+      html[data-glass="on"] #desktop-nav .nav-item { z-index: 1; }
+      html[data-glass="on"] #desktop-nav.has-ind .nav-item.active { background: transparent !important; box-shadow: none !important; }
+      html[data-glass="on"] #g-ind { display: block; }
+    }
+    #g-ind { display: none; position: absolute; z-index: 0; border-radius: 999px; pointer-events: none; background: var(--acc, var(--teal)); box-shadow: 0 10px 22px -10px var(--acc, var(--teal)), inset 0 1px 0 rgba(255, 255, 255, .3);
+      transition: top 320ms cubic-bezier(.5, 1.5, .45, 1), height 320ms cubic-bezier(.5, 1.5, .45, 1), left 200ms, width 200ms; }
+    html[data-navlabels="on"] #g-ind { border-radius: 14px; }
+    #g-ind.no-anim { transition: none; }
+    html[data-glass="on"] #desktop-nav.has-ind .nav-item.active :is(.nav-ico, .nav-label) { color: #fff !important; }
+
+    /* rolling numbers */
+    .odo { display: inline-block; height: 1.12em; line-height: 1.12em; overflow: hidden; vertical-align: bottom; }
+    .odo-reel { display: flex; flex-direction: column; transform: translateY(calc(var(--d, 0) * -1.12em)); transition: transform 900ms cubic-bezier(.2, .9, .2, 1.04); }
+    .odo-reel > span { height: 1.12em; }
+
+    /* press ripple */
+    .g-rip { position: relative; overflow: hidden; }
+    .g-ripple { position: absolute; border-radius: 50%; pointer-events: none; background: currentColor; opacity: .22; transform: scale(0); animation: g-ripple 520ms ease-out forwards; }
+    @keyframes g-ripple { to { transform: scale(1); opacity: 0; } }
+    /* page change: quick fade (opacity only, so pinned bars inside a page don't jump) */
+    .g-enter { animation: g-fade 260ms ease-out; }
+    @keyframes g-fade { from { opacity: 0; } to { opacity: 1; } }
+    html[data-glass="on"] :is(.kpi-card, .hub-kpi) { transition: transform 180ms ease-out, box-shadow 180ms; }
+
+    /* intro */
+    html.locked body > div#g-boot#g-boot:not(#lock-screen) { visibility: visible !important; }
+    #g-boot { position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center; background: var(--wall-base, #D8CCBD); cursor: pointer; animation: g-boot-out 600ms ease-in 1500ms forwards; }
+    #g-boot::before { content: ""; position: absolute; inset: 0; background: radial-gradient(60% 50% at 50% 40%, color-mix(in srgb, var(--acc-b, #FF8F70) 35%, transparent), transparent 70%); animation: g-boot-glow 1.8s ease-out both; }
+    #g-boot .gb-in { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; color: var(--text-main); }
+    #g-boot .gb-logo { width: 84px; height: 84px; border-radius: 24px; overflow: hidden; display: grid; place-items: center; background: var(--g-panel-strong); border: 1px solid var(--g-border); box-shadow: var(--g-highlight), 0 20px 50px -20px rgba(0, 0, 0, .45); animation: g-boot-logo 900ms cubic-bezier(.2, .9, .25, 1.1) both; }
+    #g-boot .gb-logo img { width: 100%; height: 100%; object-fit: cover; }
+    #g-boot .gb-name { font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-size: 34px; line-height: 1.1; animation: g-boot-text 700ms ease-out 350ms both; }
+    #g-boot .gb-sub { font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: var(--text-muted); animation: g-boot-text 700ms ease-out 550ms both; }
+    #g-boot .gb-bar { width: 120px; height: 3px; border-radius: 3px; background: var(--g-field, rgba(0,0,0,.1)); overflow: hidden; animation: g-boot-text 500ms ease-out 600ms both; }
+    #g-boot .gb-bar i { display: block; height: 100%; background: var(--acc, #C2452D); transform-origin: left; animation: g-boot-bar 900ms ease-in-out 600ms both; }
+    @keyframes g-boot-logo { from { opacity: 0; transform: scale(.6) translateY(12px); filter: blur(10px); } to { opacity: 1; transform: none; filter: none; } }
+    @keyframes g-boot-text { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    @keyframes g-boot-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    @keyframes g-boot-glow { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: none; } }
+    @keyframes g-boot-out { to { opacity: 0; visibility: hidden; } }
+
+    /* motion: Reduced (menu setting) behaves like the phone's own reduce-motion setting */
+    html[data-glass="on"][data-motion="reduced"] #glass-wall i,
+    html[data-glass="on"][data-motion="reduced"] .modal-backdrop.open .modal-box { animation: none !important; }
+    html[data-glass="on"][data-motion="reduced"] :is(.gh-tile, .btn, .odo-reel, #g-ind, #desktop-nav .nav-item, .kpi-card, .hub-kpi) { transition: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      :is(.odo-reel, #g-ind, #desktop-nav .nav-item, .kpi-card, .hub-kpi) { transition: none !important; }
+      .g-enter, .g-ripple { animation: none !important; }
+    }
 </style>
 </head>
 <body>
@@ -4331,6 +4446,7 @@
               <div class="pop-theme" role="group" aria-label="Style"><button type="button" data-glass-set="off">Soft</button><button type="button" data-glass-set="on">✨ Glass</button></div>
               <div class="pop-title glass-only">Wallpaper</div>
               <div class="pop-wall glass-only" role="group" aria-label="Wallpaper">
+                <button type="button" data-wall-set="studio" title="Studio" aria-label="Studio wallpaper (warm room)"></button>
                 <button type="button" data-wall-set="aurora" title="Aurora" aria-label="Aurora wallpaper"></button>
                 <button type="button" data-wall-set="sunset" title="Sunset" aria-label="Sunset wallpaper"></button>
                 <button type="button" data-wall-set="forest" title="Forest" aria-label="Forest wallpaper"></button>
@@ -4338,6 +4454,18 @@
                 <button type="button" data-wall-set="photo" title="Your photo" aria-label="Use your own photo as wallpaper">＋</button>
                 <input type="file" id="wall-photo-input" accept="image/*" hidden>
               </div>
+              <div class="pop-title glass-only">Accent colour</div>
+              <div class="pop-wall pop-accent glass-only" role="group" aria-label="Accent colour">
+                <button type="button" data-accent-set="coral" title="Coral" aria-label="Coral accent"></button>
+                <button type="button" data-accent-set="teal" title="Teal" aria-label="Teal accent"></button>
+                <button type="button" data-accent-set="violet" title="Violet" aria-label="Violet accent"></button>
+                <button type="button" data-accent-set="blue" title="Blue" aria-label="Blue accent"></button>
+                <button type="button" data-accent-set="rose" title="Rose" aria-label="Rose accent"></button>
+              </div>
+              <div class="pop-title glass-only">Glass frost</div>
+              <label class="pop-frost glass-only"><span>Clear</span><input type="range" id="frost-range" min="1" max="5" step="1" value="3" aria-label="Glass frost"><span>Frosted</span></label>
+              <div class="pop-title glass-only">Motion</div>
+              <div class="pop-theme glass-only" role="group" aria-label="Motion"><button type="button" data-motion-set="full">Full</button><button type="button" data-motion-set="reduced">Reduced</button><button type="button" data-boot-replay title="Play the opening animation again">▶ Intro</button></div>
               <div class="pop-title nl-only">Left menu</div>
               <div class="pop-theme nl-only" role="group" aria-label="Left menu"><button type="button" data-navlabels-set="on">Icons + names</button><button type="button" data-navlabels-set="off">Icons only</button></div>
               <div class="pop-title">Switch team member</div>
@@ -7082,7 +7210,7 @@
           : [];
 
         // ---- header ----
-        document.getElementById('dash-welcome').textContent = `${greet}, ${firstName}`;
+        document.getElementById('dash-welcome').innerHTML = `${escapeHtml(greet)}, <em class="dw-name">${escapeHtml(firstName)}</em>`;
         const attnCount = dueLeads.length + meetingsToCheck.length + meetingsToday.length + lateTasks.length + (perms.canSeeFinance ? unpaidSent.length : 0) + awaitingApproval.length;
         const dateLabel = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
         document.getElementById('dash-scope-desc').textContent =
@@ -11666,10 +11794,16 @@
       const glassOn = () => document.documentElement.getAttribute('data-glass') === 'on';
       function applyGlass() {
         let on = false, wall = 'aurora', img = '';
-        try { on = localStorage.getItem('ids_glass') === 'on'; wall = localStorage.getItem('ids_wall') || 'aurora'; img = localStorage.getItem('ids_wall_img') || ''; } catch (e) { /* ignore */ }
-        if (wall === 'photo' && !img) wall = 'aurora';
+        let accent = 'coral', frost = '3', motion = 'full';
+        try { on = localStorage.getItem('ids_glass') === 'on'; wall = localStorage.getItem('ids_wall') || 'studio'; img = localStorage.getItem('ids_wall_img') || ''; accent = localStorage.getItem('ids_accent') || 'coral'; frost = localStorage.getItem('ids_frost') || '3'; motion = localStorage.getItem('ids_motion') || 'full'; } catch (e) { /* ignore */ }
+        if (wall === 'photo' && !img) wall = 'studio';
         const root = document.documentElement;
-        if (on) { root.setAttribute('data-glass', 'on'); root.setAttribute('data-wall', wall); } else { root.removeAttribute('data-glass'); root.removeAttribute('data-wall'); }
+        const ATTR = { 'data-glass': 'on', 'data-wall': wall, 'data-accent': accent, 'data-frost': frost, 'data-motion': motion };
+        Object.keys(ATTR).forEach(k => { if (on) root.setAttribute(k, ATTR[k]); else root.removeAttribute(k); });
+        document.querySelectorAll('[data-accent-set]').forEach(b => b.classList.toggle('on', on && b.dataset.accentSet === accent));
+        document.querySelectorAll('[data-motion-set]').forEach(b => b.classList.toggle('on', on && b.dataset.motionSet === motion));
+        const fr = document.getElementById('frost-range'); if (fr) fr.value = frost;
+        setTimeout(placeNavInd, 30);
         root.style.setProperty('--wall-img', img ? `url("${img}")` : 'none');
         document.querySelectorAll('[data-glass-set]').forEach(b => b.classList.toggle('on', b.dataset.glassSet === (on ? 'on' : 'off')));
         document.querySelectorAll('[data-wall-set]').forEach(b => b.classList.toggle('on', on && b.dataset.wallSet === wall));
@@ -11733,6 +11867,171 @@
       }
       setInterval(() => { const c = document.getElementById('gh-clock'); if (c && glassOn()) c.textContent = new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); }, 20000);
       setTimeout(applyGlass, 0);
+
+      // ===== Glass step 2: accent, frost, motion, dock, page marker, rolling numbers, intro, shortcuts =====
+      const motionOK = () => glassOn() && document.documentElement.getAttribute('data-motion') !== 'reduced' && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+      const fineHover = () => !!(window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches);
+      document.addEventListener('click', e => {
+        const a = e.target.closest('[data-accent-set]');
+        if (a) { try { localStorage.setItem('ids_accent', a.dataset.accentSet); } catch (err) { /* ignore */ } applyGlass(); return; }
+        const m = e.target.closest('[data-motion-set]');
+        if (m) { try { localStorage.setItem('ids_motion', m.dataset.motionSet); } catch (err) { /* ignore */ } applyGlass(); showToast(m.dataset.motionSet === 'reduced' ? 'Motion reduced' : 'Full motion'); return; }
+        if (e.target.closest('[data-boot-replay]')) { closeAllPops && closeAllPops(); glassBoot(true); }
+      });
+      document.addEventListener('input', e => {
+        if (e.target.id !== 'frost-range') return;
+        try { localStorage.setItem('ids_frost', e.target.value); } catch (err) { /* ignore */ }
+        document.documentElement.setAttribute('data-frost', e.target.value);
+      });
+      function closeAllPops() { document.querySelectorAll('.pop-menu.open').forEach(p => p.classList.remove('open')); }
+
+      // sliding marker behind the open page in the left menu (tablet / computer)
+      let indLast = null;
+      function placeNavInd(instant) {
+        const nav = document.getElementById('desktop-nav'); if (!nav) return;
+        let ind = document.getElementById('g-ind');
+        const act = nav.querySelector('.nav-item.active');
+        if (!glassOn() || !act || window.innerWidth < 768 || !act.offsetParent) { nav.classList.remove('has-ind'); if (ind) ind.style.opacity = '0'; indLast = null; return; }
+        if (!ind) { ind = document.createElement('span'); ind.id = 'g-ind'; ind.setAttribute('aria-hidden', 'true'); nav.insertBefore(ind, nav.firstChild); }
+        const nr = nav.getBoundingClientRect(), r = act.getBoundingClientRect();
+        const box = { top: r.top - nr.top + nav.scrollTop, left: r.left - nr.left + nav.scrollLeft, width: r.width, height: r.height };
+        const moving = indLast && Math.abs(indLast.top - box.top) > 2 && !instant && motionOK();
+        ind.classList.toggle('no-anim', !!instant || !motionOK() || !indLast);
+        ind.style.opacity = '1';
+        if (moving) {
+          // liquid: stretch to cover both places, then settle on the new one
+          const top = Math.min(indLast.top, box.top), bottom = Math.max(indLast.top + indLast.height, box.top + box.height);
+          Object.assign(ind.style, { top: top + 'px', height: (bottom - top) + 'px', left: box.left + 'px', width: box.width + 'px' });
+          clearTimeout(ind._t); ind._t = setTimeout(() => Object.assign(ind.style, { top: box.top + 'px', height: box.height + 'px' }), 170);
+        } else {
+          clearTimeout(ind._t);
+          Object.assign(ind.style, { top: box.top + 'px', height: box.height + 'px', left: box.left + 'px', width: box.width + 'px' });
+        }
+        nav.classList.add('has-ind');
+        indLast = box;
+      }
+      window.addEventListener('resize', () => placeNavInd(true));
+
+      // dock magnify (computer, icons-only menu)
+      let magRaf = 0, magY = null;
+      function magApply() {
+        magRaf = 0;
+        const nav = document.getElementById('desktop-nav'); if (!nav) return;
+        const items = [...nav.querySelectorAll('.nav-item')].filter(n => n.offsetParent);
+        const on = magY !== null && glassOn() && motionOK() && !document.documentElement.hasAttribute('data-navlabels') && window.innerWidth >= 768;
+        // measure first (without the current magnification), then write
+        const centres = items.map(n => { const r = n.getBoundingClientRect(); const m = parseFloat(n.style.getPropertyValue('--mag')) || 1; return r.top + r.height / 2 - (m - 1) * 0; });
+        items.forEach((n, i) => {
+          if (!on) { n.style.removeProperty('--mag'); return; }
+          const d = Math.abs(centres[i] - magY);
+          const k = Math.max(0, 1 - d / 120);
+          n.style.setProperty('--mag', (1 + 0.42 * Math.sin(k * Math.PI / 2)).toFixed(3));
+        });
+        const ind = document.getElementById('g-ind'); if (ind) { ind.classList.add('no-anim'); }
+        setTimeout(() => placeNavInd(true), 150);
+      }
+      document.addEventListener('mousemove', e => {
+        if (!glassOn()) return;
+        const inNav = e.target.closest && e.target.closest('#desktop-nav');
+        const ny = inNav ? e.clientY : null;
+        if (ny === magY) return;
+        magY = ny; if (!magRaf) magRaf = requestAnimationFrame(magApply);
+      }, { passive: true });
+
+      // rolling numbers on the home tiles
+      const odoSeen = {};
+      function odoHtml(text, from) {
+        const f = String(from || '').replace(/[^0-9]/g, '');
+        let di = f.length - String(text).replace(/[^0-9]/g, '').length;
+        return [...String(text)].map(ch => {
+          if (!/[0-9]/.test(ch)) return escapeHtml(ch);
+          const start = di >= 0 && f[di] !== undefined ? f[di] : '0'; di++;
+          return `<span class="odo"><span class="odo-reel" style="--d:${start}" data-to="${ch}">${'0123456789'.split('').map(x => `<span>${x}</span>`).join('')}</span></span>`;
+        }).join('');
+      }
+      function glassOdometers() {
+        if (!motionOK()) return;
+        document.querySelectorAll('#dash-kpis .kpi-card').forEach(card => {
+          const v = card.querySelector('.kpi-value'), l = card.querySelector('.kpi-label'); if (!v || !l) return;
+          const key = l.textContent.trim(), txt = v.textContent.trim();
+          if (odoSeen[key] === txt || !/[0-9]/.test(txt)) { odoSeen[key] = txt; return; }
+          const from = odoSeen[key] || ''; odoSeen[key] = txt;
+          v.setAttribute('aria-label', txt);
+          v.innerHTML = `<span aria-hidden="true">${odoHtml(txt, from)}</span>`;
+          requestAnimationFrame(() => requestAnimationFrame(() => v.querySelectorAll('.odo-reel').forEach(r => r.style.setProperty('--d', r.dataset.to))));
+        });
+      }
+
+      // page change fade
+      function glassPageIn() {
+        if (!motionOK()) return;
+        const v = [...document.querySelectorAll('.app-view')].find(x => x.style.display !== 'none' && x.offsetParent !== null);
+        if (!v) return;
+        v.classList.remove('g-enter'); void v.offsetWidth; v.classList.add('g-enter');
+        v.addEventListener('animationend', () => v.classList.remove('g-enter'), { once: true });
+      }
+
+      // 3D tilt on the home tiles (mouse only)
+      let tiltEl = null;
+      document.addEventListener('pointermove', e => {
+        if (e.pointerType !== 'mouse' || !motionOK() || !fineHover()) return;
+        const el = e.target.closest && e.target.closest('#dash-kpis .kpi-card, .hub-kpi, .gh-w');
+        if (tiltEl && tiltEl !== el) { tiltEl.style.transform = ''; tiltEl = null; }
+        if (!el) return;
+        tiltEl = el;
+        const r = el.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+        el.style.transform = `perspective(800px) rotateX(${(-y * 6).toFixed(2)}deg) rotateY(${(x * 6).toFixed(2)}deg) translateY(-2px)`;
+      }, { passive: true });
+      document.addEventListener('pointerleave', () => { if (tiltEl) { tiltEl.style.transform = ''; tiltEl = null; } });
+
+      // press ripple on buttons
+      document.addEventListener('pointerdown', e => {
+        if (!motionOK()) return;
+        const b = e.target.closest && e.target.closest('.btn, .gh-ico, .nav-item');
+        if (!b || b.disabled) return;
+        const r = b.getBoundingClientRect(); const size = Math.max(r.width, r.height) * 2.2;
+        const cs = getComputedStyle(b);
+        const added = cs.position === 'static' || cs.overflow === 'visible';
+        if (added) b.classList.add('g-rip');
+        const s = document.createElement('span'); s.className = 'g-ripple';
+        Object.assign(s.style, { width: size + 'px', height: size + 'px', left: (e.clientX - r.left - size / 2) + 'px', top: (e.clientY - r.top - size / 2) + 'px' });
+        b.appendChild(s);
+        setTimeout(() => { s.remove(); if (added && !b.querySelector('.g-ripple')) b.classList.remove('g-rip'); }, 560);
+      }, { passive: true });
+
+      // opening animation (once per visit; tap to skip; replay from the menu)
+      function glassBoot(force) {
+        if (!glassOn() || (!force && !motionOK())) return;
+        if (!force) { try { if (sessionStorage.getItem('ids_boot')) return; sessionStorage.setItem('ids_boot', '1'); } catch (e) { /* ignore */ } }
+        const old = document.getElementById('g-boot'); if (old) old.remove();
+        const img = document.querySelector('.sidebar-brand .brand-mark img');
+        const name = ((document.querySelector('.sidebar-brand .brand-name') || {}).textContent || 'Interior Dezign Studio').trim();
+        const d = document.createElement('div'); d.id = 'g-boot'; d.setAttribute('aria-hidden', 'true');
+        d.innerHTML = `<div class="gb-in"><div class="gb-logo">${img ? `<img src="${img.getAttribute('src')}" alt="">` : ''}</div><div class="gb-name">${escapeHtml(name)}</div><div class="gb-sub">Studio OS</div><div class="gb-bar"><i></i></div></div>`;
+        document.body.appendChild(d);
+        const done = () => d.remove();
+        d.addEventListener('click', done);
+        d.addEventListener('animationend', ev => { if (ev.target === d) done(); });
+        setTimeout(done, 2600);
+      }
+      setTimeout(() => glassBoot(false), 0);
+
+      // keyboard: [ opens or folds the left menu, 1–9 jump to a page
+      document.addEventListener('keydown', e => {
+        if (!glassOn() || e.ctrlKey || e.metaKey || e.altKey) return;
+        const el = e.target; if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+        if (document.querySelector('.modal-backdrop.open, .cmdk-backdrop.open, .pop-menu.open') || appLocked()) return;
+        if (e.key === '[') {
+          e.preventDefault();
+          const on = !document.documentElement.hasAttribute('data-navlabels');
+          try { localStorage.setItem('ids_navlabels', on ? 'on' : 'off'); } catch (err) { /* ignore */ }
+          applyNavLabels(); setTimeout(() => placeNavInd(true), 260); return;
+        }
+        if (/^[1-9]$/.test(e.key)) {
+          const items = [...document.querySelectorAll('#desktop-nav .nav-item')].filter(n => !n.classList.contains('hidden-role') && getComputedStyle(n).display !== 'none');
+          const n = items[Number(e.key) - 1]; if (n) { e.preventDefault(); n.click(); }
+        }
+      });
 
       // ===== Light / dark mode (remembered on this device) =====
       function themePref() { try { return localStorage.getItem('ids_theme') || 'light'; } catch (e) { return 'light'; } }
@@ -16752,6 +17051,7 @@ This MOU is subject to Pune jurisdiction.`
         renderAll();
         document.body.classList.remove('nav-open');
         if (changed) scrollMainTop();
+        if (changed) { try { glassPageIn(); } catch (err) { /* ignore */ } }
       }
 
       function renderAll() {
@@ -16764,9 +17064,10 @@ This MOU is subject to Pune jurisdiction.`
         try { ensureSite(); syncSiteRatesDatalist(); } catch (err) { /* module not ready yet */ }
         try { noteTabForBack(); } catch (err) { /* not ready yet */ }
         syncTopbarAndNavigation();
+        try { setTimeout(placeNavInd, 0); } catch (err) { /* not ready yet */ }
         syncBannerRemoveButton();
         setTimeout(() => { try { syncAppChrome(); } catch (err) { /* not ready yet */ } }, 0);
-        if (state.activeTab === 'dashboard') { renderDashboard(); try { renderInstallCard(); } catch (err) { /* not ready yet */ } }
+        if (state.activeTab === 'dashboard') { renderDashboard(); try { renderInstallCard(); } catch (err) { /* not ready yet */ } try { glassOdometers(); } catch (err) { /* not ready yet */ } }
         if (state.activeTab === 'leads') renderLeads();
         if (state.activeTab === 'clients') renderClients();
         syncBoqBackToClient();
