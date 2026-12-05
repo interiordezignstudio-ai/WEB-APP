@@ -11,6 +11,7 @@
         // one look for everyone: the Soft style
         var sk = 'soft'; localStorage.setItem('ids_skin', 'soft'); localStorage.setItem('ids_style', 'refined');
         document.documentElement.setAttribute('data-skin', 'soft');
+        if (localStorage.getItem('ids_glass') === 'on') { document.documentElement.setAttribute('data-glass', 'on'); document.documentElement.setAttribute('data-wall', localStorage.getItem('ids_wall') || 'aurora'); }
         if (localStorage.getItem('ids_navlabels') !== 'off') document.documentElement.setAttribute('data-navlabels', 'on');
         localStorage.removeItem('ids_session'); // sign-ins never outlive the app (password asked every time it opens)
         var ssn = null; try { ssn = sessionStorage.getItem('ids_session'); } catch (e2) { /* ignore */ }
@@ -3948,9 +3949,215 @@
     .rem-clear-all { border: 1px solid var(--border-strong); background: var(--bg-card); color: var(--text-main); border-radius: 99px; padding: 7px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; box-shadow: var(--shadow-sm); font-family: inherit; }
     .rem-clear-all b { margin-left: 4px; background: var(--bg-alabaster); border-radius: 99px; padding: 1px 7px; font-size: 11.5px; }
     .rem-clear-all:active { transform: scale(.97); }
+    /* =========================================================
+       GLASS STYLE — switched on in the account menu (Appearance → Glass).
+       Sits on top of the Soft style: only tokens and surfaces change, every screen keeps working.
+       ========================================================= */
+    html[data-glass="on"] {
+      /* design tokens */
+      --g-blur: 22px;
+      --g-sat: 160%;
+      --g-radius-card: 22px;
+      --g-radius-btn: 14px;
+      --g-radius-pill: 999px;
+      --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+      --fs-xs: 12px; --fs-sm: 14px; --fs-md: 16px; --fs-lg: 20px; --fs-xl: 28px; --fs-2xl: 40px;
+      --z-wall: -1; --z-chrome: 60; --z-sheet: 80; --z-modal: 90; --z-toast: 120;
+      --dur-fast: 200ms; --dur: 260ms; --ease-out: cubic-bezier(.2, .9, .25, 1.05);
+      --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      --font-display: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+
+      /* light glass */
+      --g-panel: rgba(255, 255, 255, 0.58);
+      --g-panel-strong: rgba(255, 255, 255, 0.82);
+      --g-border: rgba(255, 255, 255, 0.65);
+      --g-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      --g-shadow: 0 8px 32px rgba(40, 44, 90, 0.16);
+      --g-field: rgba(255, 255, 255, 0.62);
+      --g-field-border: rgba(30, 36, 80, 0.14);
+      --wall-base: #E9ECF8;
+      --wall-1: #A5B4FC; --wall-2: #99F6E4; --wall-3: #F5D0FE;
+
+      --shell: transparent;
+      --bg-alabaster: rgba(255, 255, 255, 0.35);
+      --bg-card: var(--g-panel);
+      --bg-sunken: rgba(255, 255, 255, 0.42);
+      --border-subtle: rgba(30, 36, 80, 0.10);
+      --border-strong: rgba(30, 36, 80, 0.18);
+      --text-main: #151A2D;
+      --text-muted: #474D66;
+      --text-light: #62687F;
+      --raise: var(--g-highlight), var(--g-shadow);
+      --raise-sm: 0 4px 14px rgba(40, 44, 90, 0.10);
+      --inset: inset 0 1px 3px rgba(30, 36, 80, 0.10);
+      --shadow-sm: 0 2px 8px rgba(40, 44, 90, 0.10);
+      --shadow-md: 0 24px 60px -20px rgba(40, 44, 90, 0.35);
+      --radius-lg: var(--g-radius-card); --radius-md: var(--g-radius-btn);
+    }
+    /* dark glass: white text at 92 / 72 / 58 % (58 % instead of 45 % so small muted text still passes WCAG AA) */
+    html[data-skin][data-glass="on"][data-theme="dark"] {
+      --g-panel: rgba(255, 255, 255, 0.09);
+      --g-panel-strong: rgba(22, 26, 52, 0.84);
+      --g-border: rgba(255, 255, 255, 0.18);
+      --g-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      --g-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+      --g-field: rgba(255, 255, 255, 0.08);
+      --g-field-border: rgba(255, 255, 255, 0.16);
+      --wall-base: #0B1030;
+      --wall-1: #4338CA; --wall-2: #0F766E; --wall-3: #7E22CE;
+
+      --shell: transparent;
+      --bg-alabaster: rgba(255, 255, 255, 0.05);
+      --bg-card: var(--g-panel);
+      --bg-sunken: rgba(255, 255, 255, 0.06);
+      --border-subtle: rgba(255, 255, 255, 0.12);
+      --border-strong: rgba(255, 255, 255, 0.20);
+      --text-main: rgba(255, 255, 255, 0.92);
+      --text-muted: rgba(255, 255, 255, 0.72);
+      --text-light: rgba(255, 255, 255, 0.58);
+      --teal: #0F766E; --teal-hover: #11857C; --teal-soft: rgba(45, 212, 191, 0.16); --teal-ink: #99F6E4;
+      --accent-terracotta: #5EEAD4; --accent-terracotta-dark: #99F6E4; --accent-terracotta-soft: rgba(45, 212, 191, 0.14);
+      --rule: #5EEAD4; --nav-ink: rgba(255, 255, 255, 0.9); --nav-muted: rgba(255, 255, 255, 0.6);
+      --raise: var(--g-highlight), var(--g-shadow);
+      --raise-sm: 0 4px 14px rgba(0, 0, 0, 0.25);
+      --inset: inset 0 1px 3px rgba(0, 0, 0, 0.3);
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 24px 60px -18px rgba(0, 0, 0, 0.6);
+    }
+    /* wallpapers (light / dark pairs) */
+    html[data-glass="on"][data-wall="sunset"] { --wall-base: #FBEFE9; --wall-1: #FDBA74; --wall-2: #F9A8D4; --wall-3: #C4B5FD; }
+    html[data-skin][data-glass="on"][data-theme="dark"][data-wall="sunset"] { --wall-base: #1A0B1E; --wall-1: #BE185D; --wall-2: #C2410C; --wall-3: #6D28D9; }
+    html[data-glass="on"][data-wall="forest"] { --wall-base: #EAF4EE; --wall-1: #86EFAC; --wall-2: #67E8F9; --wall-3: #BEF264; }
+    html[data-skin][data-glass="on"][data-theme="dark"][data-wall="forest"] { --wall-base: #06140F; --wall-1: #047857; --wall-2: #0E7490; --wall-3: #3F6212; }
+    html[data-glass="on"][data-wall="mono"] { --wall-base: #ECEDF0; --wall-1: #CBD5E1; --wall-2: #E2E8F0; --wall-3: #D4D4D8; }
+    html[data-skin][data-glass="on"][data-theme="dark"][data-wall="mono"] { --wall-base: #0C0D10; --wall-1: #334155; --wall-2: #1E293B; --wall-3: #3F3F46; }
+
+    /* wallpaper layer + slowly drifting colour blobs (only transform is animated) */
+    #glass-wall { display: none; }
+    html[data-glass="on"] #glass-wall { display: block; position: fixed; inset: 0; z-index: var(--z-wall); overflow: hidden; background: var(--wall-base); pointer-events: none; }
+    html[data-glass="on"] #glass-wall i { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; filter: blur(80px); opacity: .75; will-change: transform; }
+    html[data-glass="on"] #glass-wall i:nth-child(1) { background: var(--wall-1); top: -25vmax; left: -20vmax; animation: gw-a 38s ease-in-out infinite alternate; }
+    html[data-glass="on"] #glass-wall i:nth-child(2) { background: var(--wall-2); bottom: -30vmax; right: -20vmax; animation: gw-b 46s ease-in-out infinite alternate; }
+    html[data-glass="on"] #glass-wall i:nth-child(3) { background: var(--wall-3); top: 30%; left: 35%; width: 50vmax; height: 50vmax; opacity: .55; animation: gw-c 54s ease-in-out infinite alternate; }
+    html[data-glass="on"][data-wall="photo"] #glass-wall { background: var(--wall-base) var(--wall-img, none) center / cover no-repeat; }
+    html[data-glass="on"][data-wall="photo"] #glass-wall i { display: none; }
+    html[data-glass="on"][data-wall="photo"] #glass-wall::after { content: ""; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.18); }
+    html[data-skin][data-glass="on"][data-theme="dark"][data-wall="photo"] #glass-wall::after { background: rgba(6, 8, 20, 0.45); }
+    @keyframes gw-a { to { transform: translate3d(18vmax, 12vmax, 0) scale(1.15); } }
+    @keyframes gw-b { to { transform: translate3d(-16vmax, -14vmax, 0) scale(1.1); } }
+    @keyframes gw-c { to { transform: translate3d(-12vmax, 10vmax, 0) scale(.9); } }
+
+    html[data-glass="on"], html[data-glass="on"] body,
+    html[data-skin][data-glass="on"], html[data-skin][data-glass="on"] body,
+    html[data-skin][data-glass="on"][data-theme="dark"], html[data-skin][data-glass="on"][data-theme="dark"] body { background: transparent !important; font-family: var(--font-ui); }
+    html[data-glass="on"] { background: var(--wall-base) !important; }
+
+    /* glass surfaces. Blur only on the big pieces of chrome (it is costly on phones); cards are translucent. */
+    html[data-glass="on"] :is(.card, .kpi-card, .version-card, .install-card, .rem-card, .hub-kpi, .sb-card, .sel-card, .won-card, .pay-proj, .ld-section, .sr-room, .final-card) {
+      background: var(--g-panel) !important; border: 1px solid var(--g-border) !important; box-shadow: var(--g-highlight), var(--g-shadow) !important; border-radius: var(--g-radius-card);
+    }
+    html[data-glass="on"] .ld-section { border: 0 !important; box-shadow: none !important; background: transparent !important; }
+    html[data-glass="on"] :is(.sidebar, .mobile-nav, .modal-box, .pop-menu, .cmdk, .lead-pop, .rem-card, .lk-card, .toast-box) {
+      -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat));
+    }
+    html[data-glass="on"] :is(.modal-box, .pop-menu, .cmdk, .lead-pop) { background: var(--g-panel-strong) !important; border: 1px solid var(--g-border) !important; box-shadow: var(--g-highlight), var(--shadow-md) !important; }
+    html[data-glass="on"] .modal-box { border-radius: 24px; }
+    /* menus sit over busy content: almost solid so their text is easy to read */
+    html[data-skin][data-glass="on"] :is(.pop-menu, .cmdk) { background: rgba(250, 251, 255, 0.94) !important; }
+    html[data-skin][data-glass="on"][data-theme="dark"] :is(.pop-menu, .cmdk) { background: rgba(20, 24, 50, 0.93) !important; }
+    html[data-skin][data-glass="on"] .modal-backdrop .modal-box > .modal-header { background: transparent !important; }
+    @media (max-width: 767px) {
+      /* on phones the title strip stays on top while the window scrolls, so it needs to be solid */
+      html[data-skin][data-glass="on"] .modal-backdrop .modal-box > .modal-header { background: var(--g-header, rgba(248, 249, 255, 0.97)) !important; }
+      html[data-skin][data-glass="on"][data-theme="dark"] { --g-header: rgba(24, 28, 56, 0.97); }
+    }
+    /* top bar: search box, menu button and account button as glass pills */
+    html[data-skin][data-glass="on"] :is(.tb-search, .nav-toggle, .account-btn) { background: var(--g-field) !important; border: 1px solid var(--g-field-border) !important; color: var(--text-main) !important; box-shadow: var(--g-highlight) !important; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+    html[data-glass="on"] :is(.sidebar, .main-wrapper, .topbar) { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+    @media (min-width: 768px) {
+      html[data-glass="on"] .sidebar { background: var(--g-panel) !important; border: 1px solid var(--g-border) !important; box-shadow: var(--g-highlight), var(--g-shadow) !important; }
+    }
+    @media (max-width: 767px) {
+      html[data-glass="on"] .sidebar { background: var(--g-panel-strong) !important; }
+      html[data-glass="on"].scrolled .topbar { background: var(--g-panel-strong) !important; -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); }
+    }
+    /* bottom dock (phone): floating glass bar above the home indicator */
+    html[data-glass="on"] .mobile-nav {
+      left: 10px; right: 10px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); padding: 6px 6px; border-radius: 26px;
+      background: var(--g-panel-strong) !important; border: 1px solid var(--g-border) !important; box-shadow: var(--g-highlight), var(--g-shadow);
+    }
+    html[data-glass="on"] .mobile-nav-btn.active .mnav-ico { background: color-mix(in srgb, var(--accent-terracotta) 22%, transparent) !important; }
+    @media (max-width: 767px) { html[data-glass="on"] .content-area { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); } }
+
+    /* buttons, pills, fields */
+    html[data-glass="on"] .btn { border-radius: var(--g-radius-btn); transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast), box-shadow var(--dur-fast); }
+    html[data-glass="on"] .btn:active { transform: scale(.97); }
+    html[data-glass="on"] :is(.btn-outline, .chip, .lead-view-chip, .rem-clear-all, .lead-pop-x, .hub-tab, .cmdk-close, .rate-sync-toggle) { background: var(--g-field) !important; border-color: var(--g-field-border) !important; color: var(--text-main); }
+    html[data-glass="on"] :is(.chip, .lead-view-chip, .badge, .rem-clear-all) { border-radius: var(--g-radius-pill); }
+    html[data-glass="on"] :is(.chip.on, .lead-view-chip.on) { background: var(--text-main) !important; color: var(--wall-base) !important; }
+    html[data-glass="on"] :is(.input, .select, .textarea, .input-inline, .appx-text, .tb-search) { background-color: var(--g-field) !important; border: 1px solid var(--g-field-border) !important; color: var(--text-main) !important; border-radius: 12px; box-shadow: none !important; }
+    html[data-glass="on"] :is(.input, .select, .textarea, .input-inline):focus { border-color: var(--accent-terracotta) !important; }
+    html[data-glass="on"] select option { background: var(--wall-base); color: var(--text-main); }
+    html[data-glass="on"] :focus-visible { outline: 2px solid var(--accent-terracotta); outline-offset: 2px; }
+    html[data-glass="on"] table :is(th, td) { border-color: var(--border-subtle) !important; }
+    html[data-glass="on"] :is(thead th, .table-head) { background: var(--bg-sunken) !important; }
+    html[data-glass="on"] .page-title { font-weight: 700; letter-spacing: -0.025em; }
+    /* nav */
+    html[data-glass="on"] .nav-item.active { background: color-mix(in srgb, var(--accent-terracotta) 20%, transparent) !important; color: var(--text-main) !important; box-shadow: inset 0 0 0 1px var(--g-border) !important; }
+    html[data-glass="on"] .nav-item:hover { background: var(--g-field) !important; }
+
+    /* windows (modals) open with a quick scale + fade */
+    html[data-glass="on"] .modal-backdrop { background: rgba(8, 10, 30, 0.32); }
+    html[data-glass="on"] .modal-backdrop.open .modal-box { animation: g-pop var(--dur) var(--ease-out); }
+    @keyframes g-pop { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+
+    /* no backdrop-filter (older browsers): solid, more opaque panels so text stays readable */
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      html[data-glass="on"] { --g-panel: rgba(255, 255, 255, 0.86); --g-panel-strong: rgba(255, 255, 255, 0.96); }
+      html[data-skin][data-glass="on"][data-theme="dark"] { --g-panel: rgba(28, 32, 62, 0.92); --g-panel-strong: rgba(22, 26, 52, 0.97); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html[data-glass="on"] #glass-wall i { animation: none !important; }
+      html[data-glass="on"] .modal-backdrop.open .modal-box { animation: none !important; }
+      html[data-glass="on"] :is(.gh-tile, .btn) { transition: none !important; }
+    }
+
+    /* ---------- phone home screen: clock widget + app icons (glass style only) ---------- */
+    #glass-home { display: none; }
+    @media (max-width: 1023px) {
+      html[data-glass="on"] #glass-home { display: block; margin: 0 0 var(--sp-4); }
+    }
+    .gh-widgets { display: grid; grid-template-columns: 1.3fr 1fr; gap: var(--sp-3); margin-bottom: var(--sp-4); }
+    .gh-w { border-radius: var(--g-radius-card); padding: var(--sp-4); background: var(--g-panel); border: 1px solid var(--g-border); box-shadow: var(--g-highlight), var(--g-shadow); min-width: 0; }
+    .gh-clock { font-size: var(--fs-2xl); font-weight: 700; letter-spacing: -0.04em; line-height: 1; color: var(--text-main); font-variant-numeric: tabular-nums; }
+    .gh-date { margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--text-muted); }
+    .gh-stat { display: flex; flex-direction: column; gap: 2px; }
+    .gh-stat b { font-size: var(--fs-xl); line-height: 1.1; color: var(--text-main); }
+    .gh-stat small { font-size: var(--fs-xs); color: var(--text-muted); }
+    .gh-apps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-4) var(--sp-2); }
+    @media (min-width: 640px) { .gh-apps { grid-template-columns: repeat(6, minmax(0, 1fr)); } .gh-widgets { grid-template-columns: repeat(2, minmax(0, 280px)); } }
+    .gh-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; padding: 4px 0; cursor: pointer; color: var(--text-main); font: inherit; min-height: 44px; -webkit-tap-highlight-color: transparent; transition: transform var(--dur-fast) var(--ease-out); }
+    .gh-tile:active { transform: scale(.92); }
+    .gh-ico { width: 60px; height: 60px; max-width: 100%; aspect-ratio: 1; border-radius: 18px; display: grid; place-items: center; background: var(--g-panel); border: 1px solid var(--g-border); box-shadow: var(--g-highlight), 0 6px 18px rgba(0, 0, 0, 0.18); position: relative; overflow: hidden; }
+    .gh-ico::before { content: ""; position: absolute; inset: 0; background: var(--tile, linear-gradient(135deg, #6366F1, #14B8A6)); opacity: .9; }
+    .gh-ico svg { position: relative; width: 28px; height: 28px; color: #fff; stroke-width: 2; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .25)); }
+    .gh-tile span:last-child { font-size: 12px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-main); }
+    .gh-badge { position: absolute; top: 4px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: #EF4444; color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; z-index: 1; }
+
+    /* appearance picker in the account menu */
+    .pop-wall { display: flex; gap: 8px; flex-wrap: wrap; padding: 4px 12px 8px; }
+    .pop-wall button { width: 34px; height: 34px; border-radius: 10px; border: 2px solid transparent; cursor: pointer; padding: 0; }
+    .pop-wall button.on { border-color: var(--text-main); }
+    .pop-wall button[data-wall-set="aurora"] { background: linear-gradient(135deg, #4338CA, #0F766E 55%, #7E22CE); }
+    .pop-wall button[data-wall-set="sunset"] { background: linear-gradient(135deg, #BE185D, #F97316 55%, #6D28D9); }
+    .pop-wall button[data-wall-set="forest"] { background: linear-gradient(135deg, #047857, #0E7490 55%, #65A30D); }
+    .pop-wall button[data-wall-set="mono"] { background: linear-gradient(135deg, #334155, #94A3B8); }
+    .pop-wall button[data-wall-set="photo"] { background: var(--g-field, #eee); color: var(--text-main); font-size: 16px; border: 1px dashed var(--border-strong); }
+    html:not([data-glass="on"]) .glass-only { display: none !important; }
 </style>
 </head>
 <body>
+  <div id="glass-wall" aria-hidden="true"><i></i><i></i><i></i></div>
   <div id="app-splash" aria-hidden="true"><img src="icon-192.png" alt="" /><div>Interior Dezign Studio</div></div>
   <div id="ptr" aria-hidden="true"><span></span></div>
   <div id="lock-screen" role="dialog" aria-modal="true" aria-label="Sign in"><div class="lk-card" id="lock-card"></div></div>
@@ -4120,6 +4327,17 @@
               </div>
               <div class="pop-title">Appearance</div>
               <div class="pop-theme" role="group" aria-label="Light or dark mode"><button type="button" data-theme-set="light">☀️ Light</button><button type="button" data-theme-set="dark">🌙 Dark</button><button type="button" data-theme-set="auto">Auto</button></div>
+              <div class="pop-title">Style</div>
+              <div class="pop-theme" role="group" aria-label="Style"><button type="button" data-glass-set="off">Soft</button><button type="button" data-glass-set="on">✨ Glass</button></div>
+              <div class="pop-title glass-only">Wallpaper</div>
+              <div class="pop-wall glass-only" role="group" aria-label="Wallpaper">
+                <button type="button" data-wall-set="aurora" title="Aurora" aria-label="Aurora wallpaper"></button>
+                <button type="button" data-wall-set="sunset" title="Sunset" aria-label="Sunset wallpaper"></button>
+                <button type="button" data-wall-set="forest" title="Forest" aria-label="Forest wallpaper"></button>
+                <button type="button" data-wall-set="mono" title="Graphite" aria-label="Graphite wallpaper"></button>
+                <button type="button" data-wall-set="photo" title="Your photo" aria-label="Use your own photo as wallpaper">＋</button>
+                <input type="file" id="wall-photo-input" accept="image/*" hidden>
+              </div>
               <div class="pop-title nl-only">Left menu</div>
               <div class="pop-theme nl-only" role="group" aria-label="Left menu"><button type="button" data-navlabels-set="on">Icons + names</button><button type="button" data-navlabels-set="off">Icons only</button></div>
               <div class="pop-title">Switch team member</div>
@@ -4150,6 +4368,7 @@
             </div>
           </div>
 
+          <div id="glass-home" aria-label="Apps"></div>
           <div id="install-card"></div>
           <div class="kpi-grid home-kpis" id="dash-kpis"></div>
 
@@ -11434,6 +11653,87 @@
       });
       setTimeout(applyStyle, 0);
 
+
+      // ===== Glass style: wallpaper, account-menu switch and the phone home screen =====
+      const GLASS_TILES = {
+        dashboard: 'linear-gradient(135deg,#6366F1,#8B5CF6)', tasks: 'linear-gradient(135deg,#F59E0B,#EF4444)', leads: 'linear-gradient(135deg,#EC4899,#8B5CF6)',
+        clients: 'linear-gradient(135deg,#0EA5E9,#6366F1)', portfolio: 'linear-gradient(135deg,#F97316,#EC4899)', social: 'linear-gradient(135deg,#D946EF,#F43F5E)',
+        quickboq: 'linear-gradient(135deg,#22C55E,#14B8A6)', matcalc: 'linear-gradient(135deg,#84CC16,#16A34A)', catalog: 'linear-gradient(135deg,#A855F7,#6366F1)',
+        boq: 'linear-gradient(135deg,#14B8A6,#0EA5E9)', billing: 'linear-gradient(135deg,#3B82F6,#1D4ED8)', payments: 'linear-gradient(135deg,#10B981,#059669)',
+        quickpay: 'linear-gradient(135deg,#34D399,#0D9488)', attendance: 'linear-gradient(135deg,#F59E0B,#D97706)', team: 'linear-gradient(135deg,#64748B,#334155)',
+        backup: 'linear-gradient(135deg,#06B6D4,#3B82F6)', trash: 'linear-gradient(135deg,#94A3B8,#475569)'
+      };
+      const glassOn = () => document.documentElement.getAttribute('data-glass') === 'on';
+      function applyGlass() {
+        let on = false, wall = 'aurora', img = '';
+        try { on = localStorage.getItem('ids_glass') === 'on'; wall = localStorage.getItem('ids_wall') || 'aurora'; img = localStorage.getItem('ids_wall_img') || ''; } catch (e) { /* ignore */ }
+        if (wall === 'photo' && !img) wall = 'aurora';
+        const root = document.documentElement;
+        if (on) { root.setAttribute('data-glass', 'on'); root.setAttribute('data-wall', wall); } else { root.removeAttribute('data-glass'); root.removeAttribute('data-wall'); }
+        root.style.setProperty('--wall-img', img ? `url("${img}")` : 'none');
+        document.querySelectorAll('[data-glass-set]').forEach(b => b.classList.toggle('on', b.dataset.glassSet === (on ? 'on' : 'off')));
+        document.querySelectorAll('[data-wall-set]').forEach(b => b.classList.toggle('on', on && b.dataset.wallSet === wall));
+        const mc = document.querySelector('meta[name="theme-color"]');
+        if (mc && on) mc.setAttribute('content', getComputedStyle(root).getPropertyValue('--wall-base').trim() || '#0B1030');
+        renderGlassHome();
+      }
+      // a phone photo is shrunk to about 1600 px before it is kept on this device
+      function shrinkPhoto(file) {
+        return new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(file); const im = new Image();
+          im.onload = () => { const max = 1600, r = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * r); c.height = Math.round(im.height * r); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.8)); };
+          im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That file is not a picture this browser can open')); };
+          im.src = url;
+        });
+      }
+      document.addEventListener('click', e => {
+        const g = e.target.closest('[data-glass-set]');
+        if (g) { try { localStorage.setItem('ids_glass', g.dataset.glassSet === 'on' ? 'on' : 'off'); } catch (err) { /* ignore */ } applyGlass(); showToast(g.dataset.glassSet === 'on' ? 'Glass style on' : 'Soft style'); return; }
+        const w = e.target.closest('[data-wall-set]');
+        if (w) {
+          if (w.dataset.wallSet === 'photo') { document.getElementById('wall-photo-input').click(); return; }
+          try { localStorage.setItem('ids_wall', w.dataset.wallSet); } catch (err) { /* ignore */ } applyGlass(); return;
+        }
+        const t = e.target.closest('[data-gh-tab]');
+        if (t) {
+          if (t.dataset.ghTab === 'quickpay') { const q = document.getElementById('nav-quickpay'); if (q) q.click(); return; }
+          if (t.dataset.ghTab === 'trash') { const q = document.querySelector('.nav-item[data-open-trash]'); if (q) q.click(); return; }
+          const nav = document.querySelector(`.nav-item[data-tab="${t.dataset.ghTab}"]`); if (nav) nav.click();
+        }
+      });
+      document.addEventListener('change', async e => {
+        if (e.target.id !== 'wall-photo-input' || !e.target.files || !e.target.files[0]) return;
+        try {
+          const data = await shrinkPhoto(e.target.files[0]);
+          try { localStorage.setItem('ids_wall_img', data); localStorage.setItem('ids_wall', 'photo'); } catch (err) { showToast('That photo is too big to keep on this device — try a smaller one'); return; }
+          applyGlass(); showToast('Wallpaper set');
+        } catch (err) { showToast(err.message || 'Could not use that photo'); }
+        e.target.value = '';
+      });
+      function renderGlassHome() {
+        const box = document.getElementById('glass-home'); if (!box) return;
+        if (!glassOn()) { if (box.innerHTML) box.innerHTML = ''; return; }
+        const now = new Date();
+        let toCall = 0, tasksDue = 0;
+        try { toCall = getScopedLeads().filter(l => leadToCall(normalizeLead(l))).length; } catch (e) { /* not ready */ }
+        try { const me = getCurrentStaff(); const today = getDateOffset(0); tasksDue = (state.tasks || []).filter(t => !t.done && t.dueDate && t.dueDate <= today && (!t.assigneeEmail || t.assigneeEmail === me.email)).length; } catch (e) { /* not ready */ }
+        const tiles = [...document.querySelectorAll('.sidebar .nav-item')].filter(n => !n.classList.contains('hidden-role') && n.dataset.tab !== 'dashboard').map(n => {
+          const key = n.dataset.tab || (n.hasAttribute('data-quickpay') ? 'quickpay' : n.hasAttribute('data-open-trash') ? 'trash' : '');
+          if (!key) return '';
+          const ico = (n.querySelector('.nav-ico') || {}).innerHTML || '';
+          const name = n.dataset.short || (n.querySelector('.nav-label') || {}).textContent || key;
+          const badge = key === 'leads' && toCall ? toCall : key === 'tasks' && tasksDue ? tasksDue : 0;
+          return `<button type="button" class="gh-tile" data-gh-tab="${key}" aria-label="${escapeHtml(name)}${badge ? `, ${badge} waiting` : ''}"><span class="gh-ico" style="--tile:${GLASS_TILES[key] || GLASS_TILES.dashboard}">${ico}${badge ? `<span class="gh-badge" aria-hidden="true">${badge > 99 ? '99+' : badge}</span>` : ''}</span><span>${escapeHtml(name)}</span></button>`;
+        }).join('');
+        box.innerHTML = `<div class="gh-widgets">
+            <div class="gh-w"><div class="gh-clock" id="gh-clock">${now.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</div><div class="gh-date">${escapeHtml(now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }))}</div></div>
+            <div class="gh-w gh-stat"><b>${toCall}</b><small>lead${toCall === 1 ? '' : 's'} to call</small><b style="margin-top:6px;">${tasksDue}</b><small>task${tasksDue === 1 ? '' : 's'} due</small></div>
+          </div>
+          <div class="gh-apps" role="list">${tiles}</div>`;
+      }
+      setInterval(() => { const c = document.getElementById('gh-clock'); if (c && glassOn()) c.textContent = new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); }, 20000);
+      setTimeout(applyGlass, 0);
+
       // ===== Light / dark mode (remembered on this device) =====
       function themePref() { try { return localStorage.getItem('ids_theme') || 'light'; } catch (e) { return 'light'; } }
       function applyTheme() {
@@ -11443,6 +11743,7 @@
         document.documentElement.setAttribute('data-theme-pref', pref);
         document.querySelectorAll('[data-theme-set]').forEach(b => b.classList.toggle('on', b.dataset.themeSet === pref));
         const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.setAttribute('content', dark ? '#121010' : '#F7F4EF');
+        try { if (glassOn() && mc) mc.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--wall-base').trim()); } catch (e) { /* ignore */ }
       }
       document.addEventListener('click', e => {
         const b = e.target.closest('[data-theme-set]'); if (!b) return;
@@ -16454,6 +16755,7 @@ This MOU is subject to Pune jurisdiction.`
       }
 
       function renderAll() {
+        try { renderGlassHome(); } catch (err) { /* module not ready yet */ }
         try { applyTierSettings(); } catch (err) { /* module not ready yet */ }
         try { syncTradesDatalist(); } catch (err) { /* module not ready yet */ }
         try { if (migrateStudioAdmin()) commitState(); } catch (err) { /* module not ready yet */ }
