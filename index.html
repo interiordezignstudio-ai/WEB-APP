@@ -3943,6 +3943,11 @@
       .install-card .ic-x { grid-column: 3; grid-row: 1; margin: -6px -8px 0 0; }
       .install-card [data-install-app] { grid-column: 2 / 4; grid-row: 2; justify-self: start; }
     }
+    /* Clear all notifications */
+    .rem-clear-row { display: flex; justify-content: flex-end; pointer-events: auto; }
+    .rem-clear-all { border: 1px solid var(--border-strong); background: var(--bg-card); color: var(--text-main); border-radius: 99px; padding: 7px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; box-shadow: var(--shadow-sm); font-family: inherit; }
+    .rem-clear-all b { margin-left: 4px; background: var(--bg-alabaster); border-radius: 99px; padding: 1px 7px; font-size: 11.5px; }
+    .rem-clear-all:active { transform: scale(.97); }
 </style>
 </head>
 <body>
@@ -18130,6 +18135,7 @@ This MOU is subject to Pune jurisdiction.`
         box.classList.remove('lead-pop-in');
         void box.offsetWidth;
         box.classList.add('lead-pop-in');
+        try { renderReminders(); } catch (e) { /* not ready */ }
       }
 
       function closeLeadPop() {
@@ -18138,6 +18144,7 @@ This MOU is subject to Pune jurisdiction.`
         leadPopQueue = [];
         unseenLeadCount = 0;
         document.title = BASE_TITLE;
+        try { renderReminders(); } catch (e) { /* not ready */ }
       }
 
       function playLeadChime() {
@@ -19829,7 +19836,20 @@ This MOU is subject to Pune jurisdiction.`
               <button class="lead-pop-x" data-rem-close="${it.key}" aria-label="Close">✕</button></div>
             <div class="rem-actions">${actions}</div></div>`;
         }).join('') + (reminderQueue.length > 3 ? `<div class="rem-more">+ ${reminderQueue.length - 3} more reminders</div>` : '');
+        const popOpen = (() => { const lp = document.getElementById('lead-pop'); return Boolean(lp && !lp.hidden); })();
+        const total = reminderQueue.reduce((n, it) => n + (it.kind === 'summary' ? Math.max(1, (it.count || 0) + (it.tasks || 0)) : 1), 0) + (popOpen ? 1 : 0);
+        if (total > 1) box.insertAdjacentHTML('afterbegin', `<div class="rem-clear-row"><button type="button" class="rem-clear-all" data-rem-clear-all>✕ Clear all notifications <b>${total}</b></button></div>`);
       }
+      // close every reminder card and new-lead pop-up, and the app's notifications in the phone's notification bar
+      async function clearAllNotifications() {
+        reminderQueue = [];
+        renderReminders();
+        if (typeof closeLeadPop === 'function') closeLeadPop();
+        try { const reg = await getSwReg(); if (reg && reg.getNotifications) (await reg.getNotifications()).forEach(n => n.close()); } catch (e) { /* ignore */ }
+        try { if (navigator.clearAppBadge) navigator.clearAppBadge(); } catch (e) { /* ignore */ }
+        showToast('All notifications cleared');
+      }
+      document.addEventListener('click', e => { if (e.target.closest('[data-rem-clear-all]')) clearAllNotifications(); });
       function dropReminder(key) { reminderQueue = reminderQueue.filter(it => it.key !== key); renderReminders(); }
       function snoozeReminder(key, mins) {
         const r = readReminded(); r[key] = { snoozeUntil: Date.now() + mins * 60000 }; writeReminded(r);
