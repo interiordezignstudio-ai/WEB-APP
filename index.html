@@ -4472,6 +4472,10 @@
                       </select>
                       <input type="number" step="0.5" min="0" id="boq-exec-fee-val" data-fee-field="execFeeVal" class="tabular" style="width:74px; background:#1C1917; color:#FFF; border:1px solid #57534E; border-radius:6px; padding:3px 7px; font-size:12px; font-weight:700;" value="0" />
                     </div>
+                    <div id="boq-fees-combine-wrap" style="background:#292524; border:1px solid #44403C; border-radius:10px; padding:7px 11px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-height:38px;">
+                      <label style="display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:700; color:#F5D0FE; cursor:pointer;" title="The estimate and PDF show Design Fee and Site Execution Fee added together as one line"><input type="checkbox" id="boq-fees-combine" style="width:15px; height:15px; accent-color:#E9A6F5;" /> Combine both fees as one line</label>
+                      <input type="text" id="boq-fees-combine-label" maxlength="60" placeholder="Design &amp; Site Execution Fee" title="Name of the combined fee on the estimate" style="display:none; width:210px; max-width:100%; background:#1C1917; color:#FFF; border:1px solid #57534E; border-radius:6px; padding:3px 7px; font-size:12px; font-weight:600;" />
+                    </div>
                     <div style="background:#292524; border:1px solid #44403C; border-radius:10px; padding:7px 11px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                       <span style="font-size:11.5px; font-weight:700; color:#FDE68A;">Discount:</span>
                       <select id="boq-discount-type" data-fee-field="discountType" style="background:#1C1917; color:#FFF; border:1px solid #57534E; border-radius:6px; padding:3px 6px; font-size:11.5px;">
@@ -4514,10 +4518,10 @@
                     <div style="font-size:14px; font-weight:700; color:#6EE7B7;" id="boq-sum-lab">₹0</div>
                   </div>
                   <div>
-                    <div style="font-size:11px; color:#EFCDB8;">Design Fee</div>
+                    <div style="font-size:11px; color:#EFCDB8;" id="boq-sum-design-fee-label">Design Fee</div>
                     <div style="font-size:14px; font-weight:700; color:#EFCDB8;" id="boq-sum-design-fee">₹0</div>
                   </div>
-                  <div>
+                  <div id="boq-sum-exec-fee-wrap">
                     <div style="font-size:11px; color:#A7F3D0;">Site Execution Fee</div>
                     <div style="font-size:14px; font-weight:700; color:#A7F3D0;" id="boq-sum-exec-fee">₹0</div>
                   </div>
@@ -9010,6 +9014,8 @@
           targetVer.designFeeVal = Number(srcVer.designFeeVal) || 0;
           targetVer.execFeeType = srcVer.execFeeType || 'pct';
           targetVer.execFeeVal = Number(srcVer.execFeeVal) || 0;
+          targetVer.feesCombined = Boolean(srcVer.feesCombined);
+          targetVer.feesCombinedLabel = srcVer.feesCombinedLabel || '';
           targetVer.discountType = srcVer.discountType === 'fixed' ? 'fixed' : 'pct';
           targetVer.discountVal = Number(srcVer.discountVal) || 0;
           targetVer.discountShow = srcVer.discountShow !== false;
@@ -9087,6 +9093,32 @@
           matRate,
           labRate
         };
+      }
+
+      // Design Fee + Site Execution Fee can be shown as one combined line on the estimate
+      function feesCombinedOn(ver) { return Boolean(ver && ver.feesCombined); }
+      function combinedFeeLabel(ver) { return String((ver && ver.feesCombinedLabel) || '').trim() || 'Design & Site Execution Fee'; }
+      // [label, amount] fee lines to print for an estimate option
+      function feeLines(ver, sm, withPct) {
+        const pctOf = t => (t || 'pct') !== 'fixed';
+        const n = v => Number((Number(v) || 0).toFixed(2));
+        if (feesCombinedOn(ver)) {
+          const tot = (sm.designFee || 0) + (sm.execFee || 0);
+          if (!(tot > 0)) return [];
+          const tag = withPct && pctOf(ver.designFeeType) && pctOf(ver.execFeeType) ? ` (${n(n(ver.designFeeVal) + n(ver.execFeeVal))}%)` : '';
+          return [[combinedFeeLabel(ver) + tag, tot]];
+        }
+        const out = [];
+        if (sm.designFee > 0) out.push([`Design Fee${withPct && pctOf(ver.designFeeType) ? ` (${n(ver.designFeeVal)}%)` : ''}`, sm.designFee]);
+        if (sm.execFee > 0) out.push([`Site Execution Fee${withPct && pctOf(ver.execFeeType) ? ` (${n(ver.execFeeVal)}%)` : ''}`, sm.execFee]);
+        return out;
+      }
+      // rows for the A / B / C comparison: [label, key => amount]
+      function feeCompareRows(boq, sums) {
+        const v = boq.versions.A;
+        const any = f => ['A', 'B', 'C'].some(k => f(sums[k]) > 0);
+        if (feesCombinedOn(v)) return any(x => x.designFee + x.execFee) ? [[combinedFeeLabel(v), k => sums[k].designFee + sums[k].execFee]] : [];
+        return [any(x => x.designFee) ? ['Design Fee', k => sums[k].designFee] : null, any(x => x.execFee) ? ['Site Execution Fee', k => sums[k].execFee] : null].filter(Boolean);
       }
 
       function computeVersionSummary(verObj) {
@@ -9327,6 +9359,11 @@
         if (dValEl && document.activeElement !== dValEl) dValEl.value = activeVer.designFeeVal ?? 0;
         if (eTypeEl) eTypeEl.value = activeVer.execFeeType || 'pct';
         if (eValEl && document.activeElement !== eValEl) eValEl.value = activeVer.execFeeVal ?? 0;
+        const fcOn = feesCombinedOn(activeVer);
+        { const cb = document.getElementById('boq-fees-combine'); if (cb) cb.checked = fcOn;
+          const lb = document.getElementById('boq-fees-combine-label'); if (lb) { lb.style.display = fcOn ? '' : 'none'; if (document.activeElement !== lb) lb.value = activeVer.feesCombinedLabel || ''; }
+          const dl = document.getElementById('boq-sum-design-fee-label'); if (dl) dl.textContent = fcOn ? combinedFeeLabel(activeVer) : 'Design Fee';
+          const ew = document.getElementById('boq-sum-exec-fee-wrap'); if (ew) ew.style.display = fcOn ? 'none' : ''; }
         const kTypeEl = document.getElementById('boq-discount-type'); if (kTypeEl) kTypeEl.value = activeVer.discountType === 'fixed' ? 'fixed' : 'pct';
         const kOnEl = document.getElementById('boq-discount-on'); if (kOnEl) kOnEl.value = activeVer.discountOn === 'work' ? 'work' : 'total';
         const kValEl = document.getElementById('boq-discount-val'); if (kValEl && document.activeElement !== kValEl) kValEl.value = activeVer.discountVal ?? 0;
@@ -9356,7 +9393,7 @@
           if (subEl) subEl.textContent = formatINR(summary.subtotal);
           if (matEl) matEl.textContent = formatINR(summary.materialTotal);
           if (labEl) labEl.textContent = formatINR(summary.labourTotal);
-          if (designFeeEl) designFeeEl.textContent = formatINR(summary.designFee);
+          if (designFeeEl) designFeeEl.textContent = formatINR(fcOn ? summary.designFee + summary.execFee : summary.designFee);
           if (execFeeEl) execFeeEl.textContent = formatINR(summary.execFee);
           if (taxableEl) taxableEl.textContent = formatINR(summary.taxableTotal);
           if (cgstEl) cgstEl.textContent = formatINR(summary.cgst);
@@ -15277,25 +15314,15 @@ This MOU is subject to Pune jurisdiction.`
                 });
                 curY += 8.5;
 
-                if (sums.A.designFee > 0 || sums.B.designFee > 0 || sums.C.designFee > 0) {
+                feeCompareRows(boq, sums).forEach(([lab, amt]) => {
                   drawRoundRect(MARGIN_MM, curY, CONTENT_W_MM, 8.5, 0, '#FFFFFF', '#D6D3D1');
-                  drawText('Design Fee', MARGIN_MM + 2.5, curY + 2.5, { font: 'bold', sizePt: 8.2 });
+                  drawText(lab, MARGIN_MM + 2.5, curY + 2.5, { font: 'bold', sizePt: 8.2 });
                   ['A', 'B', 'C'].forEach((k, idx) => {
                     const rx = MARGIN_MM + colW[0] + colW[1] * (idx + 1) - 2.5;
-                    drawText(formatINR(sums[k].designFee), rx, curY + 2.5, { sizePt: 8.2, align: 'right' });
+                    drawText(formatINR(amt(k)), rx, curY + 2.5, { sizePt: 8.2, align: 'right' });
                   });
                   curY += 8.5;
-                }
-
-                if (sums.A.execFee > 0 || sums.B.execFee > 0 || sums.C.execFee > 0) {
-                  drawRoundRect(MARGIN_MM, curY, CONTENT_W_MM, 8.5, 0, '#FFFFFF', '#D6D3D1');
-                  drawText('Site Execution Fee', MARGIN_MM + 2.5, curY + 2.5, { font: 'bold', sizePt: 8.2 });
-                  ['A', 'B', 'C'].forEach((k, idx) => {
-                    const rx = MARGIN_MM + colW[0] + colW[1] * (idx + 1) - 2.5;
-                    drawText(formatINR(sums[k].execFee), rx, curY + 2.5, { sizePt: 8.2, align: 'right' });
-                  });
-                  curY += 8.5;
-                }
+                });
 
                 if (sums.A.discountShown || sums.B.discountShown || sums.C.discountShown) {
                   drawRoundRect(MARGIN_MM, curY, CONTENT_W_MM, 8.5, 0, '#FFFFFF', '#D6D3D1');
@@ -15483,19 +15510,11 @@ This MOU is subject to Pune jurisdiction.`
                 drawText(formatINR(summary.subtotal), tableRight, sumLineY, { font: 'bold', sizePt: 8.6, color: '#1C1917', align: 'right' });
                 sumLineY += 4.4;
 
-                if (summary.designFee > 0) {
-                  const dTag = activeVer.designFeeType === 'fixed' ? 'Design Fee: ' : `Design Fee (${activeVer.designFeeVal || 0}%): `;
-                  drawText(dTag, tableRight - 26, sumLineY, { sizePt: 8.4, color: '#1C1917', align: 'right' });
-                  drawText(formatINR(summary.designFee), tableRight, sumLineY, { font: 'bold', sizePt: 8.4, color: '#1C1917', align: 'right' });
+                feeLines(activeVer, summary, true).forEach(([lab, amt]) => {
+                  drawText(`${lab}: `, tableRight - 26, sumLineY, { sizePt: 8.4, color: '#1C1917', align: 'right' });
+                  drawText(formatINR(amt), tableRight, sumLineY, { font: 'bold', sizePt: 8.4, color: '#1C1917', align: 'right' });
                   sumLineY += 4.4;
-                }
-
-                if (summary.execFee > 0) {
-                  const eTag = activeVer.execFeeType === 'fixed' ? 'Site Execution Fee: ' : `Site Execution Fee (${activeVer.execFeeVal || 0}%): `;
-                  drawText(eTag, tableRight - 26, sumLineY, { sizePt: 8.4, color: '#1C1917', align: 'right' });
-                  drawText(formatINR(summary.execFee), tableRight, sumLineY, { font: 'bold', sizePt: 8.4, color: '#1C1917', align: 'right' });
-                  sumLineY += 4.4;
-                }
+                });
 
                 if (summary.discountShown) {
                   drawText(`${summary.discountLabel}: `, tableRight - 26, sumLineY, { sizePt: 8.4, color: '#0F7457', align: 'right' });
@@ -16117,8 +16136,7 @@ This MOU is subject to Pune jurisdiction.`
           <div style="margin-top:20px; display:flex; justify-content:flex-end; align-items:flex-end; flex-wrap:wrap; gap:16px; border-top:1px solid #D6D3D1; padding-top:14px;">
             <div style="text-align:right; font-size:13.5px; line-height:1.6;">
               <div>BOQ Work Sub-Total: <strong>${formatINR(summary.subtotal)}</strong></div>
-              ${summary.designFee > 0 ? `<div>Design Fee${activeVer.designFeeType === 'fixed' ? '' : ` (${activeVer.designFeeVal || 0}%)`}: <strong>${formatINR(summary.designFee)}</strong></div>` : ''}
-              ${summary.execFee > 0 ? `<div>Site Execution Fee${activeVer.execFeeType === 'fixed' ? '' : ` (${activeVer.execFeeVal || 0}%)`}: <strong>${formatINR(summary.execFee)}</strong></div>` : ''}
+              ${feeLines(activeVer, summary, true).map(([lab, amt]) => `<div>${escapeHtml(lab)}: <strong>${formatINR(amt)}</strong></div>`).join('')}
               ${summary.discountShown ? `<div style="color:#0F7457;">${escapeHtml(summary.discountLabel)}: <strong>− ${formatINR(summary.discount)}</strong></div>` : ''}
               ${(summary.designFee > 0 || summary.execFee > 0 || summary.discountShown) ? `<div>Total Before GST: <strong>${formatINR(summary.taxableTotal)}</strong></div>` : ''}
               ${activeVer.includeGst && summary.gstBasis === 'material' ? `<div style="font-size:12.5px; color:#57534E;">GST charged on material value: <strong style="color:#1C1917;">${formatINR(summary.gstBase)}</strong></div>` : ''}
@@ -16201,22 +16219,14 @@ This MOU is subject to Pune jurisdiction.`
                 <td class="right"><strong>${formatINR(sums.B.subtotal)}</strong></td>
                 <td class="right"><strong>${formatINR(sums.C.subtotal)}</strong></td>
               </tr>
-              ${(sums.A.designFee > 0 || sums.B.designFee > 0 || sums.C.designFee > 0) ? `
+              ${feeCompareRows(boq, sums).map(([lab, amt]) => `
                 <tr>
-                  <td><strong>Design Fee</strong></td>
-                  <td class="right">${formatINR(sums.A.designFee)}</td>
-                  <td class="right">${formatINR(sums.B.designFee)}</td>
-                  <td class="right">${formatINR(sums.C.designFee)}</td>
+                  <td><strong>${escapeHtml(lab)}</strong></td>
+                  <td class="right">${formatINR(amt('A'))}</td>
+                  <td class="right">${formatINR(amt('B'))}</td>
+                  <td class="right">${formatINR(amt('C'))}</td>
                 </tr>
-              ` : ''}
-              ${(sums.A.execFee > 0 || sums.B.execFee > 0 || sums.C.execFee > 0) ? `
-                <tr>
-                  <td><strong>Site Execution Fee</strong></td>
-                  <td class="right">${formatINR(sums.A.execFee)}</td>
-                  <td class="right">${formatINR(sums.B.execFee)}</td>
-                  <td class="right">${formatINR(sums.C.execFee)}</td>
-                </tr>
-              ` : ''}
+              `).join('')}
               ${(sums.A.discountShown || sums.B.discountShown || sums.C.discountShown) ? `
                 <tr>
                   <td><strong style="color:#0F7457;">Discount</strong></td>
@@ -24188,6 +24198,17 @@ This MOU is subject to Pune jurisdiction.`
             const footerLbl = document.getElementById('boq-footer-ver-label');
             if (footerLbl) footerLbl.textContent = `${e.target.value || 'Option ' + boq.activeVersion} — Financial Summary`;
           }
+          return;
+        }
+
+        // Design Fee & Site Execution Fee shown as one line
+        if (e.target.id === 'boq-fees-combine' || e.target.id === 'boq-fees-combine-label') {
+          const boq = ensureBoqForClient(state.activeBoqClientId);
+          const activeVer = getActiveVersionObj(boq);
+          if (e.target.id === 'boq-fees-combine') activeVer.feesCombined = e.target.checked; else activeVer.feesCombinedLabel = e.target.value;
+          syncAllThreeOptionsFrom(boq, boq.activeVersion);
+          commitState();
+          updateBoqTotalsDisplay(boq);
           return;
         }
 
