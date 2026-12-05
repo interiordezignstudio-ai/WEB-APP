@@ -5,12 +5,8 @@ owner and staff on phones, iPads and laptops, sometimes shown to clients.
 **Feeling:** warm, calm, premium, like a well-lit finished interior. Speed and
 legibility come before decoration.
 
-Two styles share one set of screens. They are chosen in the account menu:
+The app has one look: **Glass** (the IDZ UI look). The Soft/Glass switch was removed from the account menu, and everyone sees Glass. Soft's rules still sit underneath it in the code.
 
-| Style | When | Character |
-| --- | --- | --- |
-| **Glass** (default) | Everyday | The **IDZ UI** look: calm, Apple-like neutral glass over a painted room, a light sidebar, one quiet accent |
-| **Soft** | Low-power phones, printing | Opaque warm cards, teal actions |
 
 The Glass style follows the IDZ UI kit (`design-kit/IDZ-UI-MASTER.md`, with `idz-ui.css`, `idz-ui.js` and `starter.html`).
 Its values are copied into `index.html` as `--idz-*` tokens in the "IDZ UI" block.
