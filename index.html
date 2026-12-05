@@ -17237,10 +17237,15 @@ This MOU is subject to Pune jurisdiction.`
         await getCloudToken(true);
         const folderId = await ensureDriveFolder();
         const title = `${c.name} — project money (${(state.studioProfile || {}).name || 'Studio'})`;
-        const sheet = await gApi(SHEETS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ properties: { title, locale: 'en_IN' }, sheets: [{ properties: { sheetId: 1, title: PS_TAB, gridProperties: { frozenRowCount: 1 } } }, { properties: { sheetId: 2, title: PS_SUM } }] }) });
+        const makeSheet = props => gApi(SHEETS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ properties: Object.assign({ title }, props), sheets: [{ properties: { sheetId: 1, title: PS_TAB, gridProperties: { frozenRowCount: 1 } } }, { properties: { sheetId: 2, title: PS_SUM } }] }) });
+        let sheet;
+        // day-month-year dates and Indian time; if Google turns those settings down, make the sheet without them
+        try { sheet = await makeSheet({ locale: 'en_GB', timeZone: 'Asia/Kolkata' }); }
+        catch (err) { if (err.code !== 400) throw err; sheet = await makeSheet({}); }
         const id = sheet.spreadsheetId;
         try {
-          const money = { numberFormat: { type: 'NUMBER', pattern: '[$₹]#,##0' } };
+          // Indian grouping: ₹1,70,628 and ₹12,34,567
+          const money = { numberFormat: { type: 'NUMBER', pattern: '[>=10000000]"₹"##\\,##\\,##\\,##0;[>=100000]"₹"##\\,##\\,##0;"₹"##,##0' } };
           await gApi(`${SHEETS}/${encodeURIComponent(id)}:batchUpdate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requests: [
             { repeatCell: { range: { sheetId: 1, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true }, backgroundColor: { red: 0.97, green: 0.96, blue: 0.94 } } }, fields: 'userEnteredFormat(textFormat,backgroundColor)' } },
             { repeatCell: { range: { sheetId: 1, startColumnIndex: 8, endColumnIndex: 11 }, cell: { userEnteredFormat: money }, fields: 'userEnteredFormat.numberFormat' } },
