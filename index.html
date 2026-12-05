@@ -4664,6 +4664,115 @@
     html[data-skin][data-glass="on"][data-accent] .badge-amber { background: color-mix(in srgb, var(--idz-wait) 12%, transparent) !important; color: var(--idz-waitt) !important; border-color: transparent !important; }
     html[data-skin][data-glass="on"][data-accent] .badge-rose { background: color-mix(in srgb, var(--idz-bad) 11%, transparent) !important; color: var(--idz-badt) !important; border-color: transparent !important; }
     html[data-skin][data-glass="on"][data-accent] .badge-emerald { background: color-mix(in srgb, var(--idz-ok) 11%, transparent) !important; color: var(--idz-okt) !important; border-color: transparent !important; }
+    /* =========================================================
+       IDZ UI ARTIFACT — the exact look of the "Interior Dezign Studio OS" artifact:
+       stat cards, row lists with round WhatsApp / Call, plain sidebar, phone dock with + in the middle.
+       ========================================================= */
+    html[data-skin][data-glass="on"][data-accent] { --font-ui: "Inter", system-ui, sans-serif; }
+    html[data-glass="on"] body, html[data-glass="on"] :is(button, input, select, textarea) { font-family: "Inter", system-ui, sans-serif; }
+
+    /* --- Home: four stat cards --- */
+    html[data-glass="on"] #dash-kpis.ax-stats, html[data-skin="soft"][data-glass="on"] #dash-kpis.ax-stats {
+      display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px !important; padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important;
+    }
+    html[data-skin][data-glass="on"][data-accent] #dash-kpis .ax-stat {
+      display: flex !important; flex-direction: column; gap: 0; text-align: left; padding: 22px !important; border-radius: 30px !important;
+      background: var(--idz-card) !important; border: 1px solid var(--idz-edge) !important; box-shadow: var(--idz-sh) !important; min-height: 0; color: var(--idz-tm);
+    }
+    html[data-glass="on"] #dash-kpis .ax-stat::before, html[data-glass="on"] #dash-kpis .ax-stat::after { display: none !important; }
+    html[data-glass="on"] #dash-kpis .ax-stat:hover { transform: none; }
+    html[data-glass="on"] .ax-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+    html[data-glass="on"] .ax-tile { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--idz-tilebg); color: var(--idz-tileink); flex: none; }
+    html[data-glass="on"] .ax-tile svg { width: 24px; height: 24px; }
+    html[data-glass="on"] .ax-go { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--idz-tl); transition: transform .25s var(--ease-out), color .2s; }
+    html[data-glass="on"] .ax-go svg { width: 20px; height: 20px; }
+    @media (hover: hover) { html[data-glass="on"] .ax-stat:hover .ax-go { transform: translate(2px, -2px); color: var(--link); } }
+    html[data-skin][data-glass="on"] #dash-kpis .ax-stat .kpi-label { font-size: 14px !important; font-weight: 500 !important; color: var(--idz-tmu) !important; text-transform: none !important; letter-spacing: 0 !important; margin: 0 !important; }
+    html[data-skin][data-glass="on"] #dash-kpis .ax-stat .kpi-value { font-size: 40px !important; line-height: 44px !important; font-weight: 600 !important; letter-spacing: -.04em !important; margin: 0 !important; white-space: nowrap; }
+    html[data-skin][data-glass="on"] #dash-kpis .ax-stat .kpi-foot { font-size: 12px !important; line-height: 16px !important; color: var(--idz-tl) !important; margin: 0 !important; }
+    html[data-glass="on"] .ax-mini { display: flex; gap: 3px; height: 6px; margin-top: 14px; }
+    html[data-glass="on"] .ax-mini i { display: block; height: 100%; border-radius: 3px; min-width: 6px; opacity: .9; }
+    html[data-glass="on"] #dash-welcome .dw-name, html[data-glass="on"] #dash-welcome em { font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: -.01em; }
+    @media (max-width: 1180px) { html[data-glass="on"] #dash-kpis.ax-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+    @media (max-width: 767px) {
+      html[data-glass="on"] #dash-kpis.ax-stats { gap: 12px !important; }
+      html[data-skin][data-glass="on"][data-accent] #dash-kpis .ax-stat { padding: 16px !important; }
+      html[data-glass="on"] .ax-tile { width: 36px; height: 36px; border-radius: 12px; } html[data-glass="on"] .ax-tile svg { width: 20px; height: 20px; }
+      html[data-glass="on"] .ax-go { display: none; } html[data-glass="on"] .ax-top { margin-bottom: 8px; }
+      html[data-skin][data-glass="on"] #dash-kpis .ax-stat .kpi-value { font-size: 28px !important; line-height: 32px !important; }
+      html[data-glass="on"] .ax-mini { margin-top: 10px; }
+      /* the artifact's phone home has no icon grid: apps live under More */
+      html[data-glass="on"] #glass-home { display: none !important; }
+    }
+
+    /* --- row lists --- */
+    html[data-glass="on"] .ax-list { display: flex; flex-direction: column; }
+    html[data-skin][data-glass="on"][data-accent] .card.ax-list { padding: 10px 22px !important; }
+    html[data-glass="on"] .ax-row { display: flex; align-items: center; gap: 12px; margin: 0 -12px; padding: 12px; border-radius: 18px; position: relative; transition: background .15s, transform .2s var(--ease-out); }
+    html[data-glass="on"] .ax-row + .ax-row::before { content: ""; position: absolute; left: 12px; right: 12px; top: 0; border-top: 1px solid var(--idz-bs); transition: opacity .15s; }
+    @media (hover: hover) { html[data-glass="on"] .ax-row:hover { background: color-mix(in srgb, var(--acc-b) 10%, var(--idz-field)); } html[data-glass="on"] .ax-row:hover::before, html[data-glass="on"] .ax-row:hover + .ax-row::before { opacity: 0; } }
+    html[data-glass="on"] .ax-who { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; color: inherit; font: inherit; }
+    html[data-glass="on"] .ax-who b { display: block; font-weight: 600; font-size: 16px; line-height: 22px; color: var(--idz-tm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    html[data-glass="on"] .ax-who span { display: block; font-size: 14px; line-height: 20px; color: var(--idz-tmu); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    html[data-glass="on"] .ax-ini { width: 44px; height: 44px; border-radius: 14px; background: linear-gradient(180deg, #A6ACB9, #858A96); color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 14px; flex: none; }
+    html[data-glass="on"] .ax-pill { font-size: 12px; font-weight: 600; line-height: 16px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; flex: none; background: var(--idz-field); color: var(--idz-tmu); border: 1px solid var(--idz-bs); }
+    html[data-glass="on"] .ax-pill.p-bad { background: color-mix(in srgb, var(--idz-bad) 11%, transparent); color: var(--idz-badt); border-color: transparent; }
+    html[data-glass="on"] .ax-pill.p-wait { background: color-mix(in srgb, var(--idz-wait) 12%, transparent); color: var(--idz-waitt); border-color: transparent; }
+    html[data-glass="on"] .ax-pill.p-ok { background: color-mix(in srgb, var(--idz-ok) 11%, transparent); color: var(--idz-okt); border-color: transparent; }
+    html[data-glass="on"] .ax-pill:is(.p-bad, .p-wait, .p-ok)::before { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
+    html[data-glass="on"] .ax-amt { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; min-width: 96px; color: var(--idz-tm); }
+    html[data-glass="on"] .ax-rd { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; border: 0; padding: 0; cursor: pointer;
+      background: color-mix(in srgb, var(--idz-ok) 13%, transparent); color: var(--idz-okt); text-decoration: none; transition: transform .2s var(--spring, cubic-bezier(.34, 1.56, .64, 1)); }
+    html[data-glass="on"] .ax-rd.wa { background: var(--idz-field); color: var(--idz-tmu); border: 1px solid var(--idz-fieldb); }
+    html[data-glass="on"] .ax-rd svg { width: 20px; height: 20px; }
+    html[data-glass="on"] .ax-rd:active { transform: scale(.92); }
+    @media (max-width: 767px) {
+      html[data-glass="on"] .ax-row { margin: 0 -8px; padding: 12px 8px; } html[data-glass="on"] .ax-row + .ax-row::before { left: 8px; right: 8px; }
+      html[data-skin][data-glass="on"][data-accent] .card.ax-list { padding: 8px 16px !important; }
+      html[data-glass="on"] .ax-amt { min-width: 0; }
+    }
+    /* the follow-ups card sits in its own card already */
+    html[data-glass="on"] #dash-priority-list.ax-list { margin-top: 2px; }
+
+    /* --- sidebar: plain list like the artifact --- */
+    @media (min-width: 768px) {
+      html[data-skin][data-glass="on"][data-accent] .sidebar .nav-section { display: none !important; }
+      html[data-skin][data-glass="on"][data-accent] .sidebar .sidebar-footer > div:has(#conn-text), html[data-skin][data-glass="on"][data-accent] .sidebar .sidebar-footer .theme-switch { display: none !important; }
+      html[data-skin][data-glass="on"][data-accent] .sidebar .nl-toggle { background: none !important; border: 0 !important; color: var(--idz-tmu) !important; justify-content: flex-start; }
+      html[data-skin][data-glass="on"][data-accent] .sidebar .nl-toggle:hover { background: color-mix(in srgb, var(--idz-sel) 60%, transparent) !important; }
+      html[data-glass="on"] #btn-nav-toggle { display: none !important; }
+    }
+
+    /* --- phone: the dock with + in the middle, no floating button --- */
+    .mobile-nav-btn.mnav-add { display: none; }
+    @media (max-width: 767px) {
+      html[data-glass="on"] .fab { display: none !important; }
+      html[data-glass="on"] .mobile-nav-btn.mnav-add { display: flex; }
+      html[data-skin][data-glass="on"][data-accent] .mobile-nav { left: 16px !important; right: 16px !important; bottom: calc(14px + var(--safe-b)) !important; height: 72px !important; border-radius: 36px !important; padding: 0 8px !important;
+        justify-content: space-around !important; align-items: center !important; }
+      html[data-skin][data-glass="on"][data-accent] .mobile-nav-btn { font-size: 0 !important; gap: 0 !important; padding: 0 !important; min-width: 0 !important; width: 54px !important; height: 54px !important; flex: none !important; border-radius: 50% !important; background: none !important; display: grid !important; place-items: center !important; }
+      html[data-skin][data-glass="on"][data-accent] .mobile-nav-btn > span:not(.mnav-ico):not(.mnav-badge):not(.nav-badge) { display: none !important; }
+      html[data-skin][data-glass="on"][data-accent] .mobile-nav-btn .mnav-ico { width: 54px !important; height: 54px !important; border-radius: 50% !important; padding: 15px; transform: none !important; }
+      html[data-skin][data-glass="on"][data-accent] .mobile-nav-btn.active .mnav-ico { background: var(--idz-sel) !important; color: var(--link) !important; }
+      html[data-skin][data-glass="on"][data-accent] .mobile-nav-btn.mnav-add .mnav-ico { width: 58px !important; height: 58px !important; padding: 15px; background: var(--acc) !important; color: #fff !important; }
+      html[data-skin][data-glass="on"][data-accent] .mobile-nav-btn.hidden-role { display: none !important; }
+      html.no-fab[data-glass="on"] .mobile-nav-btn.mnav-add { opacity: .4; pointer-events: none; }
+    }
+
+    /* Home rows (needs attention, tasks, projects) in the artifact's row style */
+    html[data-glass="on"] :is(.home-row, .home-task, .home-project) { padding: 12px 0; gap: 12px; align-items: center; }
+    html[data-glass="on"] .home-row-main strong { font-size: 16px; line-height: 22px; font-weight: 600; white-space: nowrap; }
+    html[data-glass="on"] .home-row-main small { font-size: 14px; line-height: 20px; color: var(--idz-tmu); }
+    html[data-glass="on"] .home-dot { display: none; }
+    html[data-skin][data-glass="on"][data-accent] .home-due { font-size: 12px !important; font-weight: 600; line-height: 16px; padding: 4px 10px; border-radius: 999px; background: var(--idz-field); color: var(--idz-tmu) !important; border: 1px solid var(--idz-bs); flex: none; }
+    html[data-skin][data-glass="on"][data-accent] .home-due.due-late { background: color-mix(in srgb, var(--idz-bad) 11%, transparent); color: var(--idz-badt) !important; border-color: transparent; }
+    html[data-skin][data-glass="on"][data-accent] .home-due.due-today { background: color-mix(in srgb, var(--idz-wait) 12%, transparent); color: var(--idz-waitt) !important; border-color: transparent; }
+    html[data-skin][data-glass="on"][data-accent] .home-due:is(.due-late, .due-today)::before { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
+    html[data-skin][data-glass="on"][data-accent] .home-row .btn-emerald { width: 44px; height: 44px; min-height: 44px; padding: 0 !important; border-radius: 50% !important; font-size: 0 !important; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+    html[data-skin][data-glass="on"][data-accent] .home-row .btn-emerald::before { content: ""; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--ax-phone) center / contain no-repeat; mask: var(--ax-phone) center / contain no-repeat; }
+    html { --ax-phone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z'/%3E%3C/svg%3E"); }
+    html[data-glass="on"] :is(.home-card-head) h2 { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -.02em; }
+    @media (max-width: 767px) { html[data-glass="on"] .home-row-main strong { white-space: normal; } }
 </style>
 </head>
 <body>
@@ -4920,7 +5029,7 @@
                   <h2>Follow-ups &amp; calls</h2>
                   <button class="btn btn-outline btn-sm" data-action="goto-leads">All leads</button>
                 </div>
-                <div id="dash-priority-list"></div>
+                <div id="dash-priority-list" class="ax-list"></div>
               </div>
 
               <div class="card home-card" id="dash-calls-card">
@@ -5680,11 +5789,10 @@
   <nav class="mobile-nav" id="mobile-nav" aria-label="Quick navigation">
     <button class="mobile-nav-btn" data-tab="dashboard"><span class="mnav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="9" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="5" rx="1.8"/><rect x="13.5" y="11" width="7.5" height="10" rx="1.8"/><rect x="3" y="15" width="7.5" height="6" rx="1.8"/></svg></span><span>Home</span></button>
     <button class="mobile-nav-btn" data-tab="leads"><span class="mnav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></span><span>Leads</span></button>
-    
-    <button class="mobile-nav-btn" data-tab="clients"><span class="mnav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.5h7.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></span><span>Clients</span></button>
-    <button class="mobile-nav-btn active" data-tab="boq"><span class="mnav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 20 4"/><path d="M4 20V14"/><path d="M4 20h6"/><path d="m8 16 1.5 1.5"/><path d="m11 13 1.5 1.5"/><path d="m14 10 1.5 1.5"/><path d="m17 7 1.5 1.5"/></svg></span><span>Estimate</span></button>
+    <button type="button" class="mobile-nav-btn mnav-add" data-fab-proxy aria-label="Create new"><span class="mnav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>New</span></button>
+    <button class="mobile-nav-btn" data-tab="billing"><span class="mnav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span>Bills</span></button>
     <button class="mobile-nav-btn" id="btn-mobile-more" aria-label="More screens"><span class="mnav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg></span><span>More</span></button>
-  </nav>
+</nav>
 
   <!-- Call / meeting reminders -->
   <div class="reminder-stack" id="reminder-stack" role="alert" aria-live="polite" hidden></div>
@@ -7532,7 +7640,7 @@
         });
         const moreBtn = document.getElementById('btn-mobile-more');
         if (moreBtn) {
-          const inBar = ['dashboard', 'leads', 'clients', 'boq'].includes(state.activeTab);
+          const inBar = ['dashboard', 'leads', 'billing'].includes(state.activeTab);
           moreBtn.classList.toggle('active', !inBar);
         }
         const avatar = document.getElementById('topbar-staff-avatar');
@@ -7573,6 +7681,24 @@
         return String(phone || '').replace(/[^\d+]/g, '');
       }
 
+      // ---- rows in the IDZ UI artifact style: name + detail, a status pill, round WhatsApp and Call buttons ----
+      const AX_ICO = {
+        chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg>',
+        phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>'
+      };
+      const axPillCls = cls => cls === 'due-late' ? 'p-bad' : cls === 'due-today' ? 'p-wait' : '';
+      const axInitials = n => String(n || '').split(/[\s&]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+      function axLeadRow(l, when, detail, opts) {
+        const o = opts || {};
+        return `<div class="ax-row">
+            ${o.avatar ? `<span class="ax-ini" aria-hidden="true">${escapeHtml(axInitials(l.name))}</span>` : ''}
+            <button type="button" class="ax-who" data-open-lead="${l.id}"><b>${escapeHtml(l.name)}</b><span>${escapeHtml(detail || '')}</span></button>
+            ${o.stage ? `<span class="ax-pill hide-phone">${escapeHtml(o.stage)}</span>` : ''}
+            ${when ? `<span class="ax-pill ${axPillCls(when.cls)}${o.avatar ? ' hide-phone' : ''}">${escapeHtml(when.text)}</span>` : ''}
+            ${o.amount ? `<span class="ax-amt hide-phone">${escapeHtml(o.amount)}</span>` : ''}
+            ${l.phone ? `<button type="button" class="ax-rd wa" data-wa-lead="${l.id}" aria-label="WhatsApp ${escapeHtml(l.name)}">${AX_ICO.chat}</button><a class="ax-rd" href="tel:${escapeHtml(phoneDigits(l.phone))}" data-call-lead="${l.id}" aria-label="Call ${escapeHtml(l.name)}">${AX_ICO.phone}</a>` : ''}
+          </div>`;
+      }
       function renderDashboard() {
         const staff = getCurrentStaff();
         const perms = getCurrentPermissions();
@@ -7626,18 +7752,26 @@
           `${dateLabel}. ${attnCount ? `${attnCount} thing${attnCount === 1 ? '' : 's'} need${attnCount === 1 ? 's' : ''} your attention.` : 'You are all caught up.'}`;
 
         // ---- KPI tiles (tap to open) ----
-        const tile = (label, value, foot, tab, tone) => `
-          <button type="button" class="kpi-card kpi-link" ${tab && tab.startsWith('#') ? `data-scroll-to="${tab.slice(1)}"` : `data-tab="${tab}"`}>
+        // stat cards: icon tile, arrow, label, figure, note and a small split bar (same look as the IDZ UI artifact)
+        const navIco = t => { const n = document.querySelector(`.sidebar .nav-item[data-tab="${t}"] .nav-ico`); return n ? n.innerHTML : ''; };
+        const acm = o => `color-mix(in srgb, var(--acc) ${o}%, transparent)`;
+        const mini = parts => { const tot = parts.reduce((x, p) => x + (Number(p[0]) || 0), 0); return tot ? `<div class="ax-mini" aria-hidden="true">${parts.filter(p => p[0] > 0).map(([v, c]) => `<i style="flex:${v / tot};background:${c};"></i>`).join('')}</div>` : '<div class="ax-mini" aria-hidden="true"><i style="flex:1;background:var(--border-subtle);"></i></div>'; };
+        const tile = (label, value, foot, tab, tone, ico, parts) => `
+          <button type="button" class="kpi-card kpi-link ax-stat" ${tab && tab.startsWith('#') ? `data-scroll-to="${tab.slice(1)}"` : `data-tab="${tab}"`}>
+            <div class="ax-top"><span class="ax-tile">${navIco(ico || tab)}</span><span class="ax-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></span></div>
             <div class="kpi-label">${label}</div>
             <div class="kpi-value tabular" ${tone ? `style="color:${tone};"` : ''}>${value}</div>
             <div class="kpi-foot">${foot}</div>
+            ${parts ? mini(parts) : ''}
           </button>`;
         const tiles = [];
-        if (perms.tabs.includes('clients')) tiles.push(tile('Active projects', activeClients.length, activeClients.length ? `${clients.length - activeClients.length} on hold / completed` : 'No active projects', 'clients'));
-        if (perms.tabs.includes('leads')) tiles.push(tile('Open leads', openLeads.length, perms.canSeeMoney ? `Pipeline ${formatLakhs(pipelineVal)}` : `${dueLeads.length} follow-ups due`, 'leads'));
-        if (perms.canSeeFinance && perms.tabs.includes('billing')) tiles.push(tile('Payment due', formatLakhs(dueVal), unpaidSent.length ? `${unpaidSent.length} bill${unpaidSent.length === 1 ? '' : 's'} sent, not paid` : (drafts.length ? `${drafts.length} draft bill${drafts.length === 1 ? '' : 's'} to send` : 'Nothing pending'), 'billing', dueVal > 0 ? 'var(--accent-rose)' : ''));
-        tiles.push(tile('Tasks due', todayTasks.length + lateTasks.length, lateTasks.length ? `${lateTasks.length} overdue` : `${openTasks.length} open in total`, '#dash-tasks-list', lateTasks.length ? 'var(--accent-rose)' : ''));
-        document.getElementById('dash-kpis').innerHTML = tiles.join('');
+        const stageN = st => openLeads.filter(l => l.stage === st).length;
+        const leadStages = [...new Set(openLeads.map(l => l.stage))];
+        if (perms.tabs.includes('clients')) tiles.push(tile('Active projects', activeClients.length, activeClients.length ? `${clients.length - activeClients.length} on hold / completed` : 'No active projects', 'clients', '', 'clients', [[activeClients.length, 'var(--acc)'], [clients.length - activeClients.length, acm(35)]]));
+        if (perms.tabs.includes('leads')) tiles.push(tile('Open leads', openLeads.length, perms.canSeeMoney ? `Pipeline ${formatLakhs(pipelineVal)}` : `${dueLeads.length} follow-ups due`, 'leads', '', 'leads', leadStages.map((st, i) => [stageN(st), acm(Math.round(35 + 65 * (i + 1) / Math.max(1, leadStages.length)))])));
+        if (perms.canSeeFinance && perms.tabs.includes('billing')) tiles.push(tile('Payment due', formatLakhs(dueVal), unpaidSent.length ? `${unpaidSent.length} bill${unpaidSent.length === 1 ? '' : 's'} sent, not paid` : (drafts.length ? `${drafts.length} draft bill${drafts.length === 1 ? '' : 's'} to send` : 'Nothing pending'), 'billing', '', 'billing', [[unpaidSent.length, 'var(--acc)'], [drafts.length, acm(35)]]));
+        tiles.push(tile('Tasks due', todayTasks.length + lateTasks.length, lateTasks.length ? `${lateTasks.length} overdue` : `${openTasks.length} open in total`, '#dash-tasks-list', lateTasks.length ? 'var(--accent-rose)' : '', 'tasks', [[lateTasks.length, 'var(--idz-bad, #D70015)'], [todayTasks.length, 'var(--acc)'], [Math.max(0, openTasks.length - lateTasks.length - todayTasks.length), acm(35)]]));
+        document.getElementById('dash-kpis').innerHTML = tiles.join(''); document.getElementById('dash-kpis').classList.add('ax-stats');
 
         // ---- Needs attention ----
         const rows = [];
@@ -7725,17 +7859,7 @@
         document.getElementById('dash-priority-list').innerHTML = list.length ? list.slice(0, 6).map(l => {
           const nn = leadNext(l);
           const r = nn && nn.at ? whenLabel(nn.at) : { text: 'Call now', cls: 'due-today' };
-          return `<div class="home-lead">
-            <div class="home-row-main">
-              <strong><button type="button" class="lead-name-btn" data-open-lead="${l.id}">${escapeHtml(l.name)}</button> <span class="badge badge-amber" style="font-size:10.5px; margin-left:4px;">${escapeHtml(l.stage)}</span></strong>
-              <small>${escapeHtml([l.property, l.location, perms.canSeeMoney && l.budget ? formatLakhs(l.budget) : '', l.possession ? '🔑 ' + l.possession : ''].filter(Boolean).join(' · '))}</small>
-            </div>
-            <span class="home-due ${r.cls}">${r.text}</span>
-            <div class="home-lead-actions">
-              ${l.phone ? `<a class="btn btn-emerald btn-sm" href="tel:${escapeHtml(phoneDigits(l.phone))}" data-call-lead="${l.id}" aria-label="Call ${escapeHtml(l.name)}">Call</a>
-              <button type="button" class="btn btn-wa btn-sm" data-wa-lead="${l.id}">WhatsApp</button>` : ''}
-            </div>
-          </div>`;
+          return axLeadRow(l, r, [l.property, l.location, perms.canSeeMoney && l.budget ? formatLakhs(l.budget) : ''].filter(Boolean).join(' · '));
         }).join('') : `<div class="home-empty">No open leads. Use <strong>+ New</strong> to add an enquiry.</div>`;
 
         // ---- Today's calls, per team member ----
@@ -8279,6 +8403,17 @@
           return;
         }
 
+        // the list (IDZ UI artifact style): one card of rows; the full lead opens from the name. Select mode keeps the detailed cards.
+        if (!leadSelectMode && state.leadListStyle !== 'cards') {
+          const canMoney = getCurrentPermissions().canSeeMoney;
+          target.innerHTML = bulkBar + `<div class="card ax-list ax-leads">${filtered.map(l => {
+            const closedL = CLOSED_LEAD_STAGES.includes(l.stage);
+            const nx = leadNext(l); const due = !closedL && nx && nx.at ? whenLabel(nx.at) : (!closedL ? { text: 'Call now', cls: 'due-today' } : null);
+            const stage = l.stage === 'Closed Won' ? 'Won' : l.stage;
+            return axLeadRow(l, due, [l.property, l.location].filter(Boolean).join(' · '), { avatar: true, stage, amount: canMoney && l.budget ? formatLakhs(l.budget) : '' });
+          }).join('')}</div>`;
+          return;
+        }
         target.innerHTML = bulkBar + `
           <div class="cards-grid">
             ${filtered.map(l => `
@@ -23976,6 +24111,7 @@ This MOU is subject to Pune jurisdiction.`
       const haptic = () => { try { if (navigator.vibrate && phoneMq.matches) navigator.vibrate(8); } catch (e) { /* ignore */ } };
       document.addEventListener('click', e => {
         if (e.target.closest('.mobile-nav-btn')) haptic();
+        if (e.target.closest('[data-fab-proxy]')) { haptic(); const f = document.getElementById('fab'); if (f && f._target && document.contains(f._target)) f._target.click(); else document.getElementById('btn-quick-new')?.click(); return; }
         const fab = e.target.closest('#fab'); if (!fab) return;
         haptic();
         if (fab._target && document.contains(fab._target)) { fab._target.click(); return; }

@@ -111,6 +111,14 @@ at 56–62. Don't add `backdrop-filter` to anything that stays on screen.
 
 ## Components
 
+The screens follow the **IDZ UI artifact** (the "Interior Dezign Studio OS" artifact). Its building blocks, as used in `index.html` (`ax-` classes):
+
+- **Stat cards (Home):** four cards, each with a pale accent icon tile, a ↗ arrow, label (14px muted), figure (40px, 28px on phone), a note (12px) and a 6px split bar.
+- **Row lists (Leads, follow-ups):** one card of rows. Each row has grey initials (leads list), name + detail, a stage pill, a due pill (red late, orange today), the amount, and two round 44px buttons: WhatsApp (field) and Call (pale green). Tapping the name opens the full lead.
+- **Phone dock:** Home, Leads, a blue **+** in the middle (creates what the page creates), Bills and More. No floating button.
+- **Sidebar:** one plain list with no section headings. "Icons only" sits at the bottom.
+
+
 - **Primary button:** `--acc` fill, white text, pill shape. Pressing springs to 0.95 in 200ms. Hover goes to `--acc-h`. Disabled is grey with no shadow.
 - **Secondary button** (`.btn-outline`): `--g-field` fill, 1px `--g-field-border`, text in `--text-main`.
 - **Quiet button:** text only, `--text-muted`, field fill on hover.
