@@ -125,18 +125,33 @@ at 56–62. Don't add `backdrop-filter` to anything that stays on screen.
 
 ## Motion
 
+Rules follow Emil Kowalski's animation skills, which are installed in `.claude/skills`.
+
+**Easing tokens.** Use these only; never hand-type a curve.
+
+| Token | Curve | Use |
+| --- | --- | --- |
+| `--ease-out` (also `--ease`) | `cubic-bezier(0.23, 1, 0.32, 1)` | Anything entering or leaving |
+| `--ease-in-out` | `cubic-bezier(0.77, 0, 0.175, 1)` | Things moving on screen (the page marker) |
+| `--ease-drawer` | `cubic-bezier(0.32, 0.72, 0, 1)` | Phone sheets |
+
 | Element | Motion |
 | --- | --- |
-| Durations | 200ms (press), 260ms (windows), 320ms (page marker), 0.95s (cards rising) |
-| Easing | `cubic-bezier(.16,1,.3,1)` out, `cubic-bezier(.34,1.56,.64,1)` spring |
-| Intro | Logo, name letter by letter, then a circle opens onto the room. Once per visit, tap to skip |
-| Numbers | Roll like reels |
-| Greeting | Words rise in |
-| Changing page | Cards rise and tilt up |
-| Mouse | Tilts the home tiles |
+| Search (Ctrl K) | **None.** It's opened many times a day |
+| Keyboard page jumps (1–9) | **None** |
+| Changing page | Opacity fade, 180ms. Opacity only, so pinned bars never jump |
+| Arriving after sign-in | Home cards rise 20px with a 6° tilt, 600ms, staggered 40–200ms. Once |
+| Menus | Scale 0.97 → 1 plus fade, 150ms, growing from the top-right corner they belong to |
+| Windows | Open in 240ms (pop on computer, sheet up on phone). Close faster: 150ms fade and shrink, or a 220ms sheet down |
+| Button press | Scale 0.97, 160ms. No bounce, no ripple |
+| Page marker | `transform` only, 280ms `--ease-in-out`. Follows the dock at 120ms |
+| Dock | Icons scale up to 1.42× and neighbours slide apart with `transform` only (no layout). Hover only |
+| Numbers | Roll in 500ms, staggered 30ms |
+| Intro | Rare, so it may be showy: logo, name letter by letter, then a circle opens onto the room. Once per visit, tap to skip |
 
-Only `transform` and `opacity` are animated. **Motion → Reduced** in the menu, or the
-device's reduce-motion setting, turns all of it off.
+Only `transform` and `opacity` are animated. **Reduce motion**, set either in the menu or on the
+device, removes all movement but keeps 150ms fades on windows, menus, messages and page changes.
+Hover tilt and tap ripples were removed: they decorated things people touch constantly.
 
 ## Imagery and icons
 

@@ -100,7 +100,11 @@
       --topbar-h: 60px;
       --bottom-nav-h: 64px;
       --safe-b: env(safe-area-inset-bottom, 0px);
-      --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+      /* motion tokens — use these, never hand-typed curves */
+      --ease: cubic-bezier(0.23, 1, 0.32, 1);          /* enter / exit (strong ease-out) */
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);      /* same, by its proper name */
+      --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);  /* things moving on screen */
+      --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);   /* sheets and drawers */
     }
 
     * {
@@ -395,11 +399,11 @@
       padding: 28px 28px 64px;
     }
 
-    .app-view { animation: viewIn 0.28s var(--ease); }
+    .app-view { animation: viewIn 0.18s var(--ease-out); }
 
     @keyframes viewIn {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: none; }
+      from { opacity: 0; }
+      to { opacity: 1; }
     }
 
     /* =========================================================
@@ -1298,6 +1302,7 @@
     }
 
     @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes menuIn { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
     @keyframes popIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
     @keyframes sheetUp { from { transform: translateY(100%); } to { transform: none; } }
 
@@ -1571,7 +1576,7 @@
         max-height: 92dvh;
         border-radius: 22px 22px 0 0;
         padding: 10px 18px calc(20px + var(--safe-b));
-        animation: sheetUp 0.3s var(--ease);
+        animation: sheetUp 0.32s var(--ease-drawer);
         border-bottom: none;
       }
       .modal-box::before {
@@ -2049,7 +2054,8 @@
       min-width: 240px; max-width: min(92vw, 340px);
       background: #FFF; border: 1px solid var(--border-subtle); border-radius: 16px;
       box-shadow: var(--shadow-md); padding: 6px; z-index: 90;
-      animation: popIn 0.16s var(--ease);
+      transform-origin: top right;
+      animation: menuIn 0.15s var(--ease-out);
     }
     .pop-menu.open { display: block; }
     .pop-account { width: 300px; }
@@ -2077,11 +2083,11 @@
       -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
       align-items: flex-start; justify-content: center; padding: 10vh 16px 16px;
     }
-    .cmdk-backdrop.open { display: flex; animation: fadeIn 0.15s ease; }
+    .cmdk-backdrop.open { display: flex; }
     .cmdk {
       width: 100%; max-width: 620px; background: #FFF; border-radius: 18px;
       box-shadow: var(--shadow-md); border: 1px solid var(--border-subtle); overflow: hidden;
-      animation: popIn 0.18s var(--ease); display: flex; flex-direction: column; max-height: 76vh;
+      display: flex; flex-direction: column; max-height: 76vh;
     }
     .cmdk-input-row { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border-subtle); color: var(--text-light); }
     .cmdk-input-row input { flex: 1; border: none; outline: none; font-size: 16px; color: var(--text-main); background: transparent; min-width: 0; }
@@ -2303,7 +2309,7 @@
       padding: 14px; overflow: hidden;
     }
     .lead-pop[hidden] { display: none; }
-    .lead-pop-in { animation: leadPopIn 0.38s cubic-bezier(0.2, 1.2, 0.3, 1); }
+    .lead-pop-in { animation: leadPopIn 0.38s var(--ease-out); }
     @keyframes leadPopIn { from { opacity: 0; transform: translateY(18px) scale(0.96); } to { opacity: 1; transform: none; } }
     .lead-pop::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 4px; background: linear-gradient(90deg, #C4653A, #A44A22); }
     .lead-pop-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
@@ -2524,7 +2530,7 @@
     .reminder-stack { position: fixed; left: 20px; bottom: 20px; z-index: 91; width: min(380px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 8px; }
     .reminder-stack[hidden] { display: none; }
     body.modal-open .reminder-stack { display: none; }
-    .rem-card { background: #FFF; border-radius: 16px; border: 1px solid var(--border-subtle); box-shadow: 0 18px 44px -14px rgba(30, 25, 22, 0.42); padding: 12px; animation: leadPopIn 0.35s cubic-bezier(0.2, 1.2, 0.3, 1); border-left: 4px solid var(--accent-terracotta); }
+    .rem-card { background: #FFF; border-radius: 16px; border: 1px solid var(--border-subtle); box-shadow: 0 18px 44px -14px rgba(30, 25, 22, 0.42); padding: 12px; animation: leadPopIn 0.35s var(--ease-out); border-left: 4px solid var(--accent-terracotta); }
     .rem-check { border-left-color: #1D6A96; }
     .rem-soon { border-left-color: var(--accent-emerald); }
     .rem-head { display: flex; gap: 10px; align-items: flex-start; }
@@ -3678,7 +3684,7 @@
 
     /* one orchestrated moment: arriving after sign-in */
     @keyframes ids-arrive { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-    html[data-skin="soft"].arrive #dash-welcome, html[data-skin="soft"].arrive #dash-scope-desc, html[data-skin="soft"].arrive #dash-kpis .kpi-card { animation: ids-arrive .6s cubic-bezier(.2, .7, .2, 1) both; }
+    html[data-skin="soft"].arrive #dash-welcome, html[data-skin="soft"].arrive #dash-scope-desc, html[data-skin="soft"].arrive #dash-kpis .kpi-card { animation: ids-arrive .6s var(--ease-out) both; }
     html[data-skin="soft"].arrive #dash-scope-desc { animation-delay: .06s; }
     html[data-skin="soft"].arrive #dash-kpis .kpi-card:nth-child(1) { animation-delay: .12s; }
     html[data-skin="soft"].arrive #dash-kpis .kpi-card:nth-child(2) { animation-delay: .18s; }
@@ -3963,7 +3969,7 @@
       --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
       --fs-xs: 12px; --fs-sm: 14px; --fs-md: 16px; --fs-lg: 20px; --fs-xl: 28px; --fs-2xl: 40px;
       --z-wall: -1; --z-chrome: 60; --z-sheet: 80; --z-modal: 90; --z-toast: 120;
-      --dur-fast: 200ms; --dur: 260ms; --ease-out: cubic-bezier(.2, .9, .25, 1.05);
+      --dur-fast: 160ms; --dur: 240ms;
       --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
       --font-display: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
 
@@ -4091,7 +4097,7 @@
 
     /* buttons, pills, fields */
     html[data-glass="on"] .btn { border-radius: var(--g-radius-btn); transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast), box-shadow var(--dur-fast); }
-    html[data-glass="on"] .btn:active { transform: scale(.97); }
+
     html[data-glass="on"] :is(.btn-outline, .chip, .lead-view-chip, .rem-clear-all, .lead-pop-x, .hub-tab, .cmdk-close, .rate-sync-toggle) { background: var(--g-field) !important; border-color: var(--g-field-border) !important; color: var(--text-main); }
     html[data-glass="on"] :is(.chip, .lead-view-chip, .badge, .rem-clear-all) { border-radius: var(--g-radius-pill); }
     html[data-glass="on"] :is(.chip.on, .lead-view-chip.on) { background: var(--text-main) !important; color: var(--wall-base) !important; }
@@ -4108,7 +4114,7 @@
 
     /* windows (modals) open with a quick scale + fade */
     html[data-glass="on"] .modal-backdrop { background: rgba(8, 10, 30, 0.32); }
-    html[data-glass="on"] .modal-backdrop.open .modal-box { animation: g-pop var(--dur) var(--ease-out); }
+    @media (min-width: 768px) { html[data-glass="on"] .modal-backdrop.open .modal-box { animation: g-pop var(--dur) var(--ease-out); } }
     @keyframes g-pop { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
 
     /* no backdrop-filter (older browsers): solid, more opaque panels so text stays readable */
@@ -4218,7 +4224,7 @@
 
     /* desktop dock: icons grow as the pointer passes, like a macOS dock */
     @media (min-width: 768px) {
-      html[data-glass="on"]:not([data-navlabels="on"]) #desktop-nav .nav-item { transform: scale(var(--mag, 1)); margin-block: calc((var(--mag, 1) - 1) * 22px); transition: transform 140ms ease-out, margin 140ms ease-out; }
+      html[data-glass="on"]:not([data-navlabels="on"]) #desktop-nav > * { transform: translateY(var(--dy, 0px)) scale(var(--mag, 1)); transition: transform 120ms var(--ease-out); }
       html[data-glass="on"]:not([data-navlabels="on"]) .sidebar { overflow: visible; }
       /* sliding marker behind the open page */
       html[data-glass="on"] #desktop-nav { position: relative; }
@@ -4226,25 +4232,20 @@
       html[data-glass="on"] #desktop-nav.has-ind .nav-item.active { background: transparent !important; box-shadow: none !important; }
       html[data-glass="on"] #g-ind { display: block; }
     }
-    #g-ind { display: none; position: absolute; z-index: 0; border-radius: 999px; pointer-events: none; background: var(--acc, var(--teal)); box-shadow: 0 10px 22px -10px var(--acc, var(--teal)), inset 0 1px 0 rgba(255, 255, 255, .3);
-      transition: top 320ms cubic-bezier(.5, 1.5, .45, 1), height 320ms cubic-bezier(.5, 1.5, .45, 1), left 200ms, width 200ms; }
+    #g-ind { display: none; position: absolute; top: 0; left: 0; z-index: 0; border-radius: 999px; pointer-events: none; background: var(--acc, var(--teal)); box-shadow: 0 10px 22px -10px var(--acc, var(--teal)), inset 0 1px 0 rgba(255, 255, 255, .3);
+      transition: transform 280ms var(--ease-in-out); }
     html[data-navlabels="on"] #g-ind { border-radius: 14px; }
     #g-ind.no-anim { transition: none; }
+    #g-ind.dock-anim { transition: transform 120ms var(--ease-out); }
     html[data-glass="on"] #desktop-nav.has-ind .nav-item.active :is(.nav-ico, .nav-label) { color: #fff !important; }
 
     /* rolling numbers */
     .odo { display: inline-block; height: 1.12em; line-height: 1.12em; overflow: hidden; vertical-align: bottom; }
-    .odo-reel { display: flex; flex-direction: column; transform: translateY(calc(var(--d, 0) * -1.12em)); transition: transform 900ms cubic-bezier(.2, .9, .2, 1.04); }
+    .odo-reel { display: flex; flex-direction: column; transform: translateY(calc(var(--d, 0) * -1.12em)); transition: transform 900ms var(--ease-out); }
     .odo-reel > span { height: 1.12em; }
 
-    /* press ripple */
-    .g-rip { position: relative; overflow: hidden; }
-    .g-ripple { position: absolute; border-radius: 50%; pointer-events: none; background: currentColor; opacity: .22; transform: scale(0); animation: g-ripple 520ms ease-out forwards; }
-    @keyframes g-ripple { to { transform: scale(1); opacity: 0; } }
     /* page change: quick fade (opacity only, so pinned bars inside a page don't jump) */
-    .g-enter { animation: g-fade 260ms ease-out; }
     @keyframes g-fade { from { opacity: 0; } to { opacity: 1; } }
-    html[data-glass="on"] :is(.kpi-card, .hub-kpi) { transition: transform 180ms ease-out, box-shadow 180ms; }
 
     /* intro */
     html.locked body > div#g-boot#g-boot:not(#lock-screen) { visibility: visible !important; }
@@ -4295,7 +4296,7 @@
     html[data-skin][data-glass="on"][data-theme="dark"][data-wall="room"] #glass-wall::after { background: linear-gradient(180deg, rgba(12, 9, 7, 0.62), rgba(12, 9, 7, 0.82)); }
     .pop-wall button[data-wall-set="room"] { background: #8a6a4c url("room.jpg") center / cover; }
     /* the room comes into focus as the app opens */
-    html[data-glass="on"] #glass-wall.focus-in { animation: roomFocus 2.4s cubic-bezier(.2, .8, .2, 1) both; }
+    html[data-glass="on"] #glass-wall.focus-in { animation: roomFocus 2.4s var(--ease-out) both; }
     @keyframes roomFocus { from { filter: blur(14px) brightness(.5) saturate(.7); transform: scale(1.12); } }
 
     /* frosted cards tinted by the accent (no second blur on cards, so scrolling stays smooth) */
@@ -4352,20 +4353,24 @@
     @supports not (color: color-mix(in srgb, red 50%, blue)) { html[data-skin][data-glass="on"] .mobile-nav { background: rgba(50, 30, 24, .82) !important; } }
 
     /* buttons: rounded pills with a springy press */
-    html[data-glass="on"] .btn { border-radius: 999px; transition: transform .3s cubic-bezier(.34, 1.56, .64, 1), background-color .25s, box-shadow .3s; }
-    html[data-glass="on"] .btn:active:not(:disabled) { transform: scale(.95); }
+    html[data-glass="on"] .btn { border-radius: 999px; transition: transform 160ms var(--ease-out), background-color 160ms ease, box-shadow 160ms ease; }
+    html[data-glass="on"] .btn:active:not(:disabled) { transform: scale(.97); }
 
     /* rolling numbers, v24 style: soft fade at the reel edges and a little stagger */
     .odo { -webkit-mask: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
-    .odo-reel { transition: transform 1.8s cubic-bezier(.16, 1, .3, 1); transition-delay: calc(var(--k, 0) * 70ms); }
+    .odo-reel { transition: transform 500ms var(--ease-out); transition-delay: calc(var(--k, 0) * 30ms); }
 
     /* greeting words rise in one after another */
-    .g-words .w { display: inline-block; animation: wordIn .9s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(120ms + var(--w) * 90ms); }
+    .g-words .w { display: inline-block; animation: wordIn .9s var(--ease-out) both; animation-delay: calc(120ms + var(--w) * 90ms); }
     @keyframes wordIn { from { opacity: 0; transform: translateY(.55em) rotate(4deg); filter: blur(10px); } }
 
     /* page change: cards rise out of the glass and tilt up (transform + opacity only) */
-    .g-rise { animation: cardIn .95s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
-    @keyframes cardIn { 0% { opacity: 0; transform: perspective(1400px) translateY(48px) rotateX(14deg) scale(.95); } 55% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+    html[data-glass="on"].arrive :is(#dash-kpis, .gh-widgets, #view-dashboard .card) { animation: cardIn .6s var(--ease-out) both !important; }
+    html[data-glass="on"].arrive .gh-widgets { animation-delay: 40ms !important; }
+    html[data-glass="on"].arrive #view-dashboard .card:nth-of-type(1) { animation-delay: 90ms !important; }
+    html[data-glass="on"].arrive #view-dashboard .card:nth-of-type(2) { animation-delay: 150ms !important; }
+    html[data-glass="on"].arrive #view-dashboard .card:nth-of-type(n+3) { animation-delay: 200ms !important; }
+    @keyframes cardIn { from { opacity: 0; transform: perspective(1400px) translateY(20px) rotateX(6deg) scale(.98); } to { opacity: 1; transform: none; } }
 
     /* intro: logo glows, the name rises letter by letter, then an iris opens onto the room */
     @property --iris { syntax: '<length>'; inherits: false; initial-value: 0px; }
@@ -4379,7 +4384,7 @@
     @keyframes g-stage-out { to { opacity: 0; transform: scale(1.5); filter: blur(12px); } }
     #g-boot .gb-logo { background: #fff !important; border: 0 !important; filter: drop-shadow(0 0 24px color-mix(in srgb, var(--acc-b, #ff9b82) 60%, transparent)); }
     #g-boot .gb-name { font-family: var(--font-ui) !important; font-style: normal !important; font-weight: 700; font-size: clamp(18px, 6vw, 30px) !important; letter-spacing: .28em; margin-right: -.28em; display: flex; flex-wrap: wrap; justify-content: center; animation: none !important; }
-    #g-boot .gb-name span { display: inline-block; animation: g-letter .7s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(.3s + var(--c) * .045s); }
+    #g-boot .gb-name span { display: inline-block; animation: g-letter .7s var(--ease-out) both; animation-delay: calc(.3s + var(--c) * .045s); }
     @keyframes g-letter { from { opacity: 0; transform: translateY(18px) rotateX(70deg); filter: blur(8px); } }
     #g-boot .gb-sub { color: rgba(244, 236, 226, .55) !important; font-size: 13px; letter-spacing: .18em; }
     #g-boot .gb-bar { width: 140px; height: 2px; background: rgba(255, 255, 255, .12) !important; }
@@ -4409,7 +4414,7 @@
     html[data-glass="on"][data-frost="4"] { --wall-blur: 24px; }
     html[data-glass="on"][data-frost="5"] { --wall-blur: 32px; }
     html[data-glass="on"]:is([data-wall="room"], [data-wall="photo"]) #glass-wall { filter: blur(var(--wall-blur)); transform: scale(1.08); }
-    html[data-glass="on"]:is([data-wall="room"], [data-wall="photo"]) #glass-wall.focus-in { animation: roomIn 1.6s cubic-bezier(.2, .8, .2, 1) both; }
+    html[data-glass="on"]:is([data-wall="room"], [data-wall="photo"]) #glass-wall.focus-in { animation: roomIn 1.6s var(--ease-out) both; }
     @keyframes roomIn { from { opacity: 0; transform: scale(1.2); } to { opacity: 1; transform: scale(1.08); } }
     html[data-skin][data-glass="on"] :is(.sidebar, .mobile-nav, .topbar, .tb-search, .nav-toggle, .account-btn, .rem-card),
     html[data-skin][data-glass="on"][data-frost] :is(.sidebar, .mobile-nav, .rem-card),
@@ -4423,6 +4428,26 @@
     /* motion off */
     html[data-glass="on"][data-motion="reduced"] :is(#glass-wall, .g-words .w, .g-rise) { animation: none !important; }
     @media (prefers-reduced-motion: reduce) { html[data-glass="on"] :is(#glass-wall, .g-words .w, .g-rise) { animation: none !important; } }
+
+    /* ---------- motion polish (Emil Kowalski's rules) ---------- */
+    html[data-glass="on"].arrive :is(#dash-kpis .kpi-card, #dash-scope-desc) { animation: none !important; }
+    /* windows close too: a quick fade + slight shrink (faster than they open); phone sheets slide back down */
+    .modal-backdrop.closing { display: flex; pointer-events: none; animation: fadeOut 150ms var(--ease-out) forwards; }
+    .modal-backdrop.closing .modal-box { animation: boxOut 150ms var(--ease-out) forwards !important; }
+    @keyframes fadeOut { to { opacity: 0; } }
+    @keyframes boxOut { to { opacity: 0; transform: scale(.97); } }
+    @media (max-width: 767px) {
+      .modal-backdrop.closing { animation-duration: 220ms; }
+      .modal-backdrop.closing .modal-box { animation: sheetDown 220ms var(--ease-drawer) forwards !important; }
+      @keyframes sheetDown { to { transform: translateY(100%); } }
+    }
+    /* reduce motion = no movement, but keep the soft fades that show what changed */
+    @media (prefers-reduced-motion: reduce) {
+      html[data-skin] .modal-backdrop.open .modal-box, html[data-skin] .pop-menu.open, html[data-skin] .toast-box.show, html[data-skin] .app-view { animation: fadeIn 150ms ease !important; animation-duration: 150ms !important; }
+      html[data-skin] .modal-backdrop.closing, html[data-skin] .modal-backdrop.closing .modal-box { animation: fadeOut 120ms ease forwards !important; animation-duration: 120ms !important; }
+    }
+    html[data-glass="on"][data-motion="reduced"] *, html[data-glass="on"][data-motion="reduced"] *::before, html[data-glass="on"][data-motion="reduced"] *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-delay: 0ms !important; }
+    html[data-glass="on"][data-motion="reduced"] :is(.modal-backdrop.open .modal-box, .pop-menu.open, .toast-box.show, .app-view) { animation: fadeIn 150ms ease !important; animation-duration: 150ms !important; }
 </style>
 </head>
 <body>
@@ -7166,6 +7191,7 @@
         if (!anyOpen) modalLayer = 0;
         modalLayer += 1;
         el.style.zIndex = String(80 + modalLayer);
+        clearTimeout(el._closeT); el.classList.remove('closing');
         el.classList.add('open');
         document.body.classList.add('modal-open');
       }
@@ -7173,8 +7199,14 @@
       function closeModal(id) {
         const el = document.getElementById(id);
         if (!el) return;
+        const wasOpen = el.classList.contains('open');
         el.classList.remove('open');
-        el.style.zIndex = '';
+        // exit animation: the window stays painted for a moment as "closing" (it already counts as closed everywhere else)
+        if (wasOpen && el.classList.contains('modal-backdrop')) {
+          el.classList.add('closing');
+          clearTimeout(el._closeT);
+          el._closeT = setTimeout(() => { el.classList.remove('closing'); if (!el.classList.contains('open')) el.style.zIndex = ''; }, 240);
+        } else el.style.zIndex = '';
         if (!document.querySelector('.modal-backdrop.open')) document.body.classList.remove('modal-open');
         if (id === 'modal-confirm' && typeof confirmResolver !== 'undefined' && confirmResolver) settleConfirm(false);
       }
@@ -11666,10 +11698,15 @@
         if (!set && !tog) return;
         const on = set ? set.dataset.navlabelsSet === 'on' : !document.documentElement.hasAttribute('data-navlabels');
         try { localStorage.setItem('ids_navlabels', on ? 'on' : 'off'); } catch (err) { /* ignore */ }
-        applyNavLabels();
+        applyNavLabels(); navFoldFade();
         showToast(on ? 'Menu: icons with names' : 'Menu: icons only');
       });
       setTimeout(applyNavLabels, 0);
+      function navFoldFade() {
+        const sb = document.querySelector('.sidebar'); if (!sb || !sb.animate || window.innerWidth < 768) return;
+        if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        sb.querySelectorAll('.sidebar-nav, .sidebar-brand, .sidebar-footer').forEach(el => el.animate([{ opacity: 0, transform: 'translateX(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }));
+      }
 
 
       // ===== Login lock: everyone signs in with their own password; access follows their role =====
@@ -12055,20 +12092,14 @@
         const act = nav.querySelector('.nav-item.active');
         if (!glassOn() || !act || window.innerWidth < 768 || !act.offsetParent) { nav.classList.remove('has-ind'); if (ind) ind.style.opacity = '0'; indLast = null; return; }
         if (!ind) { ind = document.createElement('span'); ind.id = 'g-ind'; ind.setAttribute('aria-hidden', 'true'); nav.insertBefore(ind, nav.firstChild); }
-        const nr = nav.getBoundingClientRect(), r = act.getBoundingClientRect();
-        const box = { top: r.top - nr.top + nav.scrollTop, left: r.left - nr.left + nav.scrollLeft, width: r.width, height: r.height };
-        const moving = indLast && Math.abs(indLast.top - box.top) > 2 && !instant && motionOK();
-        ind.classList.toggle('no-anim', !!instant || !motionOK() || !indLast);
+        // measure the item where it rests (ignoring any dock growth), then move the marker with transform only
+        const box = { top: act.offsetTop, left: act.offsetLeft, width: act.offsetWidth, height: act.offsetHeight };
+        ind.classList.toggle('no-anim', instant === true || !motionOK() || !indLast);
+        ind.classList.toggle('dock-anim', instant === 'dock');
         ind.style.opacity = '1';
-        if (moving) {
-          // liquid: stretch to cover both places, then settle on the new one
-          const top = Math.min(indLast.top, box.top), bottom = Math.max(indLast.top + indLast.height, box.top + box.height);
-          Object.assign(ind.style, { top: top + 'px', height: (bottom - top) + 'px', left: box.left + 'px', width: box.width + 'px' });
-          clearTimeout(ind._t); ind._t = setTimeout(() => Object.assign(ind.style, { top: box.top + 'px', height: box.height + 'px' }), 170);
-        } else {
-          clearTimeout(ind._t);
-          Object.assign(ind.style, { top: box.top + 'px', height: box.height + 'px', left: box.left + 'px', width: box.width + 'px' });
-        }
+        ind.style.width = box.width + 'px'; ind.style.height = box.height + 'px';
+        const m = parseFloat(act.style.getPropertyValue('--mag')) || 1, dy = parseFloat(act.style.getPropertyValue('--dy')) || 0;
+        ind.style.transform = `translate3d(${box.left}px, ${box.top + dy}px, 0) scale(${m})`;
         nav.classList.add('has-ind');
         indLast = box;
       }
@@ -12081,20 +12112,30 @@
         const nav = document.getElementById('desktop-nav'); if (!nav) return;
         const on = magY !== null && glassOn() && motionOK() && !document.documentElement.hasAttribute('data-navlabels') && window.innerWidth >= 768;
         if (!on) {
-          if (magBase) { magBase.items.forEach(n => n.style.removeProperty('--mag')); magBase = null; clearTimeout(magIndT); magIndT = setTimeout(() => placeNavInd(true), 160); }
+          if (magBase) { magBase.all.forEach(n => { n.style.removeProperty('--mag'); n.style.removeProperty('--dy'); }); magBase = null; placeNavInd('dock'); }
           return;
         }
         // resting centres are measured once (before anything grows), so growing icons never feed back into the maths
         if (!magBase) {
-          const items = [...nav.querySelectorAll('.nav-item')].filter(n => n.offsetParent);
-          magBase = { items, centres: items.map(n => { const r = n.getBoundingClientRect(); return r.top + r.height / 2 + nav.scrollTop; }) };
+          const all = [...nav.children].filter(n => n.offsetParent && n.id !== 'g-ind');
+          magBase = { all, items: all, centres: all.map(n => n.offsetTop + n.offsetHeight / 2), sizes: all.map(n => n.offsetHeight) };
         }
-        const y = magY + nav.scrollTop;
-        magBase.items.forEach((n, i) => {
+        const y = magY - nav.getBoundingClientRect().top + nav.scrollTop;
+        // each icon grows from its own centre; the others slide apart by exactly the extra room (transform only, no layout)
+        const ms = magBase.all.map((n, i) => {
+          if (!n.classList.contains('nav-item')) return 1;
           const k = Math.max(0, 1 - Math.abs(magBase.centres[i] - y) / 120);
-          const m = 1 + 0.42 * Math.sin(k * Math.PI / 2);
-          if (m < 1.005) n.style.removeProperty('--mag'); else n.style.setProperty('--mag', m.toFixed(3));
+          return 1 + 0.42 * Math.sin(k * Math.PI / 2);
         });
+        const extra = ms.map((m, i) => (m - 1) * magBase.sizes[i]);
+        const total = extra.reduce((a, b) => a + b, 0);
+        let run = 0;
+        magBase.all.forEach((n, i) => {
+          const dy = run + extra[i] / 2 - total / 2; run += extra[i];
+          if (Math.abs(dy) < .5 && ms[i] < 1.005) { n.style.removeProperty('--mag'); n.style.removeProperty('--dy'); return; }
+          n.style.setProperty('--mag', ms[i].toFixed(3)); n.style.setProperty('--dy', dy.toFixed(1) + 'px');
+        });
+        placeNavInd('dock');
         clearTimeout(magIndT); magIndT = setTimeout(() => placeNavInd(true), 160);
       }
       document.addEventListener('mousemove', e => {
@@ -12104,7 +12145,7 @@
         if (ny === magY) return;
         magY = ny; if (!magRaf) magRaf = requestAnimationFrame(magApply);
       }, { passive: true });
-      document.addEventListener('scroll', e => { if (e.target && e.target.id === 'desktop-nav' && magBase) { magBase.items.forEach(n => n.style.removeProperty('--mag')); magBase = null; } }, true);
+      document.addEventListener('scroll', e => { if (e.target && e.target.id === 'desktop-nav' && magBase) { magBase.all.forEach(n => { n.style.removeProperty('--mag'); n.style.removeProperty('--dy'); }); magBase = null; } }, true);
       window.addEventListener('resize', () => { magBase = null; });
 
       // rolling numbers on the home tiles
@@ -12133,44 +12174,7 @@
       }
 
       // page change fade
-      function glassPageIn() {
-        if (!motionOK()) return;
-        const v = [...document.querySelectorAll('.app-view')].find(x => x.style.display !== 'none' && x.offsetParent !== null);
-        if (!v) return;
-        v.classList.remove('g-enter'); void v.offsetWidth; v.classList.add('g-enter');
-        v.addEventListener('animationend', () => v.classList.remove('g-enter'), { once: true });
-        const cards = [...v.querySelectorAll('.card, .kpi-card, .gh-w, .gh-tile, .version-card, .hub-kpi')].filter(c => { const r = c.getBoundingClientRect(); return r.top < window.innerHeight && r.bottom > 0; }).slice(0, 18);
-        cards.forEach((c, i) => { c.style.setProperty('--i', i); c.classList.remove('g-rise'); void c.offsetWidth; c.classList.add('g-rise'); });
-        setTimeout(() => cards.forEach(c => c.classList.remove('g-rise')), 1100 + cards.length * 70);
-      }
-
-      // 3D tilt on the home tiles (mouse only)
-      let tiltEl = null;
-      document.addEventListener('pointermove', e => {
-        if (e.pointerType !== 'mouse' || !motionOK() || !fineHover()) return;
-        const el = e.target.closest && e.target.closest('#dash-kpis .kpi-card, .hub-kpi, .gh-w');
-        if (tiltEl && tiltEl !== el) { tiltEl.style.transform = ''; tiltEl = null; }
-        if (!el) return;
-        tiltEl = el;
-        const r = el.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
-        el.style.transform = `perspective(800px) rotateX(${(-y * 6).toFixed(2)}deg) rotateY(${(x * 6).toFixed(2)}deg) translateY(-2px)`;
-      }, { passive: true });
-      document.addEventListener('pointerleave', () => { if (tiltEl) { tiltEl.style.transform = ''; tiltEl = null; } });
-
-      // press ripple on buttons
-      document.addEventListener('pointerdown', e => {
-        if (!motionOK()) return;
-        const b = e.target.closest && e.target.closest('.btn, .gh-ico');
-        if (!b || b.disabled) return;
-        const r = b.getBoundingClientRect(); const size = Math.max(r.width, r.height) * 2.2;
-        const cs = getComputedStyle(b);
-        const added = cs.position === 'static' || cs.overflow === 'visible';
-        if (added) b.classList.add('g-rip');
-        const s = document.createElement('span'); s.className = 'g-ripple';
-        Object.assign(s.style, { width: size + 'px', height: size + 'px', left: (e.clientX - r.left - size / 2) + 'px', top: (e.clientY - r.top - size / 2) + 'px' });
-        b.appendChild(s);
-        setTimeout(() => { s.remove(); if (added && !b.querySelector('.g-ripple')) b.classList.remove('g-rip'); }, 560);
-      }, { passive: true });
+      function glassPageIn() { /* page changes use one short CSS fade (.app-view); nothing extra */ }
 
       // opening animation (once per visit; tap to skip; replay from the menu)
       function glassBoot(force) {
@@ -12199,11 +12203,11 @@
           e.preventDefault();
           const on = !document.documentElement.hasAttribute('data-navlabels');
           try { localStorage.setItem('ids_navlabels', on ? 'on' : 'off'); } catch (err) { /* ignore */ }
-          applyNavLabels(); setTimeout(() => placeNavInd(true), 260); return;
+          applyNavLabels(); navFoldFade(); setTimeout(() => placeNavInd(true), 0); return;
         }
         if (/^[1-9]$/.test(e.key)) {
           const items = [...document.querySelectorAll('#desktop-nav .nav-item')].filter(n => !n.classList.contains('hidden-role') && getComputedStyle(n).display !== 'none');
-          const n = items[Number(e.key) - 1]; if (n) { e.preventDefault(); n.click(); }
+          const n = items[Number(e.key) - 1]; if (n) { e.preventDefault(); n.click(); const v = [...document.querySelectorAll('.app-view')].find(x => x.style.display !== 'none'); if (v) v.style.animation = 'none'; }
         }
       });
 
@@ -17220,12 +17224,12 @@ This MOU is subject to Pune jurisdiction.`
           return;
         }
         const changed = state.activeTab !== tabName;
+        document.querySelectorAll('.app-view').forEach(v => { if (v.style.display === 'none') v.style.animation = ''; });
         state.activeTab = tabName;
         commitState();
         renderAll();
         document.body.classList.remove('nav-open');
         if (changed) scrollMainTop();
-        if (changed) { try { glassPageIn(); } catch (err) { /* ignore */ } }
       }
 
       function renderAll() {
