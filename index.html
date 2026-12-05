@@ -4423,8 +4423,8 @@
     html[data-skin][data-glass="on"][data-theme="dark"]:is([data-wall="room"], [data-wall="photo"]) .main-wrapper::before { background: rgba(18, 12, 9, 0.55); }
     html[data-glass="on"][data-motion="reduced"] #glass-wall.focus-in { animation: none !important; }
     /* the phone dock sits over scrolling text, so without live blur it needs to be nearly solid */
-    html[data-skin][data-glass="on"] .mobile-nav { background: rgba(58, 34, 28, 0.94) !important; }
-    @supports (color: color-mix(in srgb, red 50%, blue)) { html[data-skin][data-glass="on"][data-accent] .mobile-nav { background: color-mix(in srgb, color-mix(in srgb, var(--acc-d) 50%, #1e1614) 94%, transparent) !important; } }
+    html[data-skin][data-glass="on"] .mobile-nav { background: rgb(58, 34, 28) !important; }
+    @supports (color: color-mix(in srgb, red 50%, blue)) { html[data-skin][data-glass="on"][data-accent] .mobile-nav { background: color-mix(in srgb, var(--acc-d) 50%, #1e1614) !important; } }
     /* motion off */
     html[data-glass="on"][data-motion="reduced"] :is(#glass-wall, .g-words .w, .g-rise) { animation: none !important; }
     @media (prefers-reduced-motion: reduce) { html[data-glass="on"] :is(#glass-wall, .g-words .w, .g-rise) { animation: none !important; } }
