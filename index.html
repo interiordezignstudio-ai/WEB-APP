@@ -3824,7 +3824,9 @@
       html #lead-search-input { flex: 1 1 100%; border-radius: 14px !important; }
       html #view-leads .card:has(#lead-search-input) select { flex: 1 1 calc(50% - 4px); min-width: 0; height: 40px; min-height: 40px; border-radius: 999px !important; padding: 0 30px 0 14px !important; }
       /* tab bar: active tab gets a soft pill behind its icon (like Android / iOS apps) */
-      html .mobile-nav-btn .mnav-ico { width: 56px; height: 30px; align-items: center; justify-content: center; border-radius: 999px; transition: background-color .2s; }
+      html .mobile-nav-btn { min-width: 0; }
+      html .mobile-nav-btn > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      html .mobile-nav-btn .mnav-ico { width: 100%; max-width: 56px; height: 30px; align-items: center; justify-content: center; border-radius: 999px; transition: background-color .2s; }
       html .mobile-nav-btn .mnav-ico svg { width: 22px; height: 22px; }
       html .mobile-nav-btn.active .mnav-ico { background: color-mix(in srgb, var(--teal, #0F4C4F) 13%, transparent); transform: none; }
       html .mobile-nav-btn:active { background: transparent; }
@@ -3928,6 +3930,19 @@
     .lead-view-chip.on b { color: inherit; opacity: .75; }
     .lead-view-hint { font-size: 12px; color: var(--text-muted); flex: 1 1 220px; min-width: 0; }
     .flow-owner { margin-top: 14px; }
+    /* very narrow phones: the five bottom-menu buttons always fit on screen */
+    @media (max-width: 360px) {
+      .mobile-nav { padding-left: 4px; padding-right: 4px; gap: 0; }
+      html .mobile-nav-btn > span:last-child { font-size: 10.5px; }
+    }
+    /* phones: install card text gets the full width, Install button below it */
+    @media (max-width: 480px) {
+      .install-card { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 10px; align-items: start; }
+      .install-card img { grid-column: 1; grid-row: 1; }
+      .install-card .ic-text { grid-column: 2; grid-row: 1; }
+      .install-card .ic-x { grid-column: 3; grid-row: 1; margin: -6px -8px 0 0; }
+      .install-card [data-install-app] { grid-column: 2 / 4; grid-row: 2; justify-self: start; }
+    }
 </style>
 </head>
 <body>
