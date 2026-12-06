@@ -4791,12 +4791,12 @@
 
     /* --- rows: light up under the pointer, the divider above and below fades, press shrinks a touch --- */
     html[data-glass="on"] :is(.home-task, .home-row, .att-row, .qb-row, .trash-row, .team-person, .hub-row, .sr-row, .sr-item, .po-row, .acc-row, .trade-row, .tl-row, .es-row, .mm-row,
-      .sb-row, .cloud-row, .won-row, .sal-row, .fee-row, .relay-row, .sc-item, .hub-tl-item, .catalog-pick-card, .pop-item, .ax-ap) {
+      .sb-row, .cloud-row, .won-row, .sal-row, .fee-row, .relay-row, .sc-item, .hub-tl-item, .catalog-pick-card, .pop-item, .ax-ap, .hub-item) {
       border-radius: 14px; transition: background-color .15s, transform .2s var(--out);
     }
     @media (hover: hover) {
       html[data-glass="on"] :is(.home-task, .home-row, .att-row, .qb-row, .trash-row, .team-person, .hub-row, .sr-row, .sr-item, .po-row, .acc-row, .trade-row, .tl-row, .es-row, .mm-row,
-        .sb-row, .cloud-row, .won-row, .sal-row, .fee-row, .relay-row, .sc-item, .hub-tl-item, .catalog-pick-card):hover {
+        .sb-row, .cloud-row, .won-row, .sal-row, .fee-row, .relay-row, .sc-item, .hub-tl-item, .catalog-pick-card, .hub-item:not(.active)):hover {
         background-color: color-mix(in srgb, var(--acc-b, #4DA3FF) 10%, var(--idz-field, rgba(255, 255, 255, .72))) !important;
       }
       html[data-glass="on"] :is(table tbody tr, .table tbody tr):hover > td { background-color: color-mix(in srgb, var(--acc-b, #4DA3FF) 10%, var(--idz-field, rgba(255, 255, 255, .72))) !important; }
@@ -4805,7 +4805,9 @@
       html[data-glass="on"] .ax-row { cursor: pointer; }
     }
     html[data-glass="on"] table tbody tr > td { transition: background-color .15s; }
-    html[data-glass="on"] :is(.ax-row, .home-task, .home-row, .att-row, .team-person).pressing { transform: scale(.97); }
+    html[data-glass="on"] :is(.ax-row, .home-task, .home-row, .att-row, .team-person, .hub-item, .bill-card).pressing { transform: scale(.97); }
+    html[data-glass="on"] .bill-card { transition: background-color .15s, transform .2s var(--out), box-shadow .2s; }
+    @media (hover: hover) { html[data-glass="on"][data-accent] .bill-card:hover { background: color-mix(in srgb, var(--acc-b, #4DA3FF) 8%, var(--idz-card, #fff)) !important; } }
 
     /* --- menu: hover, the pill glides, only the icons grow near the pointer --- */
     html[data-glass="on"] #g-ind { transition: transform .32s var(--out), width .32s var(--out), height .32s var(--out), opacity .2s !important; }
@@ -11079,7 +11081,7 @@
           const client = inv.clientId && state.clients.find(c => c.id === inv.clientId);
           const cName = String(inv.clientName || '').replace(/\s*\(.*\)$/, '');
           return `
-            <div class="card bill-card">
+            <div class="card bill-card" data-bill-row="${inv.id}">
               <div class="bill-main">
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                   <strong style="font-size:15px;">${escapeHtml(inv.invoiceNo)}</strong>
@@ -26508,11 +26510,20 @@ This MOU is subject to Pune jurisdiction.`
           in: '<path d="M12 4v12M6 10l6 6 6-6M5 20h14"/>',
           out: '<path d="M12 20V8M6 14l6-6 6 6M5 4h14"/>',
           rupee: '<path d="M7 4h10M7 8.5h10M7 4c4.5 0 6.5 1.8 6.5 4.5S11.5 13 7 13l8 7"/>',
+          pause: '<path d="M9 5v14M15 5v14"/>',
+          play: '<path d="M7 4.5v15l12-7.5z"/>',
           copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'
         };
         const ic = (k, st) => `<svg viewBox="0 0 24 24" ${st || ''} fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AXI[k] || ''}</svg>`;
         // click something the app already listens for (keeps every rule, permission and Undo of the real app)
-        const fire = (attr, val) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute(attr, val == null ? '' : val); b.style.display = 'none'; document.body.appendChild(b); try { b.click(); } finally { b.remove(); } };
+        const fire = (attr, val, more) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute(attr, val == null ? '' : val); Object.entries(more || {}).forEach(([k, v]) => b.setAttribute(k, v)); b.style.display = 'none'; document.body.appendChild(b); try { b.click(); } finally { b.remove(); } };
+        // pick a value in one of the app's own status menus (bill Draft / Sent / Paid, client Active / On Hold / Completed), with Undo
+        const fireChange = (attr, id, value, label) => {
+          const before = JSON.stringify(state); if (label) showToast(label);
+          const sel = document.createElement('select'); sel.setAttribute(attr, id); sel.innerHTML = `<option value="${escapeHtml(value)}" selected>${escapeHtml(value)}</option>`; sel.style.display = 'none';
+          document.body.appendChild(sel); try { sel.dispatchEvent(new Event('change', { bubbles: true })); } finally { sel.remove(); }
+          if (JSON.stringify(state) !== before) try { offerUndo(before); } catch (e) { /* toast still shows */ }
+        };
 
         // the last place the pointer touched: windows grow from there
         let PT = null;
@@ -26608,26 +26619,59 @@ This MOU is subject to Pune jurisdiction.`
 
         // ---- right-click (desktop) and long-press (touch) menus on lead rows ----
         let CM = null, lpT = null, suppress = false;
-        const ROWSEL = '.ax-row, [data-lead-card]';
-        const rowLead = r => { const o = r.querySelector('[data-open-lead]'); return o ? o.dataset.openLead : r.dataset.leadCard; };
+        const ROWSEL = '.ax-row, [data-lead-card], .hub-item[data-hub-select], [data-bill-row]';
+        const rowKey = r => {
+          if (r.dataset.hubSelect) return { k: 'client', id: r.dataset.hubSelect };
+          if (r.dataset.billRow) return { k: 'bill', id: r.dataset.billRow };
+          const o = r.querySelector('[data-open-lead]'); const id = o ? o.dataset.openLead : r.dataset.leadCard; return id ? { k: 'lead', id } : null;
+        };
         const openLink = u => { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); };
         function change(label, fn) {
           const before = JSON.stringify(state); fn(); commitState(); renderAll(); showToast(label);
           try { offerUndo(before); } catch (e) { /* toast still shows */ }
         }
-        function menuItems(id) {
-          const l = findLead(id); if (!l) return null; const perms = getCurrentPermissions();
-          const closed = CLOSED_LEAD_STAGES.includes(l.stage); const ph = l.phone ? phoneDigits(l.phone) : '';
-          return [['Open', 'leads', () => fire('data-open-lead', id)],
-            ...(ph ? [['WhatsApp', 'chat', () => fire('data-wa-lead', id)], ['Call ' + l.phone, 'phone', () => openLink('tel:' + ph)]] : []),
-            ...(perms.canEditClients && !closed ? [['Make client & estimate', 'est', () => fire('data-onboard-lead', id)]] : []),
-            ...(perms.canEditLeads && l.stage !== 'Closed Won' ? [['Mark as won', 'check', () => change(`${l.name} marked won`, () => { l.stage = 'Closed Won'; })]] : []),
-            ...(ph ? [['Copy phone number', 'copy', () => { try { navigator.clipboard.writeText(l.phone).then(() => showToast('Phone number copied'), () => showToast(l.phone)); } catch (e) { showToast(l.phone); } }]] : []),
-            ...(perms.canEditLeads ? [0, ['Delete lead', 'x', () => change('Lead deleted', () => { state.leads = state.leads.filter(x => x.id !== id); }), 1]] : [])];
+        function menuItems(k, id) {
+          const perms = getCurrentPermissions();
+          if (k === 'lead') {
+            const l = findLead(id); if (!l) return null;
+            const closed = CLOSED_LEAD_STAGES.includes(l.stage); const ph = l.phone ? phoneDigits(l.phone) : '';
+            return [['Open', 'leads', () => fire('data-open-lead', id)],
+              ...(ph ? [['WhatsApp', 'chat', () => fire('data-wa-lead', id)], ['Call ' + l.phone, 'phone', () => openLink('tel:' + ph)]] : []),
+              ...(perms.canEditClients && !closed ? [['Make client & estimate', 'est', () => fire('data-onboard-lead', id)]] : []),
+              ...(perms.canEditLeads && l.stage !== 'Closed Won' ? [['Mark as won', 'check', () => change(`${l.name} marked won`, () => { l.stage = 'Closed Won'; })]] : []),
+              ...(ph ? [['Copy phone number', 'copy', () => copy(l.phone, 'Phone number copied')]] : []),
+              ...(perms.canEditLeads ? [0, ['Delete lead', 'x', () => change('Lead deleted', () => { state.leads = state.leads.filter(x => x.id !== id); }), 1]] : [])];
+          }
+          if (k === 'client') {
+            const c = (state.clients || []).find(x => x.id === id); if (!c) return null;
+            const ph = c.phone ? String(c.phone).replace(/[^\d+]/g, '') : '';
+            const status = c.status || 'Active';
+            return [['Open', 'site', () => fire('data-hub-select', id)],
+              ...(ph ? [['WhatsApp', 'chat', () => fire('data-wa-client', id)], ['Call ' + c.phone, 'phone', () => openLink('tel:' + ph)]] : []),
+              ...(perms.tabs.includes('boq') ? [['Open estimate', 'est', () => fire('data-open-client-boq', id)]] : []),
+              ...(perms.canEditBilling ? [['Record payment', 'in', () => fire('data-pay-new', 'in', { 'data-client': id })], ['New bill', 'bill', () => fire('data-hub-new-bill', id)]] : []),
+              ...(perms.canEditClients ? ['Active', 'On Hold', 'Completed'].filter(x => x !== status).map(x => [x === 'Completed' ? 'Mark completed' : x === 'On Hold' ? 'Put on hold' : 'Mark active', x === 'Completed' ? 'check' : x === 'On Hold' ? 'pause' : 'play', () => fireChange('data-hub-status', id, x, `${c.name}: ${x}`)]) : []),
+              ...(ph ? [['Copy phone number', 'copy', () => copy(c.phone, 'Phone number copied')]] : []),
+              ...(perms.canEditClients ? [0, ['Delete client', 'x', () => fire('data-client-del', id), 1]] : [])];
+          }
+          if (k === 'bill') {
+            const inv = (state.invoices || []).find(x => x.id === id); if (!inv) return null;
+            const c = inv.clientId && (state.clients || []).find(x => x.id === inv.clientId);
+            return [['View invoice', 'bill', () => fire('data-preview-invoice', id)],
+              ...(c ? [['Open ' + String(c.name).split(/\s+/)[0] + '’s payments', 'site', () => fire('data-hub-open-client', c.id, { 'data-hub-open-tab': 'payments' })]] : []),
+              ...(c && c.phone ? [['WhatsApp ' + String(c.name).split(/\s+/)[0], 'chat', () => fire('data-wa-client', c.id)]] : []),
+              ...(perms.canEditBilling && inv.status === 'Draft' ? [['Mark as sent', 'out', () => fireChange('data-invoice-status', id, 'Sent', `${inv.invoiceNo} marked sent`)]] : []),
+              ...(perms.canEditBilling && inv.status !== 'Paid' ? [['Mark paid', 'check', () => fireChange('data-invoice-status', id, 'Paid', `${inv.invoiceNo} marked paid`)]] : []),
+              ...(perms.canEditBilling && inv.status === 'Paid' ? [['Mark not paid', 'x', () => fireChange('data-invoice-status', id, 'Sent', `${inv.invoiceNo} marked not paid`)]] : []),
+              ['Copy bill number', 'copy', () => copy(inv.invoiceNo, 'Bill number copied')],
+              ...(perms.canEditBilling ? [0, ['Delete bill', 'x', () => fire('data-invoice-del', id), 1]] : [])];
+          }
+          return null;
         }
+        const copy = (text, done) => { try { navigator.clipboard.writeText(text).then(() => showToast(done), () => showToast(text)); } catch (e) { showToast(text); } };
         function closeMenu() { if (CM) { CM.remove(); CM = null; } }
-        function openMenu(id, x, y) {
-          if (W || document.querySelector('.modal-backdrop.open')) return; const items = menuItems(id); if (!items) return; closeMenu();
+        function openMenu(k, id, x, y) {
+          if (W || document.querySelector('.modal-backdrop.open')) return; const items = menuItems(k, id); if (!items) return; closeMenu();
           const btn = (it, i) => it ? `<button type="button" role="menuitem" data-mi="${i}" class="${it[3] ? 'danger' : ''}">${ic(it[1])}${escapeHtml(it[0])}</button>` : '<hr>';
           if (x == null || phone() || (window.matchMedia && matchMedia('(pointer: coarse)').matches)) {
             const w = openWin('', `<div class="ax-sheetmenu" role="menu">${items.map((it, i) => it ? btn(it, i) : '').join('')}</div>`);
@@ -26640,15 +26684,15 @@ This MOU is subject to Pune jurisdiction.`
           m.onclick = e => { const b = e.target.closest('[data-mi]'); if (b) { closeMenu(); items[+b.dataset.mi][2](); } };
         }
         document.addEventListener('contextmenu', e => {
-          if (!on()) return; const r = e.target.closest(ROWSEL); if (!r || r.closest('.modal-box, .ax-win') || !rowLead(r)) return;
-          e.preventDefault(); openMenu(rowLead(r), e.clientX, e.clientY);
+          if (!on()) return; const r = e.target.closest(ROWSEL); if (!r || r.closest('.modal-box, .ax-win') || e.target.closest('input, textarea, select')) return; const key = rowKey(r); if (!key) return;
+          e.preventDefault(); openMenu(key.k, key.id, e.clientX, e.clientY);
         });
         document.addEventListener('pointerdown', e => {
           if (CM && !e.target.closest('.ax-cmenu')) closeMenu();
           if (!on()) return;
-          const r = e.target.closest(ROWSEL); if (!r || e.pointerType === 'mouse' || r.closest('.modal-box, .ax-win') || e.target.closest('a, .ax-rd, .btn, input, select') || !rowLead(r)) return;
+          const r = e.target.closest(ROWSEL); if (!r || e.pointerType === 'mouse' || r.closest('.modal-box, .ax-win') || e.target.closest('a, .ax-rd, .btn, input, select') || !rowKey(r)) return;
           r.classList.add('pressing'); clearTimeout(lpT);
-          lpT = setTimeout(() => { r.classList.remove('pressing'); if (W) return; suppress = true; setTimeout(() => { suppress = false; }, 700); if (navigator.vibrate) navigator.vibrate(8); openMenu(rowLead(r)); }, 480);
+          lpT = setTimeout(() => { r.classList.remove('pressing'); if (W) return; suppress = true; setTimeout(() => { suppress = false; }, 700); if (navigator.vibrate) navigator.vibrate(8); const key = rowKey(r); if (key) openMenu(key.k, key.id); }, 480);
           const end = () => { clearTimeout(lpT); r.classList.remove('pressing'); ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => r.removeEventListener(t, end)); };
           ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => r.addEventListener(t, end));
         });

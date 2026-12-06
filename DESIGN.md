@@ -207,7 +207,10 @@ In Calm, hover tilt and tap ripples are off, because they decorate things people
 - **Stat cards** lean toward the pointer (7°, lifted 3px); the arrow nudges up-right.
 - **Menu pill** glides 0.32s; in the icons-only menu, icons grow up to 1.42× near the pointer.
 - **Windows** grow from where you clicked (scale .86 → 1, 0.26s); menus pop (.94 → 1); press springs to 95%.
-- **Right-click a lead row** (long-press on touch): Open, WhatsApp, Call, Make client & estimate, Mark as won, Copy phone, Delete (with Undo).
+- **Right-click a row** (long-press on touch):
+  - Lead: Open, WhatsApp, Call, Make client & estimate, Mark as won, Copy phone, Delete (with Undo).
+  - Client: Open, WhatsApp, Call, Open estimate, Record payment, New bill, Active / On hold / Completed, Copy phone, Delete.
+  - Bill: View invoice, Open the client’s payments, WhatsApp, Mark sent / paid / not paid, Copy bill number, Delete.
 - **Bell** in the top bar: "Needs attention" — late follow-ups, overdue tasks, unpaid bills. Red dot when anything is waiting.
 - **Phone dock:** + opens the "Create" tiles, the grid opens "Apps" with every page.
 - **Intro** (once per visit): dark screen, IDZ mark pops, "Interior Dezign" rises letter by letter, a circle opens onto the app.
