@@ -197,3 +197,18 @@ In Calm, hover tilt and tap ripples are off, because they decorate things people
 - Don't use bright or saturated fills, or gradients on icons.
 - Don't add blur to cards, lists or rows.
 - Don't use purple-blue gradients, gradient text or emoji icons.
+
+## Behaviour (same as the IDZ UI artifact)
+
+- **Hand cursor** on every button, link and anything the app opens on click; text cursor in fields.
+- **Rows light up** under the pointer (accent 10% over the field colour), dividers fade, touch press shrinks to 97%.
+- **Page arrival:** cards rise 22px with an 8° tilt, 0.95s, 45ms apart. Greeting words rise 90ms apart, the name at 200ms.
+- **Numbers** on Home count up from 0 in 950ms each time Home opens.
+- **Stat cards** lean toward the pointer (7°, lifted 3px); the arrow nudges up-right.
+- **Menu pill** glides 0.32s; in the icons-only menu, icons grow up to 1.42× near the pointer.
+- **Windows** grow from where you clicked (scale .86 → 1, 0.26s); menus pop (.94 → 1); press springs to 95%.
+- **Right-click a lead row** (long-press on touch): Open, WhatsApp, Call, Make client & estimate, Mark as won, Copy phone, Delete (with Undo).
+- **Bell** in the top bar: "Needs attention" — late follow-ups, overdue tasks, unpaid bills. Red dot when anything is waiting.
+- **Phone dock:** + opens the "Create" tiles, the grid opens "Apps" with every page.
+- **Intro** (once per visit): dark screen, IDZ mark pops, "Interior Dezign" rises letter by letter, a circle opens onto the app.
+- Removed from the old template: button ripples, magnet buttons, the stretchy pill, blurred words, the page "sink out".

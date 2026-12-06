@@ -4773,7 +4773,169 @@
     html { --ax-phone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z'/%3E%3C/svg%3E"); }
     html[data-glass="on"] :is(.home-card-head) h2 { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -.02em; }
     @media (max-width: 767px) { html[data-glass="on"] .home-row-main strong { white-space: normal; } }
-</style>
+    /* =========================================================
+       IDZ UI ARTIFACT — BEHAVIOUR. Same motion, hover, cursor, menus and windows as the
+       "Interior Dezign Studio OS" artifact: rise .95s with a 45 ms stagger, words 90 ms apart,
+       numbers count up, rows light up under the pointer, right-click / long-press menus.
+       ========================================================= */
+    :root { --out: cubic-bezier(.16, 1, .3, 1); --spring: cubic-bezier(.34, 1.56, .64, 1); }
+    @keyframes rise { from { opacity: 0; transform: translateY(22px) perspective(900px) rotateX(8deg); } }
+    @keyframes axPop { from { opacity: 0; transform: scale(.5); } }
+
+    /* --- the hand: every control, and every row or card that opens something --- */
+    html[data-glass="on"] :is(button:not(:disabled), a[href], summary, select, label[for], [role="button"], [role="menuitem"], [role="option"], [role="tab"], [onclick],
+      input[type="checkbox"], input[type="radio"], input[type="range"], input[type="color"], input[type="file"], label:has(> input[type="checkbox"]), label:has(> input[type="radio"]),
+      [data-tab], [data-action], [data-accent-set], [data-access-clear], [data-access-save], [data-access-staff], [data-action], [data-ad-addwork], [data-ad-clear], [data-ad-save], [data-add-scope-tag], [data-adw-del], [data-appx-reset], [data-appx-save-default], [data-archive], [data-att-csv], [data-att-day], [data-att-in], [data-att-out], [data-att-staff], [data-att-view], [data-att-wdel], [data-bill-filter], [data-boot-replay], [data-boq-labour], [data-boq-unit], [data-bp-clear], [data-call-lead], [data-call-phone], [data-calllog-open], [data-cat-delete], [data-cat-dup], [data-cat-edit], [data-cat-modal-seg], [data-cat-modal-tier], [data-cat-pill], [data-cat-seg], [data-cat-send-to-est], [data-cat-view-tier], [data-ck-add], [data-ck-addstage], [data-ck-blank], [data-ck-del], [data-ck-load], [data-ck-pdf], [data-client-del], [data-client-stmt], [data-close-modal], [data-cloud], [data-cmdk], [data-convert-lead], [data-copy-text], [data-delete-item], [data-delete-revision], [data-delete-room], [data-dep-confirm], [data-dep-wa], [data-disc-new], [data-disc-save], [data-drawer-add-cat], [data-es-cancel], [data-es-check], [data-es-copy], [data-es-copy-script], [data-es-open], [data-es-pdf], [data-es-save], [data-es-send], [data-es-setup], [data-es-wa], [data-fab-proxy], [data-fee-pay], [data-feed-act], [data-final-create], [data-final-open], [data-final-status], [data-flow-back], [data-flow-del-activity], [data-flow-kind], [data-flow-reason], [data-flow-reqnext], [data-flow-save], [data-flow-step], [data-flow-time], [data-gcal-test], [data-gh-tab], [data-glass-set], [data-go-ios-setup], [data-grp-del], [data-grp-here], [data-grp-move], [data-hub-back], [data-hub-create-estimate], [data-hub-filter], [data-hub-goto], [data-hub-link-del], [data-hub-ls-del], [data-hub-new-bill], [data-hub-note-del], [data-hub-open-client], [data-hub-open-option], [data-hub-select], [data-hub-stage], [data-hub-tab], [data-hub-task-cancel], [data-hub-task-del], [data-hub-task-edit], [data-hubpay-clear], [data-ics-test], [data-import-act], [data-import-leads], [data-inline-add-room], [data-install-app], [data-install-hide], [data-invoice-del], [data-ios-sc-save], [data-ios-sendall], [data-ios-test], [data-keep-auto], [data-keep-forever], [data-keep-more], [data-lead-alert-test], [data-lead-call-view], [data-lead-file-del], [data-lead-file-input], [data-lead-file-open], [data-lead-flow], [data-lead-pick], [data-lead-pop], [data-lead-reopen], [data-lead-select-all], [data-lead-select-clear], [data-lead-select-toggle], [data-leads-bulk-del], [data-lk-cancel], [data-lk-go], [data-lk-google], [data-lock-now], [data-ls-addlink], [data-ls-cancel], [data-ls-copy], [data-ls-edit], [data-ls-new], [data-ls-save], [data-ls-wa-client], [data-mc-addroom], [data-mc-addunit], [data-mc-all], [data-mc-cfgreset], [data-mc-delroom], [data-mc-delunit], [data-mc-fromest], [data-mc-new], [data-mc-pdf], [data-mc-save], [data-mc-tab], [data-mc-wa], [data-mcest-go], [data-meet-outcome], [data-meet-resched], [data-menu-toggle], [data-mm-copy], [data-mm-done], [data-mm-lead], [data-mm-tasks], [data-mm-wa], [data-morning-open], [data-morning-phone], [data-motion-set], [data-mou-default], [data-mou-f], [data-mou-format], [data-mou-ins], [data-mou-make], [data-mou-open], [data-mou-reset], [data-mou-save-format], [data-mou-sign], [data-mou-unsign], [data-mou-wa], [data-move-item], [data-move-room], [data-ms-due], [data-ms-edit], [data-ms-paid], [data-ms-quick], [data-ms-toggle], [data-mse-add], [data-mse-del], [data-mse-move], [data-mse-reset], [data-mse-save], [data-mt-add], [data-mt-cancel], [data-mt-del], [data-mt-done], [data-mt-draftstar], [data-mt-edit], [data-mt-save], [data-mt-scope], [data-mt-showdone], [data-mt-snooze], [data-mt-star], [data-mt-when], [data-navlabels-set], [data-navlabels-toggle], [data-next-preset], [data-no-ptr], [data-ob-copy], [data-ob-go], [data-ob-mail], [data-ob-markmail], [data-ob-savetpl], [data-ob-wa], [data-onboard], [data-onboard-lead], [data-open-client-boq], [data-open-client-pay], [data-open-lead], [data-open-trash], [data-pay-clear], [data-pay-csv], [data-pay-del], [data-pay-dir], [data-pay-edit], [data-pay-fillbal], [data-pay-new], [data-pay-period], [data-pay-save], [data-pay-stmt], [data-pay-view], [data-pay-wa], [data-payph-del], [data-payph-view], [data-payv-edit], [data-pf-addvideo], [data-pf-clear], [data-pf-connect], [data-pf-copy], [data-pf-copyref], [data-pf-del], [data-pf-disconnect], [data-pf-edit], [data-pf-edit-save], [data-pf-f], [data-pf-native], [data-pf-refresh], [data-pf-reftier], [data-pf-send], [data-pf-setup], [data-pf-setup-cancel], [data-pf-studio], [data-pf-top], [data-pf-upload], [data-ph-del], [data-ph-save], [data-photo-view], [data-phv], [data-pin-ok], [data-pin-remove], [data-pin-set], [data-po-del], [data-po-edit], [data-po-from-sel], [data-po-new], [data-po-pay], [data-po-pdf], [data-po-save], [data-po-wa], [data-pof-clear], [data-poi-add], [data-poi-del], [data-poi-phdel], [data-poi-photo], [data-poi-view], [data-pp-copy], [data-pp-photo-del], [data-preview-invoice], [data-process-preview], [data-process-reset], [data-process-save], [data-ps-create], [data-ps-push], [data-ps-share], [data-ps-share-open], [data-ps-stop], [data-qb-comtype], [data-qb-copy], [data-qb-edit], [data-qb-radd], [data-qb-rdel], [data-qb-reset], [data-qb-restype], [data-qb-rreset], [data-qb-save], [data-qb-seg], [data-qb-tier], [data-qb-wa], [data-qp-back], [data-qp-client], [data-qp-copylink], [data-qp-dir], [data-quick-new-estimate], [data-quick-room-cat], [data-quickpay], [data-rate-sync-toggle], [data-relay-add], [data-relay-copy], [data-relay-link], [data-relay-list], [data-relay-remove], [data-relay-save], [data-relay-setkey], [data-relay-wa], [data-rem-clear-all], [data-rem-close], [data-rem-detail], [data-rem-log], [data-rem-open-list], [data-rem-outcome], [data-rem-post-done], [data-rem-post-open], [data-rem-snooze], [data-rem-task-done], [data-rem-task-open], [data-remove-staff], [data-req-scope], [data-restore-brand-banner], [data-restore-revision], [data-role-del], [data-role-new], [data-role-pick], [data-role-save], [data-roles-open], [data-room-pick-catalog], [data-sal-csv], [data-sal-pay], [data-sal-slip], [data-sal-unpay], [data-salpay-save], [data-sb-addrow], [data-sb-del], [data-sb-delrow], [data-sb-edit], [data-sb-new], [data-sb-pay], [data-sb-pdf], [data-sb-photo-del], [data-sb-photo-view], [data-sb-rates], [data-sb-save], [data-sb-wa], [data-scroll-to], [data-sel-clearpick], [data-sel-del], [data-sel-edit], [data-sel-new], [data-sel-pdf], [data-sel-photo-del], [data-sel-save], [data-sel-sub], [data-selb-addrow], [data-selb-del], [data-selb-new], [data-selb-save], [data-selcat-add], [data-selcat-del], [data-selcat-reset], [data-selcat-save], [data-selcats-manage], [data-select-version], [data-sign-out], [data-site-sub], [data-sp-addday], [data-sp-day], [data-sp-del], [data-sp-drag], [data-sp-dup], [data-sp-month], [data-sp-new], [data-sp-open], [data-sp-plat], [data-sp-posted], [data-sp-save], [data-sr-add], [data-sr-add-item], [data-sr-add-room], [data-sr-del], [data-sr-del-item], [data-sr-del-room], [data-sr-done], [data-sr-open], [data-sr-pdf], [data-sr-pick], [data-sr-save], [data-sr-send], [data-storage-backup], [data-style-set], [data-sv-del], [data-sv-edit], [data-sv-new], [data-sv-save], [data-switch-email], [data-tab], [data-task-phone], [data-team-edit], [data-team-edit-cancel], [data-team-lvl], [data-team-preset], [data-team-scope], [data-team-sel], [data-theme-set], [data-tier-open], [data-tier-reset], [data-tier-save], [data-tier-tab], [data-tl-edit], [data-tl-gen], [data-tl-new], [data-tl-pdf], [data-toggle-rate-mode], [data-toggle-task], [data-tp-go], [data-trade-add], [data-trade-del], [data-trade-reset], [data-trade-save], [data-trades-manage], [data-trash-empty], [data-trash-purge], [data-trash-restore], [data-vendor-del], [data-vendor-edit], [data-vendor-hist], [data-vendor-ledger], [data-vendor-new], [data-vendor-save], [data-vendor-stmt], [data-view-rev-opt], [data-view-revision], [data-vlist-add], [data-vlist-edit], [data-vlist-open], [data-vlist-pick], [data-wa-add], [data-wa-cancel], [data-wa-client], [data-wa-copy], [data-wa-del], [data-wa-insert], [data-wa-lead], [data-wa-manage], [data-wa-manage-open], [data-wa-move], [data-wa-pick], [data-wa-reset], [data-wa-save], [data-wa-send], [data-wa-vendor], [data-wall-set]) { cursor: pointer; }
+    html[data-glass="on"] :is(button:disabled, [aria-disabled="true"], .disabled) { cursor: default; }
+    html[data-glass="on"] :is(input[type="text"], input[type="search"], input[type="tel"], input[type="email"], input[type="number"], input[type="password"], input[type="date"], input:not([type]), textarea) { cursor: text; }
+
+    /* --- rows: light up under the pointer, the divider above and below fades, press shrinks a touch --- */
+    html[data-glass="on"] :is(.home-task, .home-row, .att-row, .qb-row, .trash-row, .team-person, .hub-row, .sr-row, .sr-item, .po-row, .acc-row, .trade-row, .tl-row, .es-row, .mm-row,
+      .sb-row, .cloud-row, .won-row, .sal-row, .fee-row, .relay-row, .sc-item, .hub-tl-item, .catalog-pick-card, .pop-item, .ax-ap) {
+      border-radius: 14px; transition: background-color .15s, transform .2s var(--out);
+    }
+    @media (hover: hover) {
+      html[data-glass="on"] :is(.home-task, .home-row, .att-row, .qb-row, .trash-row, .team-person, .hub-row, .sr-row, .sr-item, .po-row, .acc-row, .trade-row, .tl-row, .es-row, .mm-row,
+        .sb-row, .cloud-row, .won-row, .sal-row, .fee-row, .relay-row, .sc-item, .hub-tl-item, .catalog-pick-card):hover {
+        background-color: color-mix(in srgb, var(--acc-b, #4DA3FF) 10%, var(--idz-field, rgba(255, 255, 255, .72))) !important;
+      }
+      html[data-glass="on"] :is(table tbody tr, .table tbody tr):hover > td { background-color: color-mix(in srgb, var(--acc-b, #4DA3FF) 10%, var(--idz-field, rgba(255, 255, 255, .72))) !important; }
+      html[data-glass="on"] :is(table tbody tr):hover > td:first-child { border-radius: 12px 0 0 12px; }
+      html[data-glass="on"] :is(table tbody tr):hover > td:last-child { border-radius: 0 12px 12px 0; }
+      html[data-glass="on"] .ax-row { cursor: pointer; }
+    }
+    html[data-glass="on"] table tbody tr > td { transition: background-color .15s; }
+    html[data-glass="on"] :is(.ax-row, .home-task, .home-row, .att-row, .team-person).pressing { transform: scale(.97); }
+
+    /* --- menu: hover, the pill glides, only the icons grow near the pointer --- */
+    html[data-glass="on"] #g-ind { transition: transform .32s var(--out), width .32s var(--out), height .32s var(--out), opacity .2s !important; }
+    html[data-glass="on"] #g-ind.no-anim { transition: none !important; }
+    html[data-glass="on"] #desktop-nav > * { transform: none !important; }
+    html[data-glass="on"] #desktop-nav .nav-ico svg { transition: transform .16s var(--out); transform-origin: center; stroke-width: 1.9; }
+    @media (hover: hover) { html[data-glass="on"][data-accent] #desktop-nav .nav-item:not(.active):hover { background: color-mix(in srgb, var(--idz-sel, rgba(0, 0, 0, .07)) 60%, transparent) !important; } }
+    html[data-glass="on"] .mobile-nav-btn .mnav-ico svg { stroke-width: 1.9; }
+    html[data-glass="on"] .mobile-nav-btn { transition: transform .2s var(--spring); }
+    html[data-glass="on"] .mobile-nav-btn:active { transform: scale(.92); }
+
+    /* --- press: buttons, chips and round buttons spring to 95% --- */
+    html[data-glass="on"]:not([data-motion="reduced"]) :is(.btn, .ax-ib, .chip, .hub-tab, .lead-view-chip, .seg-btn, .ax-rd, .tb-search) { transition: transform .2s var(--spring), background-color .2s, color .2s, box-shadow .2s; }
+    html[data-glass="on"]:not([data-motion="reduced"]) :is(.btn, .ax-ib, .chip, .hub-tab, .lead-view-chip, .seg-btn):active:not(:disabled) { transform: scale(.95); }
+    html[data-glass="on"] :is(.btn, .gh-ico) { translate: none !important; }
+    .v24-ripple { display: none !important; }
+    html[data-glass="on"] a.lk:hover, html[data-glass="on"] .card-head a:hover, html[data-glass="on"] .home-card-head a:hover { text-decoration: underline; }
+
+    /* --- the page arriving: the artifact's rise --- */
+    html[data-motion="cinematic"] .g-in { animation: rise .95s var(--out) both !important; animation-delay: calc(var(--base, 0ms) + var(--i, 0) * 45ms) !important; }
+    html[data-motion] .app-view.leaving :is(.card, .kpi-card, .gh-w, .gh-tile, .version-card, .hub-kpi, .page-header) { animation: none !important; }
+    html[data-motion="cinematic"] .g-title .w, html[data-glass="on"] .g-words .w { display: inline-block; animation: rise .7s var(--out) both !important; animation-delay: calc(var(--w, 0) * 90ms) !important; filter: none !important; }
+    html[data-glass="on"] .g-words .dw-name { animation-delay: 200ms !important; }
+    html[data-motion="cinematic"] .g-head-in .page-sub, html[data-motion="cinematic"] .g-head-in #dash-scope-desc, html[data-motion="cinematic"] .g-head-in > div:last-child:not(:first-child) { animation: rise .95s var(--out) both !important; animation-delay: 45ms !important; }
+    html[data-motion="cinematic"].g-open :is(.main-wrapper, .sidebar, #desktop-nav > .nav-item, #g-ind) { animation: none !important; }
+    /* stat cards lean toward the pointer (home only), the arrow nudges */
+    html[data-glass="on"] #dash-kpis .ax-stat { transition: transform .3s var(--out), background-color .2s; will-change: transform; }
+
+    /* --- windows: grow from where you clicked; scrim softly blurs --- */
+    @keyframes axWin { from { opacity: 0; transform: scale(.86); } }
+    @media (min-width: 768px) {
+      html[data-glass="on"]:not([data-motion="reduced"]) .modal-backdrop.open:not(.closing) .modal-box { animation: axWin .26s var(--out) both !important; transform-origin: var(--ax-ox, 50%) var(--ax-oy, 50%); }
+      html[data-glass="on"]:not([data-motion="reduced"]) .modal-backdrop.closing .modal-box { animation: axWinOut .2s ease forwards !important; transform-origin: var(--ax-ox, 50%) var(--ax-oy, 50%); }
+    }
+    @keyframes axWinOut { to { opacity: 0; transform: scale(.92); } }
+    @media (hover: hover) { html[data-glass="on"] .modal-backdrop.open { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); } }
+    /* menus pop from their corner, the search palette eases down, the toast slides up */
+    @keyframes axMenu { from { opacity: 0; transform: scale(.94); } }
+    html[data-glass="on"]:not([data-motion="reduced"]) .pop-menu.open { animation: axMenu .22s var(--out) !important; transform-origin: top right; }
+    html[data-glass="on"]:not([data-motion="reduced"]) .cmdk-backdrop.open .cmdk { animation: axPal .26s var(--out) !important; }
+    @keyframes axPal { from { opacity: 0; transform: scale(.96); } }
+    html[data-glass="on"] .cmdk-backdrop.open .cmdk-item { animation: none !important; }
+    html[data-glass="on"][data-accent] .cmdk-item { border-radius: 14px; }
+    html[data-glass="on"][data-accent] .cmdk-item.active { background: var(--acc) !important; color: #fff !important; }
+    html[data-glass="on"][data-accent] .cmdk-item.active * { color: inherit !important; }
+    html[data-glass="on"][data-accent] .cmdk-item.active :is(small, span:not(:first-child)) { opacity: .85; }
+    @media (hover: hover) { html[data-glass="on"][data-accent] .cmdk-item:not(.active):hover { background: color-mix(in srgb, var(--acc-b, #4DA3FF) 10%, var(--idz-field, #fff)) !important; } }
+    @keyframes axToast { from { opacity: 0; translate: 0 20px; } }
+    html[data-glass="on"]:not([data-motion="reduced"]) .toast-box.show { animation: axToast .26s var(--out) both !important; }
+
+    /* --- the round bell (and its red dot) --- */
+    .ax-ib { display: none; }
+    html[data-glass="on"] .ax-ib { width: 44px; height: 44px; border-radius: 50%; background: var(--idz-field, rgba(255, 255, 255, .72)); border: 1px solid var(--idz-fieldb, rgba(0, 0, 0, .09)); display: grid; place-items: center; position: relative; flex: none; color: var(--idz-tm, #1D1D1F); padding: 0; }
+    html[data-glass="on"] .ax-ib svg { width: 22px; height: 22px; }
+    html[data-glass="on"] .ax-ib i { position: absolute; top: 8px; right: 9px; width: 9px; height: 9px; border-radius: 50%; background: var(--idz-bad, #D70015); border: 2px solid #fff; }
+    html[data-glass="on"] .ax-ib i[hidden] { display: none; }
+    @media (max-width: 767px) { html[data-glass="on"] .ax-ib { width: 40px; height: 40px; } }
+
+    /* --- right-click menu (desktop) and the sheet menu (phone / long-press) --- */
+    .ax-cmenu { position: fixed; z-index: 95; min-width: 230px; padding: 6px; border-radius: 16px; background: var(--idz-menu, rgba(251, 251, 253, .95)); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, .6); box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .28); opacity: 0; transform: scale(.94); transform-origin: top left; transition: opacity .14s, transform .22s var(--out); color: #1D1D1F; font-family: "Inter", system-ui, sans-serif; }
+    html[data-theme="dark"] .ax-cmenu { background: rgba(38, 38, 40, .96); border-color: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .92); }
+    .ax-cmenu.show { opacity: 1; transform: none; }
+    .ax-cmenu button, .ax-sheetmenu button { display: flex; align-items: center; gap: 12px; width: 100%; height: 42px; padding: 0 12px; border: 0; background: none; border-radius: 10px; font: 500 14px/1 "Inter", system-ui, sans-serif; color: inherit; text-align: left; cursor: pointer; }
+    .ax-cmenu button:hover, .ax-cmenu button:focus-visible { background: var(--acc, #0066CC); color: #fff; outline: none; }
+    .ax-cmenu svg, .ax-sheetmenu svg { width: 18px; height: 18px; flex: none; }
+    .ax-cmenu hr { border: 0; border-top: 1px solid rgba(0, 0, 0, .08); margin: 4px 6px; }
+    html[data-theme="dark"] .ax-cmenu hr { border-top-color: rgba(255, 255, 255, .1); }
+    .ax-cmenu .danger, .ax-sheetmenu .danger { color: var(--idz-badt, #C40012); }
+    .ax-cmenu .danger:hover, .ax-cmenu .danger:focus-visible { background: var(--idz-bad, #D70015); color: #fff; }
+    .ax-sheetmenu { display: flex; flex-direction: column; }
+    .ax-sheetmenu button { height: 54px; font-size: 16px; border-radius: 0; border-bottom: 1px solid rgba(0, 0, 0, .08); }
+    html[data-theme="dark"] .ax-sheetmenu button { border-bottom-color: rgba(255, 255, 255, .1); }
+    .ax-sheetmenu button:last-child { border: 0; }
+    html[data-motion="reduced"] .ax-cmenu { transition: none; }
+
+    /* --- the artifact window (Create, Apps, Needs attention, row menus on phone) --- */
+    .ax-scrim { position: fixed; inset: 0; background: rgba(20, 14, 10, .32); z-index: 90; opacity: 0; transition: opacity .26s; }
+    @media (hover: hover) { .ax-scrim { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); } }
+    .ax-scrim.show { opacity: 1; }
+    .ax-win { position: fixed; left: 50%; top: 50%; width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); display: flex; flex-direction: column; z-index: 91;
+      background: rgba(251, 251, 253, .94); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); border: 1px solid rgba(255, 255, 255, .6); border-radius: 24px;
+      box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .28); transform: translate(-50%, -50%) scale(.86); opacity: 0; transition: transform .26s var(--out), opacity .26s; color: #1D1D1F; font-family: "Inter", system-ui, sans-serif; }
+    html[data-theme="dark"] .ax-win { background: rgba(38, 38, 40, .94); border-color: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .92); }
+    .ax-win.show { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    .ax-win .grab { display: none; }
+    .ax-win .wh { display: flex; align-items: center; gap: 12px; padding: 16px 16px 12px 24px; }
+    .ax-win .wh h3 { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -.02em; flex: 1; margin: 0; color: inherit; font-family: inherit; }
+    .ax-win .wh .ax-ib { display: grid; width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, .72); border: 1px solid rgba(0, 0, 0, .09); place-items: center; color: inherit; cursor: pointer; transition: transform .2s var(--spring); }
+    html[data-theme="dark"] .ax-win .wh .ax-ib { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .12); }
+    .ax-win .wh .ax-ib:active { transform: scale(.95); }
+    .ax-win .wb { padding: 4px 24px 20px; overflow: auto; display: flex; flex-direction: column; gap: 16px; }
+    .ax-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 8px; }
+    .ax-tiles button { display: flex; flex-direction: column; align-items: center; gap: 8px; font: 500 13px/1.25 "Inter", system-ui, sans-serif; background: none; border: 0; color: inherit; cursor: pointer; padding: 4px 0; border-radius: 16px; text-align: center; transition: transform .2s var(--spring); }
+    .ax-tiles button:active { transform: scale(.95); }
+    .ax-tiles .tile { width: 60px; height: 60px; border-radius: 18px; display: grid; place-items: center; background: var(--idz-tilebg, color-mix(in srgb, #0066CC 11%, #fff)); color: var(--idz-tileink, #0066CC); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); transition: transform .2s var(--out); }
+    @media (hover: hover) { .ax-tiles button:hover .tile { transform: translateY(-2px); } }
+    .ax-tiles .tile svg { width: 26px; height: 26px; }
+    .ax-win .ax-list2 { display: flex; flex-direction: column; }
+    .ax-ap { display: flex; align-items: center; gap: 12px; margin: 0 -12px; padding: 12px; border-radius: 18px; position: relative; cursor: pointer; background: none; border: 0; color: inherit; text-align: left; font: inherit; width: calc(100% + 24px); }
+    .ax-ap + .ax-ap::before { content: ""; position: absolute; left: 12px; right: 12px; top: 0; border-top: 1px solid rgba(0, 0, 0, .08); transition: opacity .15s; }
+    html[data-theme="dark"] .ax-ap + .ax-ap::before { border-top-color: rgba(255, 255, 255, .1); }
+    @media (hover: hover) { .ax-ap:hover { background: color-mix(in srgb, var(--acc-b, #4DA3FF) 10%, rgba(255, 255, 255, .72)); } .ax-ap:hover::before, .ax-ap:hover + .ax-ap::before { opacity: 0; } }
+    .ax-ap .tile { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none; background: var(--idz-tilebg, #E6F0FA); color: var(--idz-tileink, #0066CC); }
+    .ax-ap .who { flex: 1; min-width: 0; }
+    .ax-ap .who b { display: block; font-weight: 600; font-size: 16px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ax-ap .who span { display: block; font-size: 14px; line-height: 20px; opacity: .66; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ax-empty { text-align: center; padding: 32px 16px; opacity: .7; } .ax-empty b { display: block; font-size: 16px; margin-bottom: 4px; opacity: 1; }
+    @media (max-width: 767px) {
+      .ax-win { left: 0; right: 0; top: auto; bottom: 0; width: 100%; max-height: 92dvh; border-radius: 24px 24px 0 0; transform: translateY(100%); opacity: 1; padding-bottom: env(safe-area-inset-bottom); }
+      .ax-win.show { transform: translateY(0); }
+      .ax-win .grab { display: block; width: 40px; height: 5px; border-radius: 3px; background: rgba(0, 0, 0, .14); margin: 8px auto 0; }
+      html[data-theme="dark"] .ax-win .grab { background: rgba(255, 255, 255, .18); }
+      .ax-win .wb { padding: 4px 16px 20px; }
+      .ax-ap { margin: 0 -8px; padding: 12px 8px; width: calc(100% + 16px); }
+    }
+    html[data-motion="reduced"] :is(.ax-win, .ax-scrim) { transition: none; }
+
+    /* --- the intro: dark screen, IDZ pops, the name rises letter by letter, a circle opens onto the app --- */
+    @property --r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+    #g-boot.ax-intro { position: fixed; inset: 0; z-index: 500; display: grid; place-content: center; justify-items: center; gap: 18px; background: #0B0B0C; color: #fff; cursor: pointer; animation: none;
+      -webkit-mask: radial-gradient(circle at 50% 46%, transparent var(--r), #000 calc(var(--r) + 1px)); mask: radial-gradient(circle at 50% 46%, transparent var(--r), #000 calc(var(--r) + 1px));
+      transition: --r 1.05s cubic-bezier(.7, 0, .2, 1), opacity .35s 1s; }
+    #g-boot.ax-intro.open { --r: 160vmax; opacity: 0; pointer-events: none; }
+    #g-boot.ax-intro .mark { width: 76px; height: 76px; border-radius: 24px; background: #fff; display: grid; place-items: center; color: #1D1D1F; font: 700 24px/1 "Inter", system-ui, sans-serif; letter-spacing: -.04em; animation: axPop .8s var(--spring) both; box-shadow: 0 0 0 1px rgba(0, 0, 0, .08), 0 2px 6px -2px rgba(0, 0, 0, .15); }
+    #g-boot.ax-intro .iname { font: italic 400 40px/1.1 "Instrument Serif", Georgia, serif; letter-spacing: -.01em; text-align: center; }
+    #g-boot.ax-intro .iname span { display: inline-block; animation: rise .7s var(--out) both; }
+    #g-boot.ax-intro small { font: 400 12px/1 "Inter", system-ui, sans-serif; letter-spacing: .02em; opacity: .55; animation: rise .6s 1s var(--out) both; }
+
+  </style>
 </head>
 <body>
   <div id="glass-wall" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -4799,7 +4961,7 @@
       <nav class="sidebar-nav" id="desktop-nav">
         <div class="nav-section">Workspace</div>
         <button class="nav-item" data-tab="dashboard" data-short="Home" title="Dashboard & Tasks">
-          <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="9" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="5" rx="1.8"/><rect x="13.5" y="11" width="7.5" height="10" rx="1.8"/><rect x="3" y="15" width="7.5" height="6" rx="1.8"/></svg></span>
+          <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg></span>
           <span class="nav-label">Home</span>
         </button>
         <button class="nav-item" data-tab="tasks" data-short="Tasks" title="Tasks & reminders">
@@ -4808,12 +4970,12 @@
           <span class="nav-badge" id="badge-mytasks" hidden>0</span>
         </button>
         <button class="nav-item" data-tab="leads" data-short="Leads" title="Leads CRM">
-          <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></span>
+          <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.7.7 2.8 2.4 3 5.2"/></svg></span>
           <span class="nav-label">Leads</span>
           <span class="nav-badge" id="badge-leads">0</span>
         </button>
         <button class="nav-item" data-tab="clients" data-short="Clients" title="Onboarded Clients">
-          <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.5h7.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></span>
+          <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M9 21v-6h6v6"/></svg></span>
           <span class="nav-label">Onboarded Clients</span>
         </button>
         <button class="nav-item" data-tab="portfolio" data-short="Our work" title="Our work — photos &amp; videos to share with leads">
@@ -4840,11 +5002,11 @@
           <span class="nav-badge" id="badge-catalog">0</span>
         </button>
         <button class="nav-item active" data-tab="boq" data-short="BOQ" title="Estimate & BOQ">
-          <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 20 4"/><path d="M4 20V14"/><path d="M4 20h6"/><path d="m8 16 1.5 1.5"/><path d="m11 13 1.5 1.5"/><path d="m14 10 1.5 1.5"/><path d="m17 7 1.5 1.5"/></svg></span>
+          <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
           <span class="nav-label">BOQ Builder</span>
         </button>
         <button class="nav-item" data-tab="billing" data-short="Billing" title="GST Billing">
-          <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2.8h12a1 1 0 0 1 1 1V21l-3-2-2.5 2-1.5-1.2L10.5 21 8 19l-3 2V3.8a1 1 0 0 1 1-1z"/><path d="M9 8h6"/><path d="M9 12h6"/><path d="M9 16h3"/></svg></span>
+          <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span>
           <span class="nav-label">GST Bills</span>
         </button>
         <button class="nav-item" data-tab="payments" data-short="Payments" title="Payments in & out">
@@ -4911,6 +5073,7 @@
           <button type="button" class="cloud-chip" id="cloud-chip" hidden data-state="off" aria-label="Google Drive sync status">
             <span class="cloud-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 7.97z"/></svg></span><span class="cloud-label">Drive</span>
           </button>
+          <button type="button" class="ax-ib ax-bell" id="ax-bell" aria-label="Needs attention"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><i hidden></i></button>
           <div class="menu-wrap">
             <button type="button" class="btn btn-primary btn-sm tb-new" id="btn-quick-new" aria-haspopup="menu" aria-expanded="false" aria-label="Create new">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg><span class="hide-phone">New</span>
@@ -5787,11 +5950,11 @@
   <!-- Mobile Bottom Navigation -->
   <button type="button" class="fab" id="fab" aria-label="Create new"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   <nav class="mobile-nav" id="mobile-nav" aria-label="Quick navigation">
-    <button class="mobile-nav-btn" data-tab="dashboard"><span class="mnav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="9" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="5" rx="1.8"/><rect x="13.5" y="11" width="7.5" height="10" rx="1.8"/><rect x="3" y="15" width="7.5" height="6" rx="1.8"/></svg></span><span>Home</span></button>
-    <button class="mobile-nav-btn" data-tab="leads"><span class="mnav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></span><span>Leads</span></button>
+    <button class="mobile-nav-btn" data-tab="dashboard"><span class="mnav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg></span><span>Home</span></button>
+    <button class="mobile-nav-btn" data-tab="leads"><span class="mnav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.7.7 2.8 2.4 3 5.2"/></svg></span><span>Leads</span></button>
     <button type="button" class="mobile-nav-btn mnav-add" data-fab-proxy aria-label="Create new"><span class="mnav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>New</span></button>
-    <button class="mobile-nav-btn" data-tab="billing"><span class="mnav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span>Bills</span></button>
-    <button class="mobile-nav-btn" id="btn-mobile-more" aria-label="More screens"><span class="mnav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg></span><span>More</span></button>
+    <button class="mobile-nav-btn" data-tab="billing"><span class="mnav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span>Bills</span></button>
+    <button class="mobile-nav-btn" id="btn-mobile-more" aria-label="More screens"><span class="mnav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></span><span>More</span></button>
 </nav>
 
   <!-- Call / meeting reminders -->
@@ -12462,7 +12625,7 @@
       function magApply() {
         magRaf = 0;
         const nav = document.getElementById('desktop-nav'); if (!nav) return;
-        const on = magY !== null && glassOn() && motionOK() && !document.documentElement.hasAttribute('data-navlabels') && window.innerWidth >= 768;
+        const on = false; // the artifact layer scales only the icons
         if (!on) {
           if (magBase) { magBase.all.forEach(n => { n.style.removeProperty('--mag'); n.style.removeProperty('--dy'); }); magBase = null; placeNavInd('dock'); }
           return;
@@ -12520,11 +12683,20 @@
           const v = card.querySelector('.kpi-value'), l = card.querySelector('.kpi-label'); if (!v || !l) return;
           const key = l.textContent.trim(), txt = v.textContent.trim();
           if (odoSeen[key] === txt || !/[0-9]/.test(txt)) { odoSeen[key] = txt; return; }
-          const from = odoSeen[key] || ''; odoSeen[key] = txt;
-          v.setAttribute('aria-label', txt);
-          v.innerHTML = `<span aria-hidden="true">${odoHtml(txt, from)}</span>`;
-          requestAnimationFrame(() => requestAnimationFrame(() => v.querySelectorAll('.odo-reel').forEach(r => r.style.setProperty('--d', r.dataset.to))));
+          odoSeen[key] = txt;
+          axRoll(v, txt);
         });
+      }
+      // count a figure up from 0, keeping its prefix, suffix, commas and decimals ("₹12.5L", "1,240", "7")
+      function axRoll(el, txt) {
+        const m = String(txt).match(/^(.*?)(\d[\d,]*(?:\.\d+)?)(.*)$/); if (!m) return;
+        const [, pre, num, post] = m; const target = parseFloat(num.replace(/,/g, '')); if (!isFinite(target)) return;
+        const dec = (num.split('.')[1] || '').length, comma = num.includes(',');
+        const fmt = x => { const r = dec ? x.toFixed(dec) : String(Math.round(x)); return comma ? Number(r).toLocaleString('en-IN', { minimumFractionDigits: dec, maximumFractionDigits: dec }) : r; };
+        el.setAttribute('aria-label', txt);
+        const t0 = performance.now(); clearTimeout(el._axRollEnd);
+        const step = t => { const k = Math.min(1, (t - t0) / 950), e = 1 - Math.pow(1 - k, 4); el.textContent = pre + fmt(target * e) + post; if (k < 1 && el.isConnected) requestAnimationFrame(step); else el.textContent = txt; };
+        requestAnimationFrame(step);
       }
 
       // page change fade
@@ -12582,7 +12754,7 @@
       // leaving a page: its cards sink back into the glass, then the new page arrives (taps on the menus only)
       document.addEventListener('click', e => {
         const t = e.target.closest && e.target.closest('#desktop-nav .nav-item[data-tab], .mobile-nav-btn[data-tab], [data-gh-tab]');
-        if (!t || t.__go || !cine()) return;
+        if (!t || t.__go || !cine() || true) return; // the artifact changes page at once
         const tab = t.dataset.tab || t.dataset.ghTab;
         if (!tab || tab === state.activeTab || tab === 'quickpay' || tab === 'trash') return;
         const v = [...document.querySelectorAll('.app-view')].find(x => x.style.display !== 'none');
@@ -12596,12 +12768,13 @@
         if (!cine()) return;
         const root = document.documentElement;
         [...document.querySelectorAll('#desktop-nav > .nav-item')].forEach((n, i) => n.style.setProperty('--ni', Math.min(i, 16)));
-        root.classList.remove('g-open'); void root.offsetWidth; root.classList.add('g-open');
+        root.classList.remove('g-open');
         setTimeout(() => root.classList.remove('g-open'), 1700);
         glassPageIn(450);
       }
       // the white marker glides to the new page and stretches on the way like a drop
       function liquidMarker(ind, from, to, wide, m) {
+        return; // the artifact's pill just glides (see the CSS transition)
         if (!ind.animate) return;
         const vertical = Math.abs(to.y - from.y) >= Math.abs(to.x - from.x);
         const stretch = vertical ? (wide ? 'scale(0.96, 1.4)' : 'scale(0.8, 1.38)') : 'scale(1.38, 0.8)';
@@ -12615,7 +12788,7 @@
       }
       // touch: a press blooms from the exact point; mouse: tiles lean in 3D, buttons drift toward the pointer
       document.addEventListener('pointerdown', e => {
-        if (!cine()) return;
+        if (true) return; // no ripple in the artifact
         const host = e.target.closest && e.target.closest('.btn, .chip, .lead-view-chip, .hub-tab, .gh-ico');
         if (!host || host.disabled) return;
         const r = host.getBoundingClientRect(); const size = Math.max(r.width, r.height) * 2.4;
@@ -12627,7 +12800,7 @@
         dot.animate([{ transform: 'scale(0)', opacity: 0.3 }, { transform: 'scale(1)', opacity: 0 }], { duration: 620, easing: V24_EASE }).onfinish = () => { dot.remove(); if (add && !host.querySelector('.v24-ripple')) host.classList.remove('v24-rip-host'); };
       }, { passive: true });
       (function () {
-        const TILT = '#dash-kpis .kpi-card, .hub-kpi, .gh-w, .version-card', MAG = '.btn, .gh-ico';
+        const TILT = '.ax-none', MAG = '.ax-none'; // tilt now lives in the artifact layer
         let px = 0, py = 0, target = null, queued = false, magnet = null, tiltRaf = 0; const tilts = new Map();
         const step = () => {
           tiltRaf = 0;
@@ -12670,16 +12843,12 @@
         if (!force) { try { if (sessionStorage.getItem('ids_boot')) { if (!appLocked()) setTimeout(glassOpening, 150); return; } sessionStorage.setItem('ids_boot', '1'); } catch (e) { /* ignore */ } }
         if (!appLocked()) setTimeout(() => { try { glassOpening(); } catch (e) { /* ignore */ } }, 1500);
         const old = document.getElementById('g-boot'); if (old) old.remove();
-        const img = document.querySelector('.sidebar-brand .brand-mark img');
-        const name = ((document.querySelector('.sidebar-brand .brand-name') || {}).textContent || 'Interior Dezign Studio').trim();
-        const d = document.createElement('div'); d.id = 'g-boot'; d.setAttribute('aria-hidden', 'true');
-        d.innerHTML = `<div class="gb-in"><div class="gb-logo">${img ? `<img src="${img.getAttribute('src')}" alt="">` : ''}</div><div class="gb-name">${[...name.toUpperCase()].map((c, i) => `<span style="--c:${i}">${c === ' ' ? '&nbsp;' : escapeHtml(c)}</span>`).join('')}</div><div class="gb-sub">Studio OS</div><div class="gb-bar"><i></i></div></div>`;
+        const d = document.createElement('div'); d.id = 'g-boot'; d.className = 'ax-intro'; d.setAttribute('role', 'presentation');
+        d.innerHTML = `<div class="mark">IDZ</div><div class="iname">${[...'Interior Dezign'].map((c, i) => `<span style="animation-delay:${250 + i * 38}ms">${c === ' ' ? '&nbsp;' : escapeHtml(c)}</span>`).join('')}</div><small>Tap to skip</small>`;
         document.body.appendChild(d);
-        const wl = document.getElementById('glass-wall'); if (wl) { wl.classList.remove('focus-in'); void wl.offsetWidth; wl.classList.add('focus-in'); setTimeout(() => wl.classList.remove('focus-in'), 3200); }
-        const done = () => d.remove();
+        const done = () => { if (d.classList.contains('open')) return; d.classList.add('open'); setTimeout(() => d.remove(), 1500); };
         d.addEventListener('click', done);
-        d.addEventListener('animationend', ev => { if (ev.target === d) done(); });
-        setTimeout(done, 3200);
+        setTimeout(done, 1900);
       }
       setTimeout(() => glassBoot(false), 0);
 
@@ -26320,6 +26489,215 @@ This MOU is subject to Pune jurisdiction.`
         draggedRoomIdx = null;
         document.querySelectorAll('.room-boq-card').forEach(el => el.classList.remove('dragging', 'drag-over'));
       });
+
+      // ===== IDZ UI artifact behaviours: windows from the pointer, row menus, Create / Apps / bell, tilt, icon magnify =====
+      (function axBehaviour() {
+        const R = document.documentElement;
+        const on = () => R.getAttribute('data-glass') === 'on';
+        const phone = () => window.innerWidth < 768;
+        const AXI = {
+          leads: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.7.7 2.8 2.4 3 5.2"/>',
+          est: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+          bill: '<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+          site: '<path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M9 21v-6h6v6"/>',
+          check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+          x: '<path d="M6 6l12 12M18 6 6 18"/>',
+          phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',
+          chat: '<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/>',
+          cal: '<rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+          in: '<path d="M12 4v12M6 10l6 6 6-6M5 20h14"/>',
+          out: '<path d="M12 20V8M6 14l6-6 6 6M5 4h14"/>',
+          rupee: '<path d="M7 4h10M7 8.5h10M7 4c4.5 0 6.5 1.8 6.5 4.5S11.5 13 7 13l8 7"/>',
+          copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'
+        };
+        const ic = (k, st) => `<svg viewBox="0 0 24 24" ${st || ''} fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AXI[k] || ''}</svg>`;
+        // click something the app already listens for (keeps every rule, permission and Undo of the real app)
+        const fire = (attr, val) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute(attr, val == null ? '' : val); b.style.display = 'none'; document.body.appendChild(b); try { b.click(); } finally { b.remove(); } };
+
+        // the last place the pointer touched: windows grow from there
+        let PT = null;
+        document.addEventListener('pointerdown', e => { PT = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
+        const originFor = el => {
+          if (!PT || Date.now() - PT.t > 1500 || phone()) { el.style.removeProperty('--ax-ox'); el.style.removeProperty('--ax-oy'); return; }
+          const r = el.getBoundingClientRect(); if (!r.width) return;
+          el.style.setProperty('--ax-ox', Math.max(0, Math.min(100, (PT.x - r.left) / r.width * 100)) + '%');
+          el.style.setProperty('--ax-oy', Math.max(0, Math.min(100, (PT.y - r.top) / r.height * 100)) + '%');
+        };
+        const modalMO = new MutationObserver(list => list.forEach(m => {
+          const bd = m.target; if (!bd.classList.contains('open') || (m.oldValue || '').split(/\s+/).includes('open')) return;
+          const box = bd.querySelector('.modal-box'); if (box) originFor(box);
+        }));
+        document.querySelectorAll('.modal-backdrop').forEach(bd => modalMO.observe(bd, { attributes: true, attributeFilter: ['class'], attributeOldValue: true }));
+
+        // ---- the artifact's own window: Create, Apps, Needs attention, the phone row menu ----
+        let W = null, lastFocus = null;
+        function closeWin(now) {
+          if (!W) return; const { w, sc } = W; W = null;
+          if (now || !motionOK()) { w.remove(); sc.remove(); } else { w.classList.remove('show'); sc.classList.remove('show'); setTimeout(() => { w.remove(); sc.remove(); }, 280); }
+          if (lastFocus && lastFocus.focus) try { lastFocus.focus({ preventScroll: true }); } catch (e) { /* gone */ }
+        }
+        function openWin(title, body) {
+          closeWin(true); closeMenu(); lastFocus = document.activeElement;
+          const sc = document.createElement('div'); sc.className = 'ax-scrim'; sc.onclick = () => { if (!suppress) closeWin(); };
+          const w = document.createElement('div'); w.className = 'ax-win'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', title || 'Menu');
+          w.innerHTML = `<div class="grab"></div>${title ? `<div class="wh"><h3>${escapeHtml(title)}</h3><button type="button" class="ax-ib" data-ax-close aria-label="Close">${ic('x')}</button></div>` : ''}<div class="wb">${body}</div>`;
+          document.body.append(sc, w); W = { w, sc };
+          if (PT && Date.now() - PT.t < 1500 && !phone()) { const r = w.getBoundingClientRect(); w.style.transformOrigin = `${Math.max(0, Math.min(100, (PT.x - r.left) / r.width * 100))}% ${Math.max(0, Math.min(100, (PT.y - r.top) / r.height * 100))}%`; }
+          requestAnimationFrame(() => { sc.classList.add('show'); w.classList.add('show'); const f = w.querySelector('[data-ax-close]') || w.querySelector('button'); if (f) f.focus({ preventScroll: true }); });
+          w.addEventListener('click', e => { if (e.target.closest('[data-ax-close]')) closeWin(); });
+          return w;
+        }
+        const tiles = items => `<div class="ax-tiles">${items.map((it, i) => `<button type="button" data-ax-i="${i}"><span class="tile">${it.svg}</span>${escapeHtml(it.label)}</button>`).join('')}</div>`;
+        function tileWin(title, items) {
+          const w = openWin(title, tiles(items));
+          w.querySelector('.ax-tiles').addEventListener('click', e => { const b = e.target.closest('[data-ax-i]'); if (!b) return; const it = items[+b.dataset.axI]; closeWin(true); it.run(); });
+        }
+
+        // + in the phone dock: the "Create" window
+        function createWin() {
+          const pick = q => document.querySelector(`#menu-quick-new .pop-item[data-qn="${q}"]`);
+          const via = el => () => { if (el) el.click(); };
+          const qp = document.querySelector('#menu-quick-new [data-quickpay]'), pin = document.querySelector('#menu-quick-new [data-pay-new="in"]'), pout = document.querySelector('#menu-quick-new [data-pay-new="out"]');
+          const items = [
+            { k: 'lead', label: 'Lead', svg: ic('leads'), el: pick('lead') }, { k: 'estimate', label: 'Estimate', svg: ic('est'), el: pick('estimate') },
+            { k: 'bill', label: 'Bill', svg: ic('bill'), el: document.querySelector('#menu-quick-new [data-action="open-new-bill"]') }, { k: 'client', label: 'Client', svg: ic('site'), el: pick('client') },
+            { k: 'task', label: 'Task', svg: ic('check'), el: pick('task') }, { k: 'in', label: 'Money in', svg: ic('in'), el: pin },
+            { k: 'out', label: 'Money out', svg: ic('out'), el: pout }, { k: 'qp', label: 'Quick ₹', svg: ic('rupee'), el: qp }
+          ].filter(it => it.el && !it.el.hidden && getComputedStyle(it.el).display !== 'none').map(it => ({ ...it, run: via(it.el) }));
+          tileWin('Create', items);
+        }
+        // More in the phone dock: the "Apps" window with every page you can open
+        function appsWin() {
+          const items = [...document.querySelectorAll('#desktop-nav > .nav-item')].filter(n => !n.classList.contains('hidden-role') && n.style.display !== 'none' && !n.hidden)
+            .map(n => ({ label: n.dataset.short || (n.querySelector('.nav-label') || {}).textContent || '', svg: (n.querySelector('.nav-ico') || {}).innerHTML || '', run: () => n.click() }));
+          tileWin('Apps', items);
+        }
+        document.addEventListener('click', e => {
+          if (!on()) return;
+          if (e.target.closest('[data-fab-proxy]')) { e.preventDefault(); e.stopImmediatePropagation(); createWin(); return; }
+          if (e.target.closest('#btn-mobile-more')) { e.preventDefault(); e.stopImmediatePropagation(); appsWin(); return; }
+        }, true);
+
+        // ---- the bell: "Needs attention" (late follow-ups, overdue tasks, bills not paid) ----
+        function alerts() {
+          const out = []; const today = getDateOffset(0);
+          try {
+            getScopedLeads().filter(l => !CLOSED_LEAD_STAGES.includes(l.stage)).forEach(l => {
+              const n = leadNext(l); if (!n || !n.at) return; const w = whenLabel(n.at);
+              if (w && w.cls === 'due-late') out.push({ k: 'lead', id: l.id, i: 'leads', t: `Follow up with ${l.name}`, s: [w.text, l.property, l.location].filter(Boolean).join(' · ') });
+            });
+          } catch (e) { /* leads not ready */ }
+          try { getScopedTasks().filter(t => !t.done && t.dueDate && t.dueDate < today).forEach(t => out.push({ k: 'task', id: t.id, i: 'cal', t: t.title, s: 'Task was due ' + t.dueDate })); } catch (e) { /* tasks not ready */ }
+          try {
+            if (getCurrentPermissions().canSeeFinance) (state.invoices || []).filter(i => i.status === 'Sent').forEach(i => out.push({ k: 'bill', id: i.id, i: 'bill', t: `${i.invoiceNo || 'Bill'} is not paid yet`, s: [i.clientName, typeof formatINR === 'function' ? formatINR(getInvoiceGross(i)) : ''].filter(Boolean).join(' · ') }));
+          } catch (e) { /* bills not ready */ }
+          return out;
+        }
+        function bellDot() { const n = alerts().length; document.querySelectorAll('.ax-bell i').forEach(i => { i.hidden = !n; }); document.querySelectorAll('.ax-bell').forEach(b => b.setAttribute('aria-label', n ? `Needs attention: ${n}` : 'Nothing needs attention')); }
+        function bellWin() {
+          const a = alerts();
+          const w = openWin('Needs attention', a.length ? `<div class="ax-list2">${a.map((x, i) => `<button type="button" class="ax-ap" data-ax-a="${i}"><span class="tile">${ic(x.i)}</span><span class="who"><b>${escapeHtml(x.t)}</b><span>${escapeHtml(x.s)}</span></span></button>`).join('')}</div>` : '<div class="ax-empty"><b>All clear</b>Nothing overdue.</div>');
+          w.addEventListener('click', e => {
+            const b = e.target.closest('[data-ax-a]'); if (!b) return; const x = a[+b.dataset.axA]; closeWin(true);
+            if (x.k === 'lead') fire('data-open-lead', x.id); else if (x.k === 'task') switchTab('tasks'); else switchTab('billing');
+          });
+        }
+        document.addEventListener('click', e => { if (e.target.closest('.ax-bell')) { e.preventDefault(); bellWin(); } });
+        const _renderAll = renderAll;
+        renderAll = function () { const r = _renderAll.apply(this, arguments); try { bellDot(); } catch (e) { /* ignore */ } return r; };
+
+        // ---- right-click (desktop) and long-press (touch) menus on lead rows ----
+        let CM = null, lpT = null, suppress = false;
+        const ROWSEL = '.ax-row, [data-lead-card]';
+        const rowLead = r => { const o = r.querySelector('[data-open-lead]'); return o ? o.dataset.openLead : r.dataset.leadCard; };
+        const openLink = u => { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); };
+        function change(label, fn) {
+          const before = JSON.stringify(state); fn(); commitState(); renderAll(); showToast(label);
+          try { offerUndo(before); } catch (e) { /* toast still shows */ }
+        }
+        function menuItems(id) {
+          const l = findLead(id); if (!l) return null; const perms = getCurrentPermissions();
+          const closed = CLOSED_LEAD_STAGES.includes(l.stage); const ph = l.phone ? phoneDigits(l.phone) : '';
+          return [['Open', 'leads', () => fire('data-open-lead', id)],
+            ...(ph ? [['WhatsApp', 'chat', () => fire('data-wa-lead', id)], ['Call ' + l.phone, 'phone', () => openLink('tel:' + ph)]] : []),
+            ...(perms.canEditClients && !closed ? [['Make client & estimate', 'est', () => fire('data-onboard-lead', id)]] : []),
+            ...(perms.canEditLeads && l.stage !== 'Closed Won' ? [['Mark as won', 'check', () => change(`${l.name} marked won`, () => { l.stage = 'Closed Won'; })]] : []),
+            ...(ph ? [['Copy phone number', 'copy', () => { try { navigator.clipboard.writeText(l.phone).then(() => showToast('Phone number copied'), () => showToast(l.phone)); } catch (e) { showToast(l.phone); } }]] : []),
+            ...(perms.canEditLeads ? [0, ['Delete lead', 'x', () => change('Lead deleted', () => { state.leads = state.leads.filter(x => x.id !== id); }), 1]] : [])];
+        }
+        function closeMenu() { if (CM) { CM.remove(); CM = null; } }
+        function openMenu(id, x, y) {
+          if (W || document.querySelector('.modal-backdrop.open')) return; const items = menuItems(id); if (!items) return; closeMenu();
+          const btn = (it, i) => it ? `<button type="button" role="menuitem" data-mi="${i}" class="${it[3] ? 'danger' : ''}">${ic(it[1])}${escapeHtml(it[0])}</button>` : '<hr>';
+          if (x == null || phone() || (window.matchMedia && matchMedia('(pointer: coarse)').matches)) {
+            const w = openWin('', `<div class="ax-sheetmenu" role="menu">${items.map((it, i) => it ? btn(it, i) : '').join('')}</div>`);
+            w.querySelector('.wb').onclick = e => { const b = e.target.closest('[data-mi]'); if (b) { closeWin(true); items[+b.dataset.mi][2](); } };
+            return;
+          }
+          const m = document.createElement('div'); m.className = 'ax-cmenu'; m.setAttribute('role', 'menu'); m.innerHTML = items.map(btn).join(''); document.body.appendChild(m);
+          const r = m.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px'; m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+          requestAnimationFrame(() => m.classList.add('show')); CM = m; const f = m.querySelector('button'); if (f) f.focus({ preventScroll: true });
+          m.onclick = e => { const b = e.target.closest('[data-mi]'); if (b) { closeMenu(); items[+b.dataset.mi][2](); } };
+        }
+        document.addEventListener('contextmenu', e => {
+          if (!on()) return; const r = e.target.closest(ROWSEL); if (!r || r.closest('.modal-box, .ax-win') || !rowLead(r)) return;
+          e.preventDefault(); openMenu(rowLead(r), e.clientX, e.clientY);
+        });
+        document.addEventListener('pointerdown', e => {
+          if (CM && !e.target.closest('.ax-cmenu')) closeMenu();
+          if (!on()) return;
+          const r = e.target.closest(ROWSEL); if (!r || e.pointerType === 'mouse' || r.closest('.modal-box, .ax-win') || e.target.closest('a, .ax-rd, .btn, input, select') || !rowLead(r)) return;
+          r.classList.add('pressing'); clearTimeout(lpT);
+          lpT = setTimeout(() => { r.classList.remove('pressing'); if (W) return; suppress = true; setTimeout(() => { suppress = false; }, 700); if (navigator.vibrate) navigator.vibrate(8); openMenu(rowLead(r)); }, 480);
+          const end = () => { clearTimeout(lpT); r.classList.remove('pressing'); ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => r.removeEventListener(t, end)); };
+          ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => r.addEventListener(t, end));
+        });
+        // after a long-press, the lift of the finger must not also open the row
+        document.addEventListener('click', e => { if (suppress && !e.target.closest('.ax-win')) { suppress = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+        addEventListener('scroll', closeMenu, true); addEventListener('resize', closeMenu);
+        // the whole row opens the lead (not just the name), like the artifact; Enter / Space too
+        document.addEventListener('click', e => {
+          const r = e.target.closest('.ax-row'); if (!r || e.target.closest('button, a, input, select, label')) return;
+          const o = r.querySelector('[data-open-lead]'); if (o) o.click();
+        });
+
+        // keys: Esc closes, arrows walk the menu, "/" opens search
+        document.addEventListener('keydown', e => {
+          if (CM) { if (e.key === 'Escape') { closeMenu(); return; } if (/Arrow(Down|Up)/.test(e.key)) { e.preventDefault(); const b = [...CM.querySelectorAll('button')], i = b.indexOf(document.activeElement); b[(i + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length].focus(); return; } }
+          if (W) {
+            if (e.key === 'Escape') { e.stopPropagation(); closeWin(); return; }
+            if (e.key === 'Tab') { const f = [...W.w.querySelectorAll('button, a[href], input')].filter(x => x.offsetParent !== null); if (f.length) { const i = f.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && (i === f.length - 1 || i < 0)) { e.preventDefault(); f[0].focus(); } } }
+            return;
+          }
+          const el = e.target; if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+          if (e.key === '/' && on() && !e.ctrlKey && !e.metaKey && !document.querySelector('.modal-backdrop.open, .cmdk-backdrop.open')) { const s = document.getElementById('btn-open-search'); if (s) { e.preventDefault(); s.click(); } }
+        }, true);
+
+        // ---- home stat cards lean toward the pointer ----
+        document.addEventListener('pointermove', e => {
+          if (e.pointerType !== 'mouse' || !on() || !motionOK()) return;
+          const c = e.target.closest && e.target.closest('#dash-kpis .ax-stat');
+          document.querySelectorAll('#dash-kpis .ax-stat[style*="rotate"]').forEach(x => { if (x !== c) x.style.transform = ''; });
+          if (!c || c.classList.contains('g-in')) return;
+          const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+          c.style.transform = `perspective(800px) rotateX(${(-y * 7).toFixed(2)}deg) rotateY(${(x * 7).toFixed(2)}deg) translateY(-3px)`;
+        }, { passive: true });
+        document.documentElement.addEventListener('pointerleave', () => document.querySelectorAll('#dash-kpis .ax-stat').forEach(x => { x.style.transform = ''; }));
+
+        // ---- the narrow (icons-only) menu: icons grow as the pointer passes, up to 1.42× ----
+        const nav = document.getElementById('desktop-nav');
+        if (nav) {
+          nav.addEventListener('pointermove', e => {
+            const sb = nav.closest('.sidebar');
+            if (e.pointerType !== 'mouse' || !on() || !motionOK() || (sb && sb.offsetWidth > 140)) return;
+            nav.querySelectorAll('.nav-item .nav-ico svg').forEach(sv => { const r = sv.getBoundingClientRect(), d = Math.abs(r.top + r.height / 2 - e.clientY); sv.style.transform = `scale(${1 + .42 * Math.max(0, 1 - d / 110)})`; });
+          });
+          nav.addEventListener('pointerleave', () => nav.querySelectorAll('.nav-item .nav-ico svg').forEach(sv => { sv.style.transform = ''; }));
+        }
+
+        // numbers count up again each time Home is opened
+        document.addEventListener('click', e => { if (e.target.closest('[data-tab="dashboard"]')) Object.keys(odoSeen).forEach(k => delete odoSeen[k]); }, true);
+      })();
 
       // Boot Application Immediately
       renderAll();
