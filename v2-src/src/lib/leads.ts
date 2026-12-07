@@ -1,0 +1,262 @@
+// Leads — the same rules and saved shapes as the studio app (index.html, "Leads CRM" and the call flow).
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { formatINR, formatLakhs, whenLabel } from './home';
+import { saveStudio, uid } from './save';
+
+export const LEAD_STAGES = ['New Enquiry', 'Call Back', 'Interested', 'Meeting Scheduled', 'Meeting Done', 'Estimate Sent', 'Negotiation', 'Closed Won', 'Not Interested'];
+export const CLOSED = ['Closed Won', 'Not Interested'];
+const LEGACY: Record<string, string> = { 'Discovery Call': 'Interested', 'Site Visit Done': 'Meeting Done', 'BOQ Shared': 'Estimate Sent' };
+export const MEETING_KINDS = ['Site visit', 'Office meeting', 'Online meeting'];
+export const NOT_INTERESTED_REASONS = ['Budget too low', 'Already hired someone', 'Just exploring', 'Project postponed', 'Wrong number / not reachable', 'Other'];
+export const SCOPE_OPTIONS = ['Full home', 'Modular kitchen', 'Wardrobes', 'Living room', 'Bedrooms', 'False ceiling', 'Painting', 'Renovation / civil', 'Office / commercial'];
+export const STYLE_OPTIONS = ['Not decided', 'Modern', 'Contemporary', 'Minimal', 'Classic / luxury', 'Indian traditional', 'Scandinavian'];
+export const POSSESSION_OPTIONS = ['Ready / possession received', 'Within 3 months', '3–6 months', '6–12 months', 'More than a year', 'Under construction', 'Not sure'];
+export const PROPERTY_OPTIONS = ['1BHK', '2BHK', '2.5BHK', '3BHK', '3.5BHK', '4BHK', '5BHK+', 'Villa', 'Row house', 'Penthouse', 'Commercial'];
+export const SOURCES: [string, string][] = [['BNI', 'BNI Referral'], ['Meta Ads', 'Meta Ads'], ['Referral', 'Past Client Referral'], ['Website', 'Website Enquiry']];
+export const NEXT_PRESETS = ['Call', 'Call back', 'Follow up', 'WhatsApp follow-up', 'Book meeting', 'Send estimate', 'Follow up on estimate'];
+export const CALL_TEXT: Record<string, string> = { no_answer: 'No answer', callback: 'Busy — call back', interested: 'Interested', not_interested: 'Not interested', considering: 'Still considering', negotiating: 'Negotiating', ready: 'Ready to book', spoke: 'Spoke' };
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+export const localDT = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+const roundUp15 = (d: Date) => { const x = new Date(d); x.setSeconds(0, 0); x.setMinutes(Math.ceil(x.getMinutes() / 15) * 15); return x; };
+export const atTime = (days: number, h: number, m = 0) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(h, m, 0, 0); return d; };
+export const parseDT = (s: any) => { if (!s) return null; const d = new Date(String(s).length === 10 ? `${s}T10:00` : s); return isNaN(+d) ? null : d; };
+export const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th'}`;
+export const phoneDigits = (p: string) => String(p || '').replace(/[^\d+]/g, '');
+export const getDateOffset = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().split('T')[0]; };
+
+export function quickTimes(kind: string) {
+  const now = new Date(); const list: [string, Date][] = [];
+  if (kind !== 'meeting') {
+    list.push(['In 1 hour', roundUp15(new Date(now.getTime() + 3600000))]);
+    list.push(['In 3 hours', roundUp15(new Date(now.getTime() + 3 * 3600000))]);
+    if (now.getHours() < 17) list.push(['This evening 6 pm', atTime(0, 18)]);
+  } else if (now.getHours() < 15) list.push(['Today 5 pm', atTime(0, 17)]);
+  list.push(['Tomorrow 11 am', atTime(1, 11)]);
+  if (kind === 'meeting') list.push(['Tomorrow 4 pm', atTime(1, 16)]);
+  list.push(['In 2 days', atTime(2, 11)]);
+  return list;
+}
+
+export function normalizeLead(l: any) {
+  if (!l) return l;
+  if (LEGACY[l.stage]) l.stage = LEGACY[l.stage];
+  if (!l.stage) l.stage = 'New Enquiry';
+  if (!Array.isArray(l.activities)) l.activities = [];
+  if (!Array.isArray(l.meetings)) l.meetings = [];
+  if (!l.requirements || typeof l.requirements !== 'object') l.requirements = {};
+  if (!l.possession && l.requirements.possession) l.possession = l.requirements.possession;
+  return l;
+}
+export function leadNext(l: any) {
+  if (CLOSED.includes(l.stage)) return null;
+  if (l.next && l.next.at) return l.next;
+  if (l.followup) return { type: 'followup', at: `${l.followup}T10:00`, label: 'Follow up' };
+  return { type: 'call', at: '', label: 'First call' };
+}
+const isCallLike = (a: any) => a && (a.type === 'call' || (a.type === 'discussion' && a.channel === 'Call'));
+export const lastCall = (l: any) => (l.activities || []).find(isCallLike);
+export function missedInARow(l: any) { let n = 0; for (const a of (l.activities || [])) { if (a.type !== 'call') continue; if (a.outcome === 'no_answer') n++; else break; } return n; }
+export function leadToCall(l: any) {
+  if (CLOSED.includes(l.stage)) return false;
+  const called = (l.activities || []).some((a: any) => isCallLike(a) || ['call', 'discussion', 'meeting', 'whatsapp', 'estimate'].includes(a.type)) || (l.meetings || []).some((m: any) => m.status === 'scheduled');
+  if (!called) return true;
+  const n = leadNext(l); const d = n && n.at ? parseDT(n.at) : null;
+  return Boolean(d && d <= new Date());
+}
+export function suggestNoAnswerTime(l: any) {
+  const n = missedInARow(l) + 1; const d = new Date();
+  if (n >= 3) return localDT(atTime(1, 11));
+  const t = roundUp15(new Date(d.getTime() + (n === 1 ? 2 : 4) * 3600000));
+  if (t.getHours() >= 20 || t.getHours() < 9) return localDT(atTime(t.getHours() < 9 && t.getDate() === d.getDate() ? 0 : 1, 11));
+  return localDT(t);
+}
+
+export function normProperty(v: any) {
+  const s = String(v || '').toUpperCase().replace(/_/g, ' ');
+  const m = s.match(/(\d)\s*(\.5)?\s*BHK/); if (m) return `${m[1]}${m[2] || ''}BHK`;
+  if (/VILLA|BUNGALOW|ROW/.test(s)) return 'Villa';
+  if (/OFFICE|COMMERCIAL|SHOP/.test(s)) return 'Commercial';
+  if (/PENTHOUSE/.test(s)) return 'Penthouse';
+  const sq = s.match(/(\d{3,5})\s*(SQ|SFT|SQFT|SQ\.?\s*FT)/); if (sq) return `${sq[1]} sq.ft`;
+  return v ? String(v).trim().replace(/_/g, ' ') : '';
+}
+export function normPossession(v: any) {
+  const raw = String(v || '').trim(); if (!raw) return '';
+  const s2 = raw.toLowerCase().replace(/_/g, ' ');
+  const hit = POSSESSION_OPTIONS.find(o => o.toLowerCase() === s2); if (hit) return hit;
+  if (/not sure|don.?t know|dont know|undecided|^na$|^n\/a$/.test(s2)) return 'Not sure';
+  if (/ready|received|completed|immediate|move in|moved in|already|possession done|got possession|handed over|^yes$|^done$/.test(s2)) return 'Ready / possession received';
+  const m = s2.match(/(\d+(?:\.\d+)?)\s*(?:-|to|–)?\s*(\d+(?:\.\d+)?)?\s*(month|months|mon|mnth|mths|year|years|yr|yrs)/);
+  if (m) { let n = Number(m[2] || m[1]); if (/^y/.test(m[3])) n *= 12; if (n <= 3) return 'Within 3 months'; if (n <= 6) return '3–6 months'; if (n <= 12) return '6–12 months'; return 'More than a year'; }
+  if (/under construction|construction|\buc\b|not ready|not yet|awaited|pending/.test(s2)) return 'Under construction';
+  return raw.charAt(0).toUpperCase() + raw.slice(1);
+}
+const joinPlace = (area: any, city: any) => { const a = String(area || '').trim(), c = String(city || '').trim(); return a && c && a.toLowerCase() !== c.toLowerCase() ? `${a}, ${c}` : (a || c); };
+
+export function leadDateText(l: any) {
+  const raw = l.createdAt || ''; if (!raw) return '';
+  let d = new Date(raw); if (isNaN(+d)) d = new Date(String(raw).replace(/([+-]\d\d)(\d\d)$/, '$1:$2'));
+  return isNaN(+d) ? String(raw) : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+export function leadInfoRows(l: any, money: boolean): [string, string][] {
+  return [
+    ['Date', leadDateText(l)], ['Platform', l.platform || (l.source === 'Meta Ads' ? 'Meta' : '')], ['City', l.city || (!l.area ? l.location : '') || ''],
+    ['Area / location', l.area || ''], ['Property type', l.propertyType || ''], ['Property size', l.property || ''],
+    ['Budget', money ? (Number(l.budget) ? formatLakhs(l.budget) : '') : '—'], ['Possession status', l.possession || ''],
+    ['Planning to start', l.startPlan || ''], ['Email', l.email || ''], ['Lead ID', l.metaLeadId || ''],
+  ];
+}
+export function activityText(a: any) {
+  if (a.type === 'call') {
+    let t = `Call — ${CALL_TEXT[a.outcome] || 'Spoke'}`;
+    if (a.outcome === 'no_answer' && a.attempt) t += ` (${ordinal(a.attempt)} try)`;
+    if (a.reason) t += `: ${a.reason}`;
+    if (a.nextAt) t += ` · next ${whenLabel(a.nextAt).text.replace(' late', ' (overdue)')}`;
+    return t;
+  }
+  if (a.type === 'meeting') {
+    const when = a.start ? new Date(a.start).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+    return ({ scheduled: `${a.kind} booked · ${when}`, rescheduled: `${a.kind} moved to ${when}`, done: `${a.kind} done`, no_show: `${a.kind} — client did not show up`, cancelled: `${a.kind} cancelled` } as any)[a.outcome] || `${a.kind}`;
+  }
+  if (a.type === 'estimate') return `Estimate sent${a.amount ? ` — ${formatINR(a.amount)}` : ''}${a.estNo ? ` (${a.estNo})` : ''}`;
+  if (a.type === 'requirements') return 'Requirements recorded';
+  if (a.type === 'stage') return `Stage → ${a.stage}`;
+  if (a.type === 'converted') return 'Converted to client';
+  if (a.type === 'followup') { const d = parseDT(a.nextAt); return `Follow-up changed → ${a.label || 'Follow up'} · ${d ? d.toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''}`; }
+  if (a.type === 'details') return 'Lead details edited';
+  if (a.type === 'files') return `${a.count > 1 ? a.count + ' files' : 'File'} added: ${a.names || ''}`;
+  if (a.type === 'whatsapp') return `WhatsApp — ${a.title || 'message'}${a.copied ? ' (copied)' : ''}`;
+  if (a.type === 'discussion') return `${a.channel || 'Discussion'}${a.outcome && CALL_TEXT[a.outcome] ? ' — ' + CALL_TEXT[a.outcome] : ''}`;
+  return a.note || 'Note';
+}
+export function calendarLink(l: any, m: any) {
+  const end = new Date(parseDT(m.start) as Date); end.setMinutes(end.getMinutes() + Number(m.duration || 60));
+  const c = (s: string) => s.replace(/[-:]/g, '') + '00';
+  const r = l.requirements || {};
+  const details = [`Client: ${l.name}${l.phone ? ' · ' + l.phone : ''}${l.email ? ' · ' + l.email : ''}`, r.propertyType || l.property ? `Property: ${r.propertyType || l.property}${r.area || l.location ? ', ' + (r.area || l.location) : ''}` : '', m.note ? `Note: ${m.note}` : ''].filter(Boolean).join('\n');
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: `${m.kind} — ${l.name} (Interior Dezign)`, dates: `${c(m.start)}/${c(localDT(end))}`, details, location: m.location || '', ctz: 'Asia/Kolkata' });
+  return `https://calendar.google.com/calendar/render?${q.toString()}`;
+}
+
+// ---- changes: each is one save on the freshest data ----
+function addActivity(l: any, a: any, by: string) {
+  normalizeLead(l);
+  l.activities.unshift(Object.assign({ id: uid('a'), at: new Date().toISOString(), by }, a));
+  l.lastActivityAt = l.activities[0].at;
+}
+function setNext(l: any, type: string, at: string, label: string) { l.next = at ? { type, at, label } : null; l.followup = at ? at.slice(0, 10) : ''; }
+
+/** Change one lead. `fn` gets the saved lead and helpers; return false to cancel. */
+export function changeLead(id: string, me: any, fn: (l: any, h: { act: (a: any) => void; next: typeof setNext }) => void | false) {
+  return saveStudio(data => {
+    const l = (data.leads || []).find((x: any) => x.id === id); if (!l) return false;
+    return fn(l, { act: a => addActivity(l, a, me.email), next: setNext });
+  });
+}
+
+export type Flow = { step: string; when: string; note: string; reason?: string; owner?: string; kind?: string; duration?: number; location?: string; scope?: string[]; req?: any; label?: string; fromCall?: boolean };
+
+/** Save a finished call-flow step. Same results as saveLeadFlow() in the studio app. Returns a message, or '' if not saved. */
+export function saveFlow(id: string, me: any, staffEmails: string[], f: Flow, extra: { meetingId?: string } = {}): { msg: string; meeting?: any; lead?: any } {
+  let msg = 'Saved'; let meeting: any = null; let lead: any = null;
+  const ok = changeLead(id, me, (l, h) => {
+    normalizeLead(l);
+    if (f.owner && f.owner !== l.ownerEmail && staffEmails.includes(f.owner)) l.ownerEmail = f.owner;
+    const when = f.when; const note = f.note.trim();
+    if (f.req) {
+      const r = l.requirements || {}; const v = f.req;
+      r.propertyType = v.propertyType; r.area = String(v.area || '').trim(); r.budgetLakhs = v.budgetLakhs; r.possession = String(v.possession || '').trim();
+      r.style = v.style; r.decisionMaker = String(v.decisionMaker || '').trim(); r.notes = String(v.notes || '').trim(); r.scope = f.scope || r.scope || [];
+      l.requirements = r;
+      if (r.propertyType) { r.propertyType = normProperty(r.propertyType); l.property = r.propertyType; }
+      if (r.area) l.location = r.area;
+      if (Number(r.budgetLakhs) > 0) l.budget = Math.round(Number(r.budgetLakhs) * 100000);
+      if (r.possession) l.possession = normPossession(r.possession);
+    }
+    if (f.step === 'requirements') {
+      h.act({ type: 'requirements' });
+      if (['New Enquiry', 'Call Back'].includes(l.stage)) l.stage = 'Interested';
+      msg = 'Requirements saved';
+    } else if (f.step === 'no_answer') {
+      const attempt = missedInARow(l) + 1;
+      h.act({ type: 'call', outcome: 'no_answer', attempt, note, nextAt: when });
+      h.next(l, 'call', when, `Call again (${ordinal(attempt + 1)} try)`);
+      msg = `Logged — try again ${whenLabel(when).text}`;
+    } else if (f.step === 'callback') {
+      h.act({ type: 'call', outcome: 'callback', note, nextAt: when });
+      if (l.stage === 'New Enquiry') l.stage = 'Call Back';
+      h.next(l, 'callback', when, 'Call back (they asked)');
+      msg = `Call back ${whenLabel(when).text}`;
+    } else if (f.step === 'not_interested') {
+      h.act({ type: 'call', outcome: 'not_interested', reason: f.reason || 'Not given', note });
+      l.stage = 'Not Interested'; l.lostReason = f.reason || ''; h.next(l, '', '', '');
+      msg = `${l.name} marked not interested — hidden from the list`;
+    } else if (['later', 'considering', 'negotiating'].includes(f.step)) {
+      const outcome = f.step === 'later' ? 'interested' : f.step;
+      h.act({ type: 'call', outcome, note, nextAt: when });
+      if (f.step === 'later' && ['New Enquiry', 'Call Back'].includes(l.stage)) l.stage = 'Interested';
+      if (f.step === 'negotiating') l.stage = 'Negotiation';
+      h.next(l, f.step === 'later' ? 'followup' : 'estimate_followup', when, f.step === 'later' ? 'Follow up' : f.step === 'negotiating' ? 'Follow up on negotiation' : 'Follow up on estimate');
+      msg = `Follow-up ${whenLabel(when).text}`;
+    } else if (f.step === 'ready') {
+      h.act({ type: 'call', outcome: 'ready', note });
+      msg = `${l.name} is ready to book`;
+    } else if (f.step === 'meeting') {
+      const kind = f.kind || 'Site visit'; const duration = Number(f.duration || 60); const location = String(f.location || '').trim();
+      let m = extra.meetingId ? l.meetings.find((x: any) => x.id === extra.meetingId) : null; const isNew = !m;
+      if (isNew) { m = { id: uid('m'), kind, start: when, duration, location, note, status: 'scheduled', by: me.email }; l.meetings.unshift(m); }
+      else { Object.assign(m, { kind, start: when, duration, location, status: 'scheduled' }); if (note) m.note = note; }
+      if (f.fromCall) h.act({ type: 'call', outcome: 'interested', note: '' });
+      h.act({ type: 'meeting', outcome: isNew ? 'scheduled' : 'rescheduled', kind, start: when, note, meetingId: m.id });
+      l.stage = 'Meeting Scheduled'; h.next(l, 'meeting', when, kind);
+      msg = `${kind} booked for ${whenLabel(when).text}`; meeting = { ...m };
+    } else if (f.step === 'edit_next') {
+      const label = (f.label || '').trim() || 'Follow up'; const owner = f.owner || l.ownerEmail; const old = l.next || {};
+      const type = label === old.label && old.type ? old.type : /estimate/i.test(label) ? 'estimate_followup' : /^call/i.test(label) ? 'call' : 'followup';
+      h.next(l, type, when, label); if (note) l.next.note = note;
+      if (owner && owner !== l.ownerEmail) l.ownerEmail = owner;
+      h.act({ type: 'followup', label, nextAt: when, note, owner: owner !== me.email ? owner : undefined });
+      msg = `Follow-up: ${label} · ${whenLabel(when).text}`;
+    } else return false;
+    lead = JSON.parse(JSON.stringify(l));
+  });
+  return ok ? { msg, meeting, lead } : { msg: '' };
+}
+
+export function editLeadDetails(id: string, me: any, v: Record<string, string>, money: boolean) {
+  let msg = '';
+  const ok = changeLead(id, me, (l, h) => {
+    normalizeLead(l);
+    const keys = ['name', 'phone', 'location', 'property', 'budget', 'possession', 'email', 'propertyType', 'startPlan'];
+    const before: any = Object.fromEntries(keys.map(k => [k, l[k]]));
+    l.name = v.name.trim(); l.phone = v.phone.trim(); l.email = v.email.trim();
+    l.area = v.area.trim(); l.city = v.city.trim(); l.location = joinPlace(l.area, l.city);
+    l.propertyType = v.propertyType.trim(); l.startPlan = v.startPlan.trim();
+    l.property = normProperty(v.property.trim());
+    if (money) l.budget = Math.round((Number(v.budget) || 0) * 100000);
+    l.possession = normPossession(v.possession.trim());
+    const req = l.requirements || (l.requirements = {});
+    req.propertyType = l.property; req.area = l.location; req.possession = l.possession; if (l.budget) req.budgetLakhs = String(Math.round(l.budget / 100000 * 100) / 100);
+    const labels: any = { name: 'name', phone: 'contact', location: 'location', property: 'property size', budget: 'budget', possession: 'possession', email: 'email', propertyType: 'property type', startPlan: 'planning to start' };
+    const changed = keys.filter(k => String(before[k] || '') !== String(l[k] || '')).map(k => labels[k]);
+    if (changed.length) h.act({ type: 'details', note: `Updated ${changed.join(', ')}` });
+    msg = changed.length ? 'Lead details saved' : 'No changes';
+  });
+  return ok ? msg : '';
+}
+
+export function addLead(f: Record<string, string>, me: any) {
+  const id = uid('l');
+  const ok = saveStudio(data => {
+    if (!Array.isArray(data.leads)) data.leads = [];
+    data.leads.unshift({
+      id, createdAt: new Date().toISOString(), name: f.name.trim(), phone: f.phone.trim(), location: f.location.trim(), email: f.email.trim(),
+      property: normProperty(f.property) || '', budget: Math.round((Number(f.budgetLakhs) || 0) * 100000), possession: normPossession(f.possession),
+      source: f.source || 'BNI', stage: 'New Enquiry', ownerEmail: f.ownerEmail || me.email, followup: f.followup || getDateOffset(1), notes: f.notes.trim(),
+    });
+  });
+  // the studio app should not pop up "new lead" for a lead added on this device
+  if (ok) { try { const k = 'interior_dezign_notified_leads_v1'; const s = JSON.parse(localStorage.getItem(k) || '[]'); s.push(id); localStorage.setItem(k, JSON.stringify(s.slice(-3000))); } catch { /* ignore */ } }
+  return ok ? id : '';
+}
