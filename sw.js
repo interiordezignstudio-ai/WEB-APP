@@ -2,8 +2,8 @@
 // • Opens like an app even with no internet: the app and its libraries are kept on the device.
 // • Always loads the newest version when online (network first), the saved copy only when offline.
 // • Shows notifications and opens the app when one is tapped.
-const CACHE = 'ids-app-v3';
-const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './room.jpg'];
+const CACHE = 'ids-app-v4';
+const CORE = ['./', './index.html', './engine/ids-engine.js', './manifest.json', './icon-192.png', './icon-512.png', './room.jpg'];
 const LIB_HOSTS = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'unpkg.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {

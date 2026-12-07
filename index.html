@@ -6880,14 +6880,17 @@
     </div>
   </div>
 
+  <script src="engine/ids-engine.js"></script>
   <!-- ==================== SELF-CONTAINED ES6+ APPLICATION ENGINE ==================== -->
   <script>
     (function () {
       'use strict';
 
+      // Shared data engine (engine/ids-engine.js): storage keys, change stamps, backup helpers and the 3-way sync merge
+      if (!window.IDSEngine) { document.documentElement.classList.remove('locked', 'booting'); document.body.innerHTML = '<div role="alert" style="max-width:460px;margin:15vh auto;padding:20px;border-radius:16px;background:#fff;color:#1d1d1f;box-shadow:0 8px 30px rgba(0,0,0,.12);font:16px/1.5 system-ui"><b>The app could not finish loading.</b><br>Please check your internet connection and try again. Your data is safe on this device.<br><button onclick="location.reload()" style="margin-top:14px;min-height:44px;padding:0 18px;border:0;border-radius:99px;background:#1d1d1f;color:#fff;font:inherit;cursor:pointer">Reload</button></div>'; return; }
+      const { STORAGE_KEY, UNIVERSAL_CATALOG_KEY, STARTER_SEEDED_KEY, BANNER_KEY, SKIP_STAMP, isObj, recordsOf, recJson, backupKeys, backupSummary, FULL_BACKUP_FORMAT, FULL_BACKUP_SKIP, LOCAL_UI_KEYS, CLOUD_CFG_KEY, CLOUD_BASE_KEY, CLOUD_TOKEN_KEY, hashStr, baseForStorage, jEq, isPlainObj, isIdArray, mergeIdArrays, merge3, mergeCloudData } = window.IDSEngine;
+
       // 1. SAFE SANDBOXED STORAGE WRAPPER
-      const STORAGE_KEY = 'interior_dezign_studio_os_v5_clean_boq';
-      const UNIVERSAL_CATALOG_KEY = 'interior_dezign_universal_catalog_v1';
       let memoryStorageFallback = null;
       let memoryCatalogFallback = null;
 
@@ -6919,7 +6922,6 @@
         }
       }
 
-      const STARTER_SEEDED_KEY = 'interior_dezign_starter_catalog_seeded_v1';
       let memoryStarterSeeded = false;
 
       function safeReadStarterSeededFlag() {
@@ -6944,7 +6946,6 @@
         }
       }
 
-      const BANNER_KEY = 'interior_dezign_brand_banner_v1';
       let lastSyncedJson = null;     // exactly what this window last read from / wrote to the device
       let lastBannerWritten = null;
 
@@ -6984,23 +6985,6 @@
       // Every record (lead, client, task, team member, estimate…) remembers when it was last changed on any device,
       // so when two devices changed the same thing, the most recent change wins.
       let recSnap = null;
-      const SKIP_STAMP = new Set(['activeTab', 'activeBoqClientId', 'activeClientId', 'hubTab', 'hubOpen', 'hubFilter', 'hubSearch', 'billFilter', 'leadSourceFilter', 'teamEditId', 'attView', 'leadViewMode', 'catalogDrawerOpen', 'catalogCategoryFilter', 'catalogTierView', 'catalogSegment', 'quickBoq', 'teamSel', 'leadSort', 'activeStaffEmail', 'boqSeparateRates']);
-      const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
-      function recordsOf(data) {
-        const out = [];
-        Object.keys(data || {}).forEach(k => {
-          if (SKIP_STAMP.has(k)) return;
-          const v = data[k];
-          if (Array.isArray(v)) { v.forEach(r => { if (isObj(r) && r.id) out.push([k + '|' + r.id, r]); }); return; }
-          if (isObj(v)) {
-            const vals = Object.values(v);
-            if (vals.length && vals.every(isObj)) Object.keys(v).forEach(sk => out.push([k + '|' + sk, v[sk]]));
-            else out.push([k + '|', v]);
-          }
-        });
-        return out;
-      }
-      const recJson = r => { const m = r._mt; r._mt = undefined; const j = JSON.stringify(r); r._mt = m; if (m === undefined) delete r._mt; return j; };
       function stampChanges(data, applying) {
         const now = Date.now(); const next = new Map(); let edited = false;
         recordsOf(data).forEach(([key, r]) => {
@@ -7067,23 +7051,7 @@
       }
 
       // ---- Full backup / restore (one file with every saved key on this device) ----
-      const FULL_BACKUP_FORMAT = 'ids-full-backup';
-      const FULL_BACKUP_SKIP = new Set(['interior_dezign_cloud_token_v1', 'ids_github_key', 'ids_relay_admin', 'ids_session']);
       let fullRestoreInProgress = false;
-      function backupKeys() {
-        const out = {};
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i);
-          if (!k || FULL_BACKUP_SKIP.has(k)) continue;
-          if (k.startsWith('interior_dezign') || k.startsWith('ids_')) out[k] = localStorage.getItem(k);
-        }
-        return out;
-      }
-      function backupSummary(mainJson) {
-        let d = {}; try { d = JSON.parse(mainJson || '{}') || {}; } catch (e) { /* unreadable */ }
-        const n = v => Array.isArray(v) ? v.length : (v && typeof v === 'object' ? Object.keys(v).length : 0);
-        return { leads: n(d.leads), clients: n(d.clients), estimates: n(d.boqs), bills: n(d.invoices), tasks: n(d.tasks), vendors: n(d.vendors), staff: n(d.staff) };
-      }
       function saveBlob(blob, name) {
         const url = URL.createObjectURL(blob); const a = document.createElement('a');
         a.href = url; a.download = name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
@@ -18176,8 +18144,6 @@ This MOU is subject to Pune jurisdiction.`
       // ===== Keep every open window/tab in step =====
       // Each window holds a full copy of the studio data. Without this, an older window
       // could save its outdated copy over newer work (e.g. a catalog item added elsewhere).
-      const LOCAL_UI_KEYS = ['activeTab', 'activeBoqClientId', 'activeClientId', 'hubTab', 'hubOpen', 'hubFilter', 'hubSearch',
-        'billFilter', 'leadSourceFilter', 'teamEditId', 'attView', 'leadViewMode', 'catalogDrawerOpen', 'catalogCategoryFilter', 'catalogTierView', 'catalogSegment', 'quickBoq', 'teamSel', 'leadSort', 'activeStaffEmail', 'boqSeparateRates'];
       let rerenderWhenIdle = false;
 
       function adoptSavedState(raw, fromOtherWindow) {
@@ -18263,9 +18229,6 @@ This MOU is subject to Pune jurisdiction.`
       // =====================================================================
       // Paste your Google OAuth "Web client ID" here once (or in Backup & Branding → Google Drive).
       const DEFAULT_GOOGLE_CLIENT_ID = '495686524184-58th2bf0q81idafj5p6th4hv5cnk1b9e.apps.googleusercontent.com';
-      const CLOUD_CFG_KEY = 'interior_dezign_cloud_cfg_v1';
-      const CLOUD_BASE_KEY = 'interior_dezign_cloud_base_v1';
-      const CLOUD_TOKEN_KEY = 'interior_dezign_cloud_token_v1';
       const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
       const SHEETS_RO_SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
       const GTASKS_SCOPE = 'https://www.googleapis.com/auth/tasks';
@@ -18351,86 +18314,11 @@ This MOU is subject to Pune jurisdiction.`
         LOCAL_UI_KEYS.forEach(k => { delete data[k]; });
         return data;
       }
-      function hashStr(str) {
-        let h = 0;
-        for (let i = 0; i < str.length; i++) h = (Math.imul(31, h) + str.charCodeAt(i)) | 0;
-        return 'h' + (h >>> 0).toString(36) + ':' + str.length;
-      }
-      function baseForStorage(json) {
-        // keep the (large) banner image out of the saved base copy — only its fingerprint is needed
-        try {
-          const o = JSON.parse(json);
-          if (o.studioProfile && o.studioProfile.bannerDataUrl) o.studioProfile.bannerDataUrl = hashStr(o.studioProfile.bannerDataUrl);
-          return JSON.stringify(o);
-        } catch (e) { return json; }
-      }
       function setCloudBase(json) {
         cloud.base = baseForStorage(json);
         try { localStorage.setItem(CLOUD_BASE_KEY, cloud.base); } catch (e) { /* storage full — merge falls back safely */ }
       }
 
-      // ---------- 3-way merge: combines this device's edits with edits made on other devices ----------
-      const jEq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-      const isPlainObj = o => o !== null && typeof o === 'object' && !Array.isArray(o);
-      const isIdArray = a => Array.isArray(a) && a.every(x => isPlainObj(x) && (typeof x.id === 'string' || typeof x.id === 'number'));
-
-      function mergeIdArrays(base, local, remote, preferRemote) {
-        const bMap = new Map((base || []).map(x => [x.id, x]));
-        const lMap = new Map(local.map(x => [x.id, x]));
-        const rMap = new Map(remote.map(x => [x.id, x]));
-        const out = [];
-        const front = [];
-        local.forEach(l => {
-          const id = l.id;
-          if (rMap.has(id)) { out.push(merge3(bMap.get(id), l, rMap.get(id), preferRemote)); return; }
-          if (bMap.has(id)) { if (!jEq(l, bMap.get(id))) out.push(l); return; } // removed on another device unless edited here
-          out.push(l); // added here
-        });
-        remote.forEach((r, idx) => {
-          const id = r.id;
-          if (lMap.has(id)) return;
-          if (bMap.has(id)) { if (!jEq(r, bMap.get(id))) out.push(r); return; } // removed here unless edited elsewhere
-          if (idx < remote.length / 2) front.push(r); else out.push(r); // added on another device
-        });
-        return front.concat(out);
-      }
-
-      function merge3(base, local, remote, preferRemote) {
-        if (jEq(local, remote)) return local;
-        if (jEq(local, base)) return remote;
-        if (jEq(remote, base)) return local;
-        if (isIdArray(local) && isIdArray(remote) && (base === undefined || isIdArray(base))) return mergeIdArrays(base, local, remote, preferRemote);
-        if (isPlainObj(local) && isPlainObj(remote)) {
-          // a record changed on both devices: the one edited most recently wins where they disagree
-          if (local._mt || remote._mt) preferRemote = (Number(remote._mt) || 0) > (Number(local._mt) || 0);
-          const out = {};
-          const b = isPlainObj(base) ? base : {};
-          new Set([...Object.keys(local), ...Object.keys(remote)]).forEach(k => {
-            const v = merge3(b[k], local[k], remote[k], preferRemote);
-            if (v !== undefined) out[k] = v;
-          });
-          return out;
-        }
-        return preferRemote ? remote : local; // both devices changed the same value: the most recent edit wins
-      }
-
-      function mergeCloudData(baseJson, local, remote, preferRemote) {
-        let base;
-        try { base = baseJson ? JSON.parse(baseJson) : undefined; } catch (e) { base = undefined; }
-        // compare banner images by fingerprint
-        const bL = local.studioProfile && local.studioProfile.bannerDataUrl || '';
-        const bR = remote.studioProfile && remote.studioProfile.bannerDataUrl || '';
-        if (local.studioProfile) local.studioProfile.bannerDataUrl = bL ? hashStr(bL) : '';
-        if (remote.studioProfile) remote.studioProfile.bannerDataUrl = bR ? hashStr(bR) : '';
-        const merged = merge3(base, local, remote, preferRemote);
-        if (merged.studioProfile) {
-          const m = merged.studioProfile.bannerDataUrl;
-          merged.studioProfile.bannerDataUrl = m === (bL ? hashStr(bL) : '') ? bL : bR;
-        }
-        if (local.studioProfile) local.studioProfile.bannerDataUrl = bL;
-        if (remote.studioProfile) remote.studioProfile.bannerDataUrl = bR;
-        return merged;
-      }
 
       function applyCloudData(data) {
         const beforeLeadIds = new Set((state.leads || []).map(l => l.id));
