@@ -5819,6 +5819,16 @@
               <p class="page-sub">Google Drive sync, Meta leads, your PDF banner &amp; footer, and backups</p>
             </div>
 
+          <div class="card" id="full-backup-card" style="display:flex; flex-direction:column; gap:12px; margin-bottom:20px;">
+            <h3 style="font-size:16px; font-weight:700;">Full backup</h3>
+            <p style="font-size:13.5px; color:var(--text-muted); margin:0;">One file with everything saved on this device: leads, clients, estimates, bills, payments, vendors, tasks, team, catalog, banner and settings. Keep it somewhere safe, like your Drive or email. Passwords and sign-in keys are not included.</p>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button type="button" class="btn btn-primary" data-full-backup>Download full backup</button>
+              <label class="btn btn-outline" style="cursor:pointer;">Restore from backup…<input type="file" accept=".json,application/json" data-full-restore hidden></label>
+            </div>
+            <p id="full-backup-last" style="font-size:12.5px; color:var(--text-light); margin:0;"></p>
+          </div>
+
           <div class="two-col-grid" style="margin-bottom:20px;">
             <div class="card" style="display:flex; flex-direction:column; gap:12px;">
               <h3 style="font-size:16px; font-weight:700;">Google Drive sync</h3>
@@ -7002,6 +7012,7 @@
         if (edited) { try { localStorage.setItem('ids_last_edit', String(now)); } catch (e) { /* ignore */ } }
       }
       function flushStorageWrite() {
+        if (fullRestoreInProgress) return;
         clearTimeout(storageWriteTimer);
         storageWriteTimer = null;
         const data = pendingStorageData;
@@ -7054,6 +7065,79 @@
         el.querySelector('span').textContent = msg;
         el.hidden = false;
       }
+
+      // ---- Full backup / restore (one file with every saved key on this device) ----
+      const FULL_BACKUP_FORMAT = 'ids-full-backup';
+      const FULL_BACKUP_SKIP = new Set(['interior_dezign_cloud_token_v1', 'ids_github_key', 'ids_relay_admin', 'ids_session']);
+      let fullRestoreInProgress = false;
+      function backupKeys() {
+        const out = {};
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || FULL_BACKUP_SKIP.has(k)) continue;
+          if (k.startsWith('interior_dezign') || k.startsWith('ids_')) out[k] = localStorage.getItem(k);
+        }
+        return out;
+      }
+      function backupSummary(mainJson) {
+        let d = {}; try { d = JSON.parse(mainJson || '{}') || {}; } catch (e) { /* unreadable */ }
+        const n = v => Array.isArray(v) ? v.length : (v && typeof v === 'object' ? Object.keys(v).length : 0);
+        return { leads: n(d.leads), clients: n(d.clients), estimates: n(d.boqs), bills: n(d.invoices), tasks: n(d.tasks), vendors: n(d.vendors), staff: n(d.staff) };
+      }
+      function saveBlob(blob, name) {
+        const url = URL.createObjectURL(blob); const a = document.createElement('a');
+        a.href = url; a.download = name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }
+      function downloadFullBackup(label) {
+        try { flushStorageWrite(); } catch (e) { /* save what is already stored */ }
+        const keys = backupKeys();
+        if (!keys[STORAGE_KEY]) { if (typeof showToast === 'function') showToast('Nothing saved on this device yet'); return false; }
+        const now = new Date();
+        const file = { format: FULL_BACKUP_FORMAT, version: 1, app: 'Interior Dezign Studio OS', createdAt: now.toISOString(), summary: backupSummary(keys[STORAGE_KEY]), keys };
+        const stamp = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0') + '_' + String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0');
+        saveBlob(new Blob([JSON.stringify(file)], { type: 'application/json' }), `IDS_${label || 'full-backup'}_${stamp}.json`);
+        try { localStorage.setItem('ids_last_full_backup', now.toISOString()); } catch (e) { /* ignore */ }
+        return true;
+      }
+      async function restoreFullBackup(fileObj) {
+        let file;
+        try { file = JSON.parse(await fileObj.text()); } catch (e) { alert('This file could not be read. Please choose a backup file downloaded from this app.'); return; }
+        if (!file || file.format !== FULL_BACKUP_FORMAT || !file.keys || typeof file.keys[STORAGE_KEY] !== 'string') { alert('This is not a full backup from this app, so nothing was changed.'); return; }
+        try { JSON.parse(file.keys[STORAGE_KEY]); } catch (e) { alert('This backup file is damaged, so nothing was changed.'); return; }
+        const s = file.summary || backupSummary(file.keys[STORAGE_KEY]);
+        const when = file.createdAt ? new Date(file.createdAt).toLocaleString('en-IN') : 'unknown date';
+        const msg = `Restore this backup from ${when}?\n\n${s.leads} leads · ${s.clients} clients · ${s.estimates} estimates · ${s.bills} bills · ${s.tasks} tasks · ${s.vendors} vendors\n\nFirst, a backup of what is on this device now will download, so you can go back. If Google Drive sync is on, newer changes saved in Drive will be merged back in after restoring.`;
+        if (!confirm(msg)) return;
+        if (!downloadFullBackup('before-restore')) { /* nothing on device to keep */ }
+        fullRestoreInProgress = true;
+        pendingStorageData = null; clearTimeout(storageWriteTimer);
+        try {
+          Object.keys(file.keys).forEach(k => {
+            if (FULL_BACKUP_SKIP.has(k) || !(k.startsWith('interior_dezign') || k.startsWith('ids_'))) return;
+            if (typeof file.keys[k] === 'string') localStorage.setItem(k, file.keys[k]);
+          });
+        } catch (e) {
+          fullRestoreInProgress = false;
+          alert('Restoring stopped because this device ran out of storage space. Your previous data was downloaded as a file just now; nothing else was deleted.');
+          return;
+        }
+        if (typeof showToast === 'function') showToast('Backup restored, reopening the app…');
+        setTimeout(() => location.reload(), 1500);
+      }
+      document.addEventListener('change', e => {
+        const inp = e.target.closest && e.target.closest('[data-full-restore]');
+        if (!inp || !inp.files || !inp.files[0]) return;
+        const fileObj = inp.files[0]; inp.value = '';
+        restoreFullBackup(fileObj);
+      });
+      function showLastFullBackup() {
+        const l = document.getElementById('full-backup-last'); if (!l) return;
+        let t = ''; try { t = localStorage.getItem('ids_last_full_backup') || ''; } catch (e) { /* ignore */ }
+        l.textContent = t ? 'Last full backup from this device: ' + new Date(t).toLocaleString('en-IN') : 'No full backup downloaded from this device yet.';
+      }
+      document.addEventListener('DOMContentLoaded', showLastFullBackup);
+      setTimeout(showLastFullBackup, 0);
 
       function safeWriteStorage(data) {
         pendingStorageData = data;
@@ -24566,7 +24650,7 @@ This MOU is subject to Pune jurisdiction.`
           return;
         }
         if (e.target.closest('[data-quick-new-estimate]')) { startNewEstimate(); return; }
-        if (e.target.closest('[data-storage-backup]')) { document.getElementById('btn-topbar-drive-sync')?.click(); return; }
+        if (e.target.closest('[data-storage-backup]') || e.target.closest('[data-full-backup]')) { if (downloadFullBackup()) { showToast('Full backup downloaded'); const l = document.getElementById('full-backup-last'); if (l) l.textContent = 'Last full backup: just now'; } return; }
         if (e.target.closest('#btn-sticky-pdf')) { document.getElementById('btn-export-client-pdf')?.click(); return; }
         if (e.target.closest('#cmdk-close') || e.target.id === 'cmdk') { closeSearch(); return; }
         const item = e.target.closest('[data-cmdk]');
