@@ -1,5 +1,5 @@
 // Reads the studio data saved on this device, through the shared engine (../engine/ids-engine.js).
-// This version of the new app only reads. Saving comes later and will reuse the studio app's exact save path.
+// Saving goes through ./save.ts.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from 'react';
 
@@ -18,8 +18,10 @@ export function useStudio() {
   useEffect(() => {
     const E = engine(); if (!E) return;
     const on = (e: StorageEvent) => { if (e.key === E.STORAGE_KEY || e.key === null) setState(readStudio()); };
+    const mine = () => setState(readStudio());
     window.addEventListener('storage', on);
-    return () => window.removeEventListener('storage', on);
+    window.addEventListener('ids-saved', mine);
+    return () => { window.removeEventListener('storage', on); window.removeEventListener('ids-saved', mine); };
   }, []);
   return state;
 }

@@ -1,12 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Icon } from './icons';
 import { formatLakhs, homeModel, type Due } from './lib/home';
+import { setDone } from './lib/tasks';
 
 const DueTag = ({ d }: { d: Due }) => <span className={'tag' + (d.tone ? ' ' + d.tone : '')}>{d.text}</span>;
 const initials = (n: string) => String(n || '').replace(/[^A-Za-z ]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 
 export default function Home({ state, staff, go }: { state: any; staff: any; go: (id: string) => void }) {
-  // work on a private copy: nothing on Home can change your saved data
+  // work on a private copy; the only change Home makes is ticking a task (through lib/tasks)
   const m = homeModel(JSON.parse(JSON.stringify(state)), staff);
   const scrollToTasks = () => document.getElementById('home-tasks')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 
@@ -42,7 +43,9 @@ export default function Home({ state, staff, go }: { state: any; staff: any; go:
           <h3 id="h-tasks">{m.tasksTitle}</h3>
           {m.tasks.length ? m.tasks.map(t => (
             <div className={'row' + (t.done ? ' done' : '')} key={t.id}>
-              <span className={'chk' + (t.done ? ' on' : '')} aria-label={t.done ? 'Done' : 'Not done'} role="img" />
+              <label className="tick" title={t.google ? 'Linked to Google — tick it in the studio app' : undefined}>
+                <input type="checkbox" checked={t.done} disabled={t.google} onChange={e => setDone(t.id, e.target.checked)} aria-label={(t.done ? 'Mark not done: ' : 'Mark done: ') + t.title} />
+              </label>
               <span className="rt"><b>{t.title}</b><small>{[t.who, t.client].filter(Boolean).join(' · ')}</small></span>
               <DueTag d={t.due} />
             </div>

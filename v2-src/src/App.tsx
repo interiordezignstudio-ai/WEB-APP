@@ -3,6 +3,8 @@ import { Icon } from './icons';
 import { signedInStaff, staffPerms, trackSession } from './lib/access';
 import { getMenuOpen, getTheme, setMenuOpen, setTheme, useStudio } from './lib/studio';
 import Home from './Home';
+import Tasks from './Tasks';
+import { type ToastMsg } from './lib/save';
 
 const CLASSIC = '../';
 type Item = { id: string; label: string };
@@ -141,7 +143,7 @@ function Shell({ state, staff }: { state: any; staff: any }) {
           <span className="who" title={staff.email}>{String(staff.name || '').split(/\s+/).slice(0, 2).map((w: string) => w[0] || '').join('').toUpperCase()}</span>
         </header>
         <main className="page" id="page" ref={pageRef} tabIndex={-1}>
-          {route === 'dashboard' ? <Home state={state} staff={staff} go={go} /> : <NotMovedYet id={route} />}
+          {route === 'dashboard' ? <Home state={state} staff={staff} go={go} /> : route === 'tasks' ? <Tasks state={state} staff={staff} /> : <NotMovedYet id={route} />}
         </main>
         <nav className="tabbar" aria-label="Main">
           {tabs.map(id => (
@@ -153,6 +155,7 @@ function Shell({ state, staff }: { state: any; staff: any }) {
         </nav>
       </div>
       <span className="sweep" ref={sweepRef} aria-hidden="true" />
+      <Toast />
 
       {sheet && (
         <div className="sheet-wrap" role="dialog" aria-modal="true" aria-label="All screens" onKeyDown={e => { if (e.key === 'Escape') setSheet(false); }}>
@@ -187,6 +190,29 @@ function NotMovedYet({ id }: { id: string }) {
         <p>Until then, use it in the studio app. Everything you do there shows here straight away.</p>
         <a className="btn pri" href={CLASSIC}><Icon name="out" size={18} />Open in the studio app</a>
       </div>
+    </div>
+  );
+}
+
+function Toast() {
+  const [msg, setMsg] = useState<ToastMsg | null>(null);
+  const timer = useRef(0);
+  useEffect(() => {
+    const on = (e: Event) => {
+      const m = (e as CustomEvent<ToastMsg>).detail; setMsg(m);
+      clearTimeout(timer.current); timer.current = window.setTimeout(() => setMsg(null), m.action ? 7000 : 3500);
+    };
+    window.addEventListener('ids-toast', on);
+    return () => { window.removeEventListener('ids-toast', on); clearTimeout(timer.current); };
+  }, []);
+  return (
+    <div className="toast-wrap" role="status" aria-live="polite">
+      {msg && (
+        <div className="toast" key={msg.text}>
+          <span>{msg.text}</span>
+          {msg.action && <button type="button" className="btn sm" onClick={() => { msg.action!.run(); setMsg(null); }}>{msg.action.label}</button>}
+        </div>
+      )}
     </div>
   );
 }

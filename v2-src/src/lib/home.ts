@@ -60,7 +60,7 @@ export type Row = { key: string; title: string; sub: string; due: Due; tone: 'bl
 export type Tile = { label: string; value: string; foot: string; to: string; tone?: 'late' };
 export type HomeModel = {
   perms: Perms; firstName: string; greet: string; summary: string; tiles: Tile[]; attention: Row[];
-  tasksTitle: string; tasks: { id: string; title: string; who: string; client: string; done: boolean; due: Due }[];
+  tasksTitle: string; tasks: { id: string; title: string; who: string; client: string; done: boolean; google: boolean; due: Due }[];
   followups: { id: string; name: string; sub: string; due: Due }[] | null;
   projects: { id: string; name: string; stage: string; pct: number; due: number | null }[] | null;
 };
@@ -122,7 +122,7 @@ export function homeModel(state: any, staff: any): HomeModel {
   awaitingApproval.forEach((c: any) => attention.push({ key: 'ap' + c.id, title: 'Get estimate approved', sub: `${c.name} · no option approved yet`, due: { text: 'Estimate', tone: '' }, tone: 'green' }));
 
   const sortedTasks = tasks.slice().sort((a: any, b: any) => (Number(!!a.done) - Number(!!b.done)) || String(a.dueDate).localeCompare(String(b.dueDate))).slice(0, 8)
-    .map((t: any) => { const cl = t.clientId && (state.clients || []).find((c: any) => c.id === t.clientId); return { id: t.id, title: t.title, who: staffName(t.assigneeEmail), client: cl ? cl.name : '', done: !!t.done, due: t.done ? { text: 'Done', tone: '' as const } : relDay(t.dueDate) }; });
+    .map((t: any) => { const cl = t.clientId && (state.clients || []).find((c: any) => c.id === t.clientId); return { id: t.id, title: t.title, who: staffName(t.assigneeEmail), client: cl ? cl.name : '', done: !!t.done, google: !!(t.gtaskId || t.gcalId), due: t.done ? { text: 'Done', tone: '' as const } : relDay(t.dueDate) }; });
 
   let followups = null;
   if (perms.tabs.includes('leads')) {
