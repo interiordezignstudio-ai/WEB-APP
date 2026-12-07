@@ -1834,7 +1834,7 @@
       z-index: 1;
       transition: transform 0.15s;
     }
-    .hub-step:not(:disabled):hover .hub-step-dot { transform: scale(1.08); }
+    @media (hover: hover) and (pointer: fine) { .hub-step:not(:disabled):hover .hub-step-dot { transform: scale(1.08); } }
     .hub-step.done .hub-step-dot { background: #C4653A; color: #FFF; box-shadow: none; }
     .hub-step.current .hub-step-dot { background: var(--accent-terracotta); color: #FFF; box-shadow: 0 0 0 4px rgba(164, 74, 34, 0.16); }
     .hub-step.done, .hub-step.current { color: var(--text-main); }
@@ -1855,6 +1855,7 @@
       z-index: 5;
     }
     .hub-tabs::-webkit-scrollbar { display: none; }
+    @media (hover: hover) and (pointer: fine) { .hub-tabs { flex-wrap: wrap; } .hub-tabs .hub-tab { flex-grow: 0; } }
     .hub-tab {
       flex: 1 0 auto;
       border: none;
@@ -4851,6 +4852,7 @@
     html[data-glass="on"]:not([data-motion="reduced"]) .cmdk-backdrop.open .cmdk { animation: axPal .26s var(--out) !important; }
     @keyframes axPal { from { opacity: 0; transform: scale(.96); } }
     html[data-glass="on"] .cmdk-backdrop.open .cmdk-item { animation: none !important; }
+    html[data-kb]:root:root .cmdk-backdrop.open, html[data-kb]:root:root .cmdk-backdrop.open .cmdk { animation: none !important; transition: none !important; }
     html[data-glass="on"][data-accent] .cmdk-item { border-radius: 14px; }
     html[data-glass="on"][data-accent] .cmdk-item.active { background: var(--acc) !important; color: #fff !important; }
     html[data-glass="on"][data-accent] .cmdk-item.active * { color: inherit !important; }
@@ -24575,6 +24577,9 @@ This MOU is subject to Pune jurisdiction.`
         if (e.target.id === 'cmdk-input') renderSearchResults(e.target.value);
       });
 
+      // Keyboard-opened UI shows instantly (no animation); a pointer press turns animation back on.
+      document.addEventListener('keydown', () => { document.documentElement.dataset.kb = '1'; }, true);
+      document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
       document.addEventListener('keydown', function (e) {
         const searchOpen = document.getElementById('cmdk')?.classList.contains('open');
         const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable;
