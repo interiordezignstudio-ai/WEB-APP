@@ -1,0 +1,34 @@
+// Reads the studio data saved on this device, through the shared engine (../engine/ids-engine.js).
+// This version of the new app only reads. Saving comes later and will reuse the studio app's exact save path.
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { useEffect, useState } from 'react';
+
+declare global { interface Window { IDSEngine?: any } }
+
+export function engine() { return window.IDSEngine; }
+
+export function readStudio(): any | null {
+  const E = engine(); if (!E) return null;
+  try { const raw = localStorage.getItem(E.STORAGE_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+
+/** The saved studio data, refreshed when the studio app saves in another tab or window. */
+export function useStudio() {
+  const [state, setState] = useState(readStudio);
+  useEffect(() => {
+    const E = engine(); if (!E) return;
+    const on = (e: StorageEvent) => { if (e.key === E.STORAGE_KEY || e.key === null) setState(readStudio()); };
+    window.addEventListener('storage', on);
+    return () => window.removeEventListener('storage', on);
+  }, []);
+  return state;
+}
+
+// Display settings shared with the studio app (same keys, same values)
+export function getTheme(): 'light' | 'dark' { return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
+export function setTheme(t: 'light' | 'dark') {
+  document.documentElement.setAttribute('data-theme', t);
+  try { localStorage.setItem('ids_theme', t); } catch { /* ignore */ }
+}
+export function getMenuOpen() { try { return localStorage.getItem('ids_navlabels') !== 'off'; } catch { return true; } }
+export function setMenuOpen(open: boolean) { try { localStorage.setItem('ids_navlabels', open ? 'on' : 'off'); } catch { /* ignore */ } }

@@ -1,0 +1,192 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Icon } from './icons';
+import { signedInStaff, staffPerms, trackSession } from './lib/access';
+import { getMenuOpen, getTheme, setMenuOpen, setTheme, useStudio } from './lib/studio';
+import Home from './Home';
+
+const CLASSIC = '../';
+type Item = { id: string; label: string };
+const NAV: [string, Item[]][] = [
+  ['Studio', [{ id: 'dashboard', label: 'Home' }, { id: 'tasks', label: 'Tasks & reminders' }, { id: 'leads', label: 'Leads' }, { id: 'clients', label: 'Clients' }, { id: 'portfolio', label: 'Our work' }, { id: 'social', label: 'Social calendar' }, { id: 'attendance', label: 'Attendance & work' }]],
+  ['Estimates & money', [{ id: 'quickboq', label: 'Quick BOQ' }, { id: 'matcalc', label: 'Material calculator' }, { id: 'catalog', label: 'Item catalog' }, { id: 'boq', label: 'BOQ builder' }, { id: 'billing', label: 'GST bills' }, { id: 'payments', label: 'Payments' }]],
+  ['Admin', [{ id: 'team', label: 'Team & roles' }, { id: 'backup', label: 'Sync & backup' }]],
+];
+const ALL = NAV.flatMap(g => g[1]);
+const labelOf = (id: string) => (ALL.find(i => i.id === id) || ALL[0]).label;
+
+const routeFromHash = () => { const r = location.hash.replace(/^#\/?/, ''); return ALL.some(i => i.id === r) ? r : 'dashboard'; };
+
+// last input: keyboard-started changes get no animation
+let viaKeyboard = false;
+if (typeof document !== 'undefined') {
+  document.addEventListener('keydown', () => { viaKeyboard = true; }, true);
+  document.addEventListener('pointerdown', () => { viaKeyboard = false; }, true);
+}
+
+export default function App() {
+  const state = useStudio();
+  const [, force] = useState(0);
+  useEffect(() => { trackSession(); const t = setInterval(() => force(n => n + 1), 30000); return () => clearInterval(t); }, []);
+  const staff = state ? signedInStaff(state) : null;
+
+  if (!window.IDSEngine) return <Gate title="The app could not finish loading" text="Please check your internet connection and try again. Your data is safe on this device." action={<button className="btn pri" onClick={() => location.reload()}>Reload</button>} />;
+  if (!state) return <Gate title="No studio data on this device yet" text="Open the studio app first. It sets up your studio or loads it from Google Drive." action={<a className="btn pri" href={CLASSIC}>Open the studio app</a>} />;
+  if (!staff) return <Gate title="Please sign in" text="Sign in in the studio app, then come back to this page in the same tab. Your sign-in, password and access rules are the same in both." action={<a className="btn pri" href={CLASSIC}><Icon name="lock" size={18} />Sign in</a>} />;
+  return <Shell state={state} staff={staff} />;
+}
+
+function Gate({ title, text, action }: { title: string; text: string; action: React.ReactNode }) {
+  return (
+    <div className="gate">
+      <div className="gate-card">
+        <span className="logo">IDZ</span>
+        <h1>{title}</h1>
+        <p>{text}</p>
+        {action}
+      </div>
+    </div>
+  );
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function Shell({ state, staff }: { state: any; staff: any }) {
+  const perms = staffPerms(state, staff);
+  const allowed = (id: string) => perms.tabs.includes(id);
+  const [route, setRoute] = useState(() => { const r = routeFromHash(); return allowed(r) ? r : 'dashboard'; });
+  const [open, setOpen] = useState(getMenuOpen);
+  const [dark, setDark] = useState(() => getTheme() === 'dark');
+  const [sheet, setSheet] = useState(false);
+  const sweepRef = useRef<HTMLSpanElement>(null);
+  const pageRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLSpanElement>(null);
+
+  const go = useCallback((id: string) => {
+    if (!allowed(id)) id = 'dashboard';
+    setSheet(false);
+    if (id === route) return;
+    if (location.hash !== '#/' + id) history.pushState(null, '', '#/' + id);
+    setRoute(id);
+    const page = pageRef.current; if (page) page.scrollTop = 0;
+    if (!viaKeyboard && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const s = sweepRef.current; if (s) { s.classList.remove('go'); void s.offsetWidth; s.classList.add('go'); }
+      if (page) { page.classList.remove('enter'); void page.offsetWidth; page.classList.add('enter'); }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route, perms.tabs.join()]);
+
+  useEffect(() => { const on = () => go(routeFromHash()); window.addEventListener('popstate', on); return () => window.removeEventListener('popstate', on); }, [go]);
+  useEffect(() => { document.title = `${labelOf(route)} · Interior Dezign Studio`; }, [route]);
+
+  // sliding pill behind the active menu item
+  useLayoutEffect(() => {
+    const nav = navRef.current, pill = pillRef.current; if (!nav || !pill) return;
+    const on = nav.querySelector<HTMLElement>('.ni.on');
+    if (!on) { pill.style.opacity = '0'; return; }
+    pill.style.opacity = '1'; pill.style.transform = `translateY(${on.offsetTop}px)`;
+  }, [route, open]);
+
+  const toggleMenu = () => { const v = !open; setOpen(v); setMenuOpen(v); };
+  const toggleTheme = () => { const v = !dark; setDark(v); setTheme(v ? 'dark' : 'light'); };
+
+  const glow = (e: React.PointerEvent) => {
+    const g = (e.target as HTMLElement).closest<HTMLElement>('.g'); if (!g) return;
+    const r = g.getBoundingClientRect(); g.style.setProperty('--mx', `${e.clientX - r.left}px`); g.style.setProperty('--my', `${e.clientY - r.top}px`);
+  };
+
+  const tabs = ['dashboard', 'leads', 'clients', 'tasks'].filter(allowed).slice(0, 4);
+
+  return (
+    <div className="os" data-open={open || undefined} onPointerMove={glow}>
+      <a className="skip" href="#page">Skip to content</a>
+      <nav className="side" aria-label="Main">
+        <div className="brand">
+          <span className="logo">IDZ</span>
+          <span className="brand-txt"><b>Interior Dezign Studio</b><small>Baner, Pune</small></span>
+        </div>
+        <div className="nav" ref={navRef}>
+          <span className="pill" ref={pillRef} aria-hidden="true" />
+          {NAV.map(([grp, items]) => {
+            const vis = items.filter(i => allowed(i.id)); if (!vis.length) return null;
+            return (
+              <div key={grp} className="grp">
+                <div className="grp-t">{grp}</div>
+                {vis.map(i => (
+                  <a key={i.id} href={'#/' + i.id} className={'ni g' + (route === i.id ? ' on' : '')} aria-current={route === i.id ? 'page' : undefined}
+                    title={open ? undefined : i.label} onClick={e => { e.preventDefault(); go(i.id); }}>
+                    <Icon name={i.id} /><span className="ni-t">{i.label}</span>
+                  </a>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+        <div className="rtools">
+          <a className="ni g" href={CLASSIC} title={open ? undefined : 'Classic studio app'}><Icon name="out" /><span className="ni-t">Classic studio app</span></a>
+          <button type="button" className="ni g xt" onClick={toggleMenu} aria-expanded={open} title={open ? 'Collapse menu' : 'Expand menu'} aria-label={open ? 'Collapse menu' : 'Expand menu'}>
+            <Icon name="expand" /><span className="ni-t">Collapse menu</span>
+          </button>
+        </div>
+      </nav>
+      <button type="button" className="scrim" aria-label="Close menu" tabIndex={-1} onClick={toggleMenu} />
+
+      <div className="main">
+        <header className="top">
+          <span className="logo mlogo">IDZ</span>
+          <h2 className="top-t">{labelOf(route)}</h2>
+          <span className="sp" />
+          <button type="button" className="btn icon g" onClick={toggleTheme} aria-pressed={dark} aria-label={dark ? 'Light mode' : 'Dark mode'} title={dark ? 'Light mode' : 'Dark mode'}>
+            <Icon name={dark ? 'sun' : 'moon'} size={18} />
+          </button>
+          <span className="who" title={staff.email}>{String(staff.name || '').split(/\s+/).slice(0, 2).map((w: string) => w[0] || '').join('').toUpperCase()}</span>
+        </header>
+        <main className="page" id="page" ref={pageRef} tabIndex={-1}>
+          {route === 'dashboard' ? <Home state={state} staff={staff} go={go} /> : <NotMovedYet id={route} />}
+        </main>
+        <nav className="tabbar" aria-label="Main">
+          {tabs.map(id => (
+            <a key={id} href={'#/' + id} className={'tb' + (route === id ? ' on' : '')} aria-current={route === id ? 'page' : undefined} onClick={e => { e.preventDefault(); go(id); }}>
+              <Icon name={id} /><span>{id === 'dashboard' ? 'Home' : labelOf(id).replace(' & reminders', '')}</span>
+            </a>
+          ))}
+          <button type="button" className={'tb' + (sheet ? ' on' : '')} onClick={() => setSheet(true)} aria-haspopup="dialog"><Icon name="more" /><span>More</span></button>
+        </nav>
+      </div>
+      <span className="sweep" ref={sweepRef} aria-hidden="true" />
+
+      {sheet && (
+        <div className="sheet-wrap" role="dialog" aria-modal="true" aria-label="All screens" onKeyDown={e => { if (e.key === 'Escape') setSheet(false); }}>
+          <button type="button" className="sheet-scrim" aria-label="Close" onClick={() => setSheet(false)} />
+          <div className="sheet">
+            <div className="sheet-h"><b>All screens</b><button type="button" className="btn icon" autoFocus onClick={() => setSheet(false)} aria-label="Close"><Icon name="close" size={18} /></button></div>
+            {NAV.map(([grp, items]) => {
+              const vis = items.filter(i => allowed(i.id)); if (!vis.length) return null;
+              return (
+                <div key={grp}>
+                  <div className="grp-t">{grp}</div>
+                  <div className="sheet-grid">
+                    {vis.map(i => <a key={i.id} href={'#/' + i.id} className={'sheet-i' + (route === i.id ? ' on' : '')} onClick={e => { e.preventDefault(); go(i.id); }}><Icon name={i.id} />{i.label}</a>)}
+                  </div>
+                </div>
+              );
+            })}
+            <a className="sheet-i wide" href={CLASSIC}><Icon name="out" />Classic studio app</a>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NotMovedYet({ id }: { id: string }) {
+  return (
+    <div className="wrap">
+      <h1 className="ttl">{labelOf(id)}</h1>
+      <p className="pmut">This screen moves to the new design soon.</p>
+      <div className="card empty">
+        <p>Until then, use it in the studio app. Everything you do there shows here straight away.</p>
+        <a className="btn pri" href={CLASSIC}><Icon name="out" size={18} />Open in the studio app</a>
+      </div>
+    </div>
+  );
+}
