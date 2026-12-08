@@ -60,8 +60,8 @@ export function playChime() {
     });
   } catch { /* sound not available */ }
 }
-const appInBackground = () => document.visibilityState !== 'visible' || !document.hasFocus();
-async function sysNotify(title: string, body: string, tag: string, data: any) {
+export const appInBackground = () => document.visibilityState !== 'visible' || !document.hasFocus();
+export async function sysNotify(title: string, body: string, tag: string, data: any) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return false;
   const opts: any = { body: body || '', tag: tag || 'ids', renotify: true, icon: '../icon-192.png', badge: '../icon-192.png', data: data || {} };
   try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg && reg.showNotification) { await reg.showNotification(title, opts); return true; } } catch { /* try the plain way */ }

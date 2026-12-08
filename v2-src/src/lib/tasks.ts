@@ -1,5 +1,6 @@
 // Tasks & reminders — the same rules as the studio app (index.html, "Tasks & reminders").
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { afterTaskChange } from './phone';
 import { saveStudio, toast, uid } from './save';
 
 export const REPEATS: [string, string][] = [['', 'No repeat'], ['daily', 'Every day'], ['weekdays', 'Mon–Sat'], ['weekly', 'Every week'], ['monthly', 'Every month'], ['yearly', 'Every year']];
@@ -38,7 +39,7 @@ function nextRepeatDate(t: any) {
 export const dueAt = (t: any) => (t.dueDate ? new Date(`${t.dueDate}T${t.dueTime || '23:59'}`) : null);
 export const isAdmin = (me: any) => me.role === 'Principal / Admin';
 export const isMine = (t: any, me: any) => (t.assigneeEmail ? t.assigneeEmail === me.email : isAdmin(me));
-/** Linked to Google Tasks / Calendar: the studio app keeps Google in step, so changes are made there for now. */
+/** Linked to Google Tasks / Calendar: every change here is sent on to Google too. */
 export const linkedToGoogle = (t: any) => !!(t.gtaskId || t.gcalId);
 
 export function whenText(t: any) {
@@ -71,7 +72,7 @@ const findTask = (data: any, id: string) => (Array.isArray(data.tasks) ? data.ta
 export function setDone(id: string, done: boolean) {
   let msg = '';
   const ok = saveStudio(data => {
-    const t = findTask(data, id); if (!t || linkedToGoogle(t)) return false;
+    const t = findTask(data, id); if (!t) return false;
     if (!done) { t.done = false; delete t.doneAt; return; }
     if (t.repeat) {
       t.doneLog = (t.doneLog || []).concat([new Date().toISOString()]).slice(-50);
@@ -79,11 +80,13 @@ export function setDone(id: string, done: boolean) {
       msg = `Done ✓ · next: ${fmtDay(t.dueDate)}${t.dueTime ? ' ' + t.dueTime : ''}`;
     } else { t.done = true; t.doneAt = new Date().toISOString(); }
   });
-  if (!ok) toast('Could not save. Please try again.'); else if (msg) toast(msg);
+  if (!ok) toast('Could not save. Please try again.'); else { if (msg) toast(msg); afterTaskChange(id); }
 }
 
 export function editTask(id: string, fields: Record<string, any>) {
-  return saveStudio(data => { const t = findTask(data, id); if (!t || linkedToGoogle(t)) return false; Object.assign(t, fields); });
+  const ok = saveStudio(data => { const t = findTask(data, id); if (!t) return false; Object.assign(t, fields); });
+  if (ok) afterTaskChange(id);
+  return ok;
 }
 
 export function addTask(t: any) {
@@ -98,17 +101,18 @@ export function newTask(f: { title: string; who: string; date: string; time: str
 
 /** Delete a task the way the studio app does: it goes to Trash for 30 days. Undo puts it back. */
 export function deleteTask(id: string, me: any) {
-  let trashId = ''; let title = '';
+  let trashId = ''; let title = ''; let removed: any = null;
   const ok = saveStudio(data => {
     const list = Array.isArray(data.tasks) ? data.tasks : []; const idx = list.findIndex((x: any) => x.id === id);
-    if (idx < 0 || linkedToGoogle(list[idx])) return false;
-    const item = list[idx]; title = item.title;
+    if (idx < 0) return false;
+    const item = list[idx]; title = item.title; removed = item;
     data.tasks = list.filter((x: any) => x.id !== id);
     trashId = uid('tr');
     const keep = (Array.isArray(data.trash) ? data.trash : []).filter((e: any) => Date.now() - new Date(e.at).getTime() <= 30 * 86400000);
     data.trash = [{ id: trashId, at: new Date().toISOString(), by: me.email || '', label: `Task: ${item.title || '(no name)'}`, icon: '✓', extra: 0, where: '', parts: [{ t: 'arr', key: 'tasks', idx, item }] }, ...keep];
   });
   if (!ok) { toast('Could not delete. Please try again.'); return; }
+  if (removed && removed.gtaskId) afterTaskChange(id, removed);
   toast(`Deleted “${title}” · kept in Trash for 30 days`, { label: 'Undo', run: () => undoDelete(trashId) });
 }
 

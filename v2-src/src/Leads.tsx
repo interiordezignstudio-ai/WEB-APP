@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { calendarAuto, calendarCreate, calendarDelete, calendarUpdate } from './lib/phone';
+import { readStudio } from './lib/studio';
 import { useEffect, useMemo, useState } from 'react';
 import { Icon } from './icons';
 import { scoped, staffPerms } from './lib/access';
@@ -328,6 +330,7 @@ function CallFlow({ l, start, meetingId, state, staff, team, money, close, onCon
       req: { propertyType: r.propertyType || l.property || '', area: r.area || l.location || '', budgetLakhs: r.budgetLakhs || (l.budget ? Math.round(l.budget / 100000 * 10) / 10 : ''), possession: r.possession || l.possession || '', style: r.style || 'Not decided', decisionMaker: r.decisionMaker || '', notes: r.notes || '' } };
   });
   const [booked, setBooked] = useState<any>(null);
+  const [calOn, setCalOn] = useState(true); const [invite, setInvite] = useState(false); const [gOpen, setGOpen] = useState(true);
   const isCall = start === 'outcome';
   const set = (p: Partial<Flow>) => setF(x => ({ ...x, ...p }));
   const go = (s: string, p: Partial<Flow> = {}) => {
@@ -341,8 +344,30 @@ function CallFlow({ l, start, meetingId, state, staff, team, money, close, onCon
     const res = saveFlow(l.id, staff, team.map(s => s.email), { ...f, step, req: undefined, fromCall: isCall && step === 'meeting' }, { meetingId, boqs: state.boqs });
     if (!res.msg) { toast('Could not save. Please try again.'); return; }
     if (step === 'ready') { onConvert(); return; }
+    if (step === 'meeting' && res.meeting) {
+      const m = res.meeting; const wantCal = calendarAuto() && calOn;
+      if (wantCal) { // straight into the studio's Google Calendar (as the studio app)
+        close();
+        (async () => {
+          let msg = res.msg;
+          try {
+            const cur = (((readStudio() || {}).leads || []).find((x: any) => x.id === l.id) || res.lead);
+            const cm = (cur.meetings || []).find((x: any) => x.id === m.id) || m;
+            if (!cm.calEventId) { const ids = await calendarCreate(state, cur, cm, invite); changeLead(l.id, staff, lx => { const mm = (lx.meetings || []).find((x: any) => x.id === m.id); if (!mm) return false; Object.assign(mm, ids); }); }
+            else await calendarUpdate(cur, cm);
+            msg += ' · added to Google Calendar';
+          } catch (err: any) { msg += ` · Calendar: ${(err && err.message) || 'could not add'}`; }
+          toast(msg);
+        })();
+        return;
+      }
+      // open Google Calendar now, while the tap still counts as the user's own action (pop-up blockers allow it)
+      let opened = false;
+      if (gOpen) { try { const w = window.open(calendarLink(res.lead, m), '_blank'); if (w) { try { w.opener = null; } catch { /* ignore */ } opened = true; } } catch { opened = false; } }
+      toast(res.msg); setBooked({ lead: res.lead, m, opened }); return;
+    }
+    if (step === 'meet_cancel' && mt && mt.calEventId && calendarAuto()) { const id = mt.id; calendarDelete(mt).then(() => changeLead(l.id, staff, lx => { const mm = (lx.meetings || []).find((x: any) => x.id === id); if (!mm) return false; mm.calEventId = ''; })).catch(() => {}); }
     toast(res.msg);
-    if (step === 'meeting' && res.meeting) { setBooked({ lead: res.lead, m: res.meeting }); return; }
     close();
   };
   const head = <div className="flow-lead"><b>{l.name}</b><span>{[l.phone, l.location].filter(Boolean).join(' · ')}</span></div>;
@@ -353,7 +378,8 @@ function CallFlow({ l, start, meetingId, state, staff, team, money, close, onCon
   if (booked) return (
     <Dialog title="Meeting booked" onClose={close}>
       {head}
-      <p className="pmut0">{booked.m.kind} · {whenLabel(booked.m.start).text}. Add it to Google Calendar so nobody forgets.</p>
+      <p className="pmut0">{booked.m.kind} · {whenLabel(booked.m.start).text}. {booked.opened ? <>Google Calendar opened in a new tab. Press <b>Save</b> there.</> : 'Add it to Google Calendar so nobody forgets.'}</p>
+      {booked.opened && <p className="mut sm">Tab didn't open? Use the button below.</p>}
       <div className="dlg-acts">
         <a className="btn pri" href={calendarLink(booked.lead, booked.m)} target="_blank" rel="noopener">Add to Google Calendar</a>
         <button type="button" className="btn" onClick={close}>Done</button>
@@ -436,6 +462,8 @@ function CallFlow({ l, start, meetingId, state, staff, team, money, close, onCon
         <label className="fl"><small>Duration</small><select className="inp full" value={f.duration} onChange={e => set({ duration: Number(e.target.value) })}>{[30, 45, 60, 90, 120].map(x => <option key={x} value={x}>{x < 60 ? x + ' min' : (x / 60) + ' hour' + (x > 60 ? 's' : '')}</option>)}</select></label>
         <label className="fl"><small>{f.kind === 'Online meeting' ? 'Meeting link (optional)' : 'Location'}</small><input className="inp full" value={loc} onChange={e => set({ location: e.target.value })} /></label>
       </div>
+      {calendarAuto() ? <label className="alert-opt"><input type="checkbox" checked={calOn} onChange={e => setCalOn(e.target.checked)} /><span><b>Add to studio Google Calendar</b><small>{f.kind === 'Online meeting' ? 'A Google Meet link is created. ' : ''}{l.email ? <label className="chk-row"><input type="checkbox" checked={invite} onChange={e => setInvite(e.target.checked)} /> also email an invite to {l.email}</label> : 'Add the lead\'s email to send them an invite too.'}</small></span></label>
+        : <label className="alert-opt"><input type="checkbox" checked={gOpen} onChange={e => setGOpen(e.target.checked)} /><span><b>Add to Google Calendar</b><small>Google Calendar opens with the meeting filled in. Just press Save there. To add meetings automatically, connect Google Drive and switch on Calendar in Sync &amp; backup.</small></span></label>}
       {note('e.g. bring laminate samples')}{actions(meetingId ? 'Save new time' : 'Book meeting')}</>;
   } else if (step === 'edit_next') {
     title = 'Edit follow-up';

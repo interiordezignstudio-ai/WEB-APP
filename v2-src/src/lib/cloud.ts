@@ -37,11 +37,13 @@ const E = () => engine();
 function readJson(k: string, fallback: any) { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fallback; } catch { return fallback; } }
 export function cloudCfg(): any { return readJson(E().CLOUD_CFG_KEY, {}) || {}; }
 /** Change some settings, keeping whatever else the studio app saved there meanwhile. */
-function patchCfg(p: Record<string, any>) { const c = Object.assign(cloudCfg(), p); try { localStorage.setItem(E().CLOUD_CFG_KEY, JSON.stringify(c)); } catch { /* ignore */ } }
+export function patchCfg(p: Record<string, any>) { const c = Object.assign(cloudCfg(), p); try { localStorage.setItem(E().CLOUD_CFG_KEY, JSON.stringify(c)); } catch { /* ignore */ } }
 function readToken(): { token: string; exp: number; scopes: string } | null {
   const t = readJson(E().CLOUD_TOKEN_KEY, null) || (() => { try { return JSON.parse(sessionStorage.getItem(E().CLOUD_TOKEN_KEY) || 'null'); } catch { return null; } })();
   return t && t.token && t.exp > Date.now() + 60000 ? { token: t.token, exp: t.exp, scopes: t.scopes || DRIVE_SCOPE } : null;
 }
+/** The Google Client ID box shows the saved one, else the studio's built-in one. */
+export const savedClientId = () => String(cloudCfg().clientId || DEFAULT_GOOGLE_CLIENT_ID || '');
 const clientId = () => String(cloudCfg().clientId || DEFAULT_GOOGLE_CLIENT_ID || '').trim();
 export const relayOn = () => { const r = cloudCfg().relay; return Boolean(r && r.s && r.d); };
 export const httpOk = () => /^https?:$/.test(location.protocol);
@@ -100,6 +102,8 @@ async function getToken(interactive: boolean): Promise<string | null> {
 /** Ask Google for access to read Google Sheets too (leads import), as the studio app does. */
 /** Make sure this device has a Google sign-in (asks when needed). */
 export async function askGoogle() { await getToken(true); }
+/** A Google token (asks for sign-in only when interactive), as getCloudToken. */
+export const cloudToken = (interactive: boolean) => getToken(interactive);
 export async function askSheetsAccess() { if (!cloudCfg().sheetsRead) patchCfg({ sheetsRead: true }); await getToken(true); }
 export const sheetsRead = () => Boolean(cloudCfg().sheetsRead);
 export function setSheetsRead() { if (!cloudCfg().sheetsRead) patchCfg({ sheetsRead: true }); }

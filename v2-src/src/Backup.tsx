@@ -4,7 +4,9 @@ import { Field } from './QuickBoq';
 import { toast } from './lib/save';
 import { tierCfg } from './lib/portfolio';
 import { tierPct } from './lib/catalog';
-import { DRIVE_DATA_NAME, DRIVE_FOLDER_NAME, cloudCfg, connectDrive, disconnectDrive, httpOk, relayOn, signedIn, syncNow, useCloud } from './lib/cloud';
+import { DRIVE_DATA_NAME, DRIVE_FOLDER_NAME, cloudCfg, connectDrive, disconnectDrive, httpOk, patchCfg, relayOn, savedClientId, signedIn, syncNow, useCloud } from './lib/cloud';
+import { IosRemSettings } from './Phone';
+import { setCalendarAuto } from './lib/phone';
 import { FeedsCard, MetaSheetCard } from './LeadSheets';
 import TierSettings from './TierSettings';
 import { ESignSettings } from './Mou';
@@ -104,11 +106,7 @@ export default function Backup({ state, staff }: { state: any; staff: any }) {
       <AlertSettings />
       <ESignSettings state={state} perms={staffPerms(state, staff)} />
 
-      <section className="card bk-card">
-        <h3>More connections</h3>
-        <p className="mut">Google Calendar, iPhone reminders, linking staff phones, the Google Client ID and restoring a backup are set up in the studio app.</p>
-        <div className="bk-acts"><a className="btn" href={`${STUDIO}?backup=sync`}>Open these in the studio app</a></div>
-      </section>
+      <IosRemSettings state={state} staff={staff} />
     </div>
   );
 }
@@ -118,6 +116,8 @@ function DriveCard() {
   const c = useCloud();
   const cfg = cloudCfg(); const relay = relayOn();
   const connected = Boolean(cfg.connected) && (relay || signedIn() || c.status === 'synced');
+  const [cal, setCal] = useState(cfg.calendar === true);
+  const [cid, setCid] = useState(savedClientId);
   const text = c.status === 'synced' ? `Up to date${c.lastSync ? ' · ' + new Date(c.lastSync).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : ''}` : c.status === 'error' ? `Problem: ${c.lastError}` : (STATUS_TEXT[c.status] || '');
   return (
     <section className="card bk-card">
@@ -137,6 +137,18 @@ function DriveCard() {
           </> : <button type="button" className="btn pri sm" onClick={connectDrive} disabled={!httpOk() || c.status === 'syncing'}>{cfg.connected ? 'Reconnect Google Drive' : 'Connect Google Drive'}</button>}
         </div>
       </div>
+      {connected && !relay && <label className="alert-opt"><input type="checkbox" checked={cal} onChange={async e => { const want = e.target.checked; setCal(want); const m = await setCalendarAuto(want); if (m) toast(m); setCal(cloudCfg().calendar === true); }} />
+        <span><b>Add meetings to Google Calendar automatically</b><small>Site visits, office and online meetings go straight into the studio calendar (online ones get a Google Meet link). Google asks once for permission.</small></span></label>}
+      {!relay && <details className="cloud-adv" open={!savedClientId()}>
+        <summary>Google Client ID {savedClientId() ? '✓' : '(needed once)'}</summary>
+        <div className="bk-acts"><input className="inp grow" aria-label="Google Client ID" value={cid} onChange={e => setCid(e.target.value)} placeholder="xxxxxxxx.apps.googleusercontent.com" spellCheck={false} autoCapitalize="off" />
+          <button type="button" className="btn sm" onClick={() => {
+            const v = cid.trim();
+            if (v && !/\.apps\.googleusercontent\.com$/.test(v)) { toast('That does not look like a Google Client ID (…apps.googleusercontent.com)'); return; }
+            patchCfg({ clientId: v }); setCid(savedClientId()); toast(v ? 'Client ID saved — now press Connect Google Drive' : 'Client ID removed');
+          }}>Save</button></div>
+        <p className="mut sm">Create it once in Google Cloud Console (see the setup guide in the GitHub repository).</p>
+      </details>}
     </section>
   );
 }

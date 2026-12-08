@@ -10,7 +10,8 @@ import {
   CLIENT_STATUSES, EXEC_STAGES, HUB_TABS, NOTE_TYPES, OWNERS, STAGE_SHORT, addClientTask, addNote, clientFinance, clientInitials,
   NEW_CLIENT_OWNERS, addClient, deleteNote, getDateOffset, normalizeClient, safeHttpUrl, setField, setStage, setStatus, takeClientHint,
 } from './lib/clients';
-import { deleteTask, editTask, linkedToGoogle, setDone } from './lib/tasks';
+import { deleteTask, editTask, setDone } from './lib/tasks';
+import { TaskPhone } from './Phone';
 import { toast } from './lib/save';
 import ClientPayments from './ClientPayments';
 import ClientSiteBills from './ClientSiteBills';
@@ -212,6 +213,7 @@ function ClientTasks({ c, state, staff, tasks }: { c: any; state: any; staff: an
   const blank = { title: '', assigneeEmail: c.designOwner || staff.email, dueDate: getDateOffset(1), dueTime: '' };
   const [f, setF] = useState(blank);
   const [edit, setEdit] = useState<any>(null);
+  const [phone, setPhone] = useState<any>(null);
   const today = getDateOffset(0);
   const sorted = tasks.slice().sort((a, b) => (Number(!!a.done) - Number(!!b.done)) || String(a.dueDate).localeCompare(String(b.dueDate)));
   const add = () => { if (!f.title.trim()) return; if (!addClientTask(c.id, f, staff)) { toast('Could not save. Please try again.'); return; } toast('Task added'); setF({ ...blank }); };
@@ -229,7 +231,7 @@ function ClientTasks({ c, state, staff, tasks }: { c: any; state: any; staff: an
       </section>
       <section className="card mt"><h3>Tasks <span className="count">{tasks.filter(t => !t.done).length} open</span></h3>
         {sorted.length ? sorted.map(t => {
-          const late = !t.done && t.dueDate && t.dueDate < today; const g = linkedToGoogle(t);
+          const late = !t.done && t.dueDate && t.dueDate < today;
           if (edit && edit.id === t.id) return (
             <form className="trow edit" key={t.id} onSubmit={e => { e.preventDefault(); if (!edit.title.trim()) return; if (editTask(t.id, { title: edit.title.trim(), assigneeEmail: edit.assigneeEmail || t.assigneeEmail, dueDate: edit.dueDate || t.dueDate, dueTime: edit.dueTime || '' })) { toast('Task updated'); setEdit(null); } }}>
               <input className="inp full" aria-label="Task" autoFocus value={edit.title} onChange={e => setEdit({ ...edit, title: e.target.value })} />
@@ -243,17 +245,19 @@ function ClientTasks({ c, state, staff, tasks }: { c: any; state: any; staff: an
           );
           return (
             <div className={'trow' + (t.done ? ' done' : '')} key={t.id}>
-              <label className="tick" title={g ? 'Linked to Google — change it in the studio app' : undefined}><input type="checkbox" checked={!!t.done} disabled={g} onChange={e => setDone(t.id, e.target.checked)} aria-label={(t.done ? 'Mark not done: ' : 'Mark done: ') + t.title} /></label>
-              <div className="rt"><b>{t.title}</b><div className="meta"><span className={'tag' + (late ? ' late' : '')}>{late ? 'Overdue · ' : 'Due '}{t.dueDate || '—'}{t.dueTime ? ' · ' + t.dueTime : ''}</span>{g && <span className="tag">Google</span>}</div></div>
+              <label className="tick"><input type="checkbox" checked={!!t.done} onChange={e => setDone(t.id, e.target.checked)} aria-label={(t.done ? 'Mark not done: ' : 'Mark done: ') + t.title} /></label>
+              <div className="rt"><b>{t.title}</b><div className="meta"><span className={'tag' + (late ? ' late' : '')}>{late ? 'Overdue · ' : 'Due '}{t.dueDate || '—'}{t.dueTime ? ' · ' + t.dueTime : ''}</span>{t.gtaskId ? <span className="tag" title="In Google Tasks">✅ Google</span> : t.gcalId ? <span className="tag" title="On Google Calendar">🗓️</span> : null}</div></div>
               <div className="acts">
-                <select className="inp sm" aria-label="Assigned to" value={t.assigneeEmail || ''} disabled={g} onChange={e => editTask(t.id, { assigneeEmail: e.target.value }) && toast('Task reassigned')}>{!t.assigneeEmail && <option value="">Unassigned</option>}{who(t.assigneeEmail)}</select>
-                {!g && <button type="button" className="btn sm" onClick={() => setEdit({ id: t.id, title: t.title, assigneeEmail: t.assigneeEmail || '', dueDate: t.dueDate || '', dueTime: t.dueTime || '' })}>Edit</button>}
-                {!g && <button type="button" className="btn sm icon-sm" onClick={() => deleteTask(t.id, staff)} aria-label={'Delete ' + t.title}><Icon name="close" size={16} /></button>}
+                <select className="inp sm" aria-label="Assigned to" value={t.assigneeEmail || ''} onChange={e => editTask(t.id, { assigneeEmail: e.target.value }) && toast('Task reassigned')}>{!t.assigneeEmail && <option value="">Unassigned</option>}{who(t.assigneeEmail)}</select>
+                {!t.done && <button type="button" className="btn sm" onClick={() => setPhone(t)} title="Add to iPhone Reminders or a calendar">📲 Remind</button>}
+                {<button type="button" className="btn sm" onClick={() => setEdit({ id: t.id, title: t.title, assigneeEmail: t.assigneeEmail || '', dueDate: t.dueDate || '', dueTime: t.dueTime || '' })}>Edit</button>}
+                {<button type="button" className="btn sm icon-sm" onClick={() => deleteTask(t.id, staff)} aria-label={'Delete ' + t.title}><Icon name="close" size={16} /></button>}
               </div>
             </div>
           );
         }) : <p className="none">No tasks for this client yet.</p>}
       </section>
+      {phone && <TaskPhone state={state} t={phone} close={() => setPhone(null)} goBackup={() => { location.hash = '#/backup'; }} />}
     </>
   );
 }

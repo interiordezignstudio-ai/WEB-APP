@@ -12,6 +12,11 @@ import Clients from './Clients';
 import Payments from './Payments';
 import QuickPay from './QuickPay';
 import Search from './Search';
+import { Morning, MORNING_EVENT } from './Phone';
+import { morningData, morningDue, morningGreeting, morningPrefs, saveMorningPrefs } from './lib/phone';
+import { appInBackground, alertPrefs, sysNotify } from './lib/alerts';
+import { readStudio as freshStudio } from './lib/studio';
+import { getDateOffset } from './lib/tasks';
 import { openNewLeadHint } from './Leads';
 import Bills from './Bills';
 import Attendance from './Attendance';
@@ -134,6 +139,34 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
     };
     document.addEventListener('keydown', on); return () => document.removeEventListener('keydown', on);
   }, []);
+  // the morning summary: once a day at the chosen time, from ?morning=1, a notification or "Today's summary" (as checkMorning)
+  const [morning, setMorning] = useState(false);
+  useEffect(() => {
+    let pending = false;
+    const show = () => setMorning(true);
+    const check = () => {
+      try {
+        const s = freshStudio(); if (!s || !s.tasks || !morningDue()) return;
+        const me = (s.staff || []).find((x: any) => x.email === staff.email) || staff;
+        const d = morningData(s, me);
+        if (appInBackground() && alertPrefs().system) {
+          const n = d.todays.length; const o = d.overdue.length;
+          sysNotify(`${morningGreeting()} — ${n} task${n === 1 ? '' : 's'} today`, [o ? `${o} overdue` : '', d.meetings.length ? `${d.meetings.length} meeting${d.meetings.length > 1 ? 's' : ''}` : '', d.todays.slice(0, 3).map((t: any) => t.title).join(', ')].filter(Boolean).join(' · '), 'ids-morning', { morning: 1 });
+          pending = true; // show the card when they come back
+        } else show();
+      } catch { /* ignore */ }
+    };
+    const back = () => { if (!document.hidden && pending) { pending = false; setTimeout(show, 300); } };
+    let qs: URLSearchParams | null = null; try { qs = new URLSearchParams(location.search); } catch { /* ignore */ }
+    if (qs && qs.get('morning')) {
+      try { history.replaceState(history.state, '', location.pathname + location.hash); } catch { /* ignore */ }
+      const m = morningPrefs(); m.last = getDateOffset(0); saveMorningPrefs(m);
+      go('tasks'); setTimeout(show, 300);
+    }
+    window.addEventListener(MORNING_EVENT, show); document.addEventListener('visibilitychange', back);
+    const t = setTimeout(check, 3200), i = setInterval(check, 60000);
+    return () => { window.removeEventListener(MORNING_EVENT, show); document.removeEventListener('visibilitychange', back); clearTimeout(t); clearInterval(i); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // opened from a Shortcut / home-screen icon: ?quick=pay (&dir=in|out &amount=5000), ?quick=pay-in, ?quick=pay-out, ?quick=lead (as the studio app)
   const [qp, setQp] = useState<{ dir: string; amount: number } | null>(null);
   useEffect(() => {
@@ -226,8 +259,9 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
           }} />
         </header>
         <main className="page" id="page" ref={pageRef} tabIndex={-1}><Fragment key={visit}>
-          {route === 'dashboard' ? <Home state={state} staff={staff} go={go} /> : route === 'tasks' ? <Tasks state={state} staff={staff} /> : route === 'leads' ? <Leads state={state} staff={staff} go={go} /> : route === 'clients' ? <Clients state={state} staff={staff} go={go} /> : route === 'payments' ? <Payments state={state} staff={staff} go={go} /> : route === 'billing' ? <Bills state={state} staff={staff} go={go} /> : route === 'attendance' ? <Attendance state={state} staff={staff} /> : route === 'social' ? <Social state={state} staff={staff} /> : route === 'team' ? <Team state={state} staff={staff} /> : route === 'quickboq' ? <QuickBoq state={state} staff={staff} /> : route === 'catalog' ? <Catalog state={state} staff={staff} /> : route === 'matcalc' ? <MatCalc state={state} staff={staff} /> : route === 'portfolio' ? <Portfolio state={state} staff={staff} /> : route === 'boq' ? <Boq state={state} staff={staff} /> : route === 'backup' ? <Backup state={state} staff={staff} /> : route === 'trash' ? <Trash state={state} staff={staff} /> : <NotMovedYet id={route} />}
+          {route === 'dashboard' ? <Home state={state} staff={staff} go={go} /> : route === 'tasks' ? <Tasks state={state} staff={staff} go={go} /> : route === 'leads' ? <Leads state={state} staff={staff} go={go} /> : route === 'clients' ? <Clients state={state} staff={staff} go={go} /> : route === 'payments' ? <Payments state={state} staff={staff} go={go} /> : route === 'billing' ? <Bills state={state} staff={staff} go={go} /> : route === 'attendance' ? <Attendance state={state} staff={staff} /> : route === 'social' ? <Social state={state} staff={staff} /> : route === 'team' ? <Team state={state} staff={staff} /> : route === 'quickboq' ? <QuickBoq state={state} staff={staff} /> : route === 'catalog' ? <Catalog state={state} staff={staff} /> : route === 'matcalc' ? <MatCalc state={state} staff={staff} /> : route === 'portfolio' ? <Portfolio state={state} staff={staff} /> : route === 'boq' ? <Boq state={state} staff={staff} /> : route === 'backup' ? <Backup state={state} staff={staff} /> : route === 'trash' ? <Trash state={state} staff={staff} /> : <NotMovedYet id={route} />}
         </Fragment></main>
+        {morning && <Morning state={state} staff={staff} go={go} close={() => setMorning(false)} />}
         {find && <Search state={state} staff={staff} screens={ALL.filter(i => allowed(i.id))} go={id => { setVisit(v => v + 1); go(id); }} close={() => setFind(false)} />}
         {qp && <QuickPay state={state} staff={staff} dir={qp.dir} amount={qp.amount} close={() => setQp(null)} />}
         <nav className="tabbar" aria-label="Main">

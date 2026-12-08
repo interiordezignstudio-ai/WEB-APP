@@ -73,8 +73,8 @@ Legend: [x] done in the new design · [ ] still in the classic app
 - [x] Team & access, attendance, tasks list
 - [x] Custom roles editor
 - [x] Salary slips (PDF)
-- [ ] Task reminders on the phone (iPhone Reminders, Google Tasks), Google Calendar events (auto-add / update / remove meetings when Calendar is switched on)
-- [ ] Morning summary (and its daily notification)
+- [x] Task reminders on the phone (iPhone Reminders, Google Tasks), Google Calendar events (auto-add / update / remove meetings when Calendar is switched on)
+- [x] Morning summary (and its daily notification), `?morning=1`
 - [ ] Linking staff phones with a code (sync helper)
 
 ## 7. Other screens
@@ -82,7 +82,7 @@ Legend: [x] done in the new design · [ ] still in the classic app
 - [x] Home, social calendar, Our work, Quick BOQ, item catalog, material calculator, sync & backup (Drive, full backup)
 - [x] Material calculator: from estimate (use / add / replace), PDF
 - [x] Restore from a backup file
-- [ ] Google Client ID setting, Google Calendar setting
+- [x] Google Client ID setting, Google Calendar setting (Sync & backup)
 - [x] Search everything (command palette) — search button in the top bar, Ctrl/⌘ K or /
 - [x] Home-screen shortcuts (`?quick=lead`, `?quick=pay`) — handled by the new design; they reach it when `/index.html` switches
 

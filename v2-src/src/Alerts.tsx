@@ -4,6 +4,7 @@
 import { useEffect } from 'react';
 import { Icon } from './icons';
 import { staffPerms } from './lib/access';
+import { openMorning } from './Phone';
 import { checkReminders, clearAll, closeLeadPop, dropReminder, leadLine, markLeadsNotified, notifyNewLeads, requestLead, setOpenTarget, snoozeReminder, useAlerts, type Reminder } from './lib/alerts';
 import { LEADS_ARRIVED_EVENT } from './lib/cloud';
 import { POLL_MS, checkLeadSheets } from './lib/leadimport';
@@ -42,6 +43,7 @@ export default function Alerts({ state, staff, go }: { state: any; staff: any; g
   useEffect(() => {
     const open = (d: any) => {
       d = d || {};
+      if (d.morning) { go('tasks'); openMorning(); return; }
       if (d.taskId) { go('tasks'); return; }
       if (d.leadId) { go('leads'); requestLead(d.leadId); return; }
       if (d.tab) { go(d.tab); if (d.tab === 'leads') closeLeadPop(); }
