@@ -1,7 +1,8 @@
 // Saving from the new app. Always read → change → write on the freshest saved copy, so a change made
 // in the studio app (another tab) is never overwritten. Records that changed get the same `_mt` stamp
 // the studio app gives them (stampChanges in index.html), so Google Drive sync merges them the same way.
-// Only the main data key is written. The banner and catalog keys are never touched.
+// Only the main data key is written here; the banner key is never touched. Catalog changes also write
+// the catalog key (lib/catalog.ts), exactly as the studio app does on every save.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { engine } from './studio';
 
