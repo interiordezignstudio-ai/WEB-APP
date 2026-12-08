@@ -9,6 +9,7 @@ import Clients from './Clients';
 import Payments from './Payments';
 import Bills from './Bills';
 import Attendance from './Attendance';
+import Social from './Social';
 import { type ToastMsg } from './lib/save';
 
 const CLASSIC = '../';
@@ -148,7 +149,7 @@ function Shell({ state, staff }: { state: any; staff: any }) {
           <span className="who" title={staff.email}>{String(staff.name || '').split(/\s+/).slice(0, 2).map((w: string) => w[0] || '').join('').toUpperCase()}</span>
         </header>
         <main className="page" id="page" ref={pageRef} tabIndex={-1}>
-          {route === 'dashboard' ? <Home state={state} staff={staff} go={go} /> : route === 'tasks' ? <Tasks state={state} staff={staff} /> : route === 'leads' ? <Leads state={state} staff={staff} /> : route === 'clients' ? <Clients state={state} staff={staff} /> : route === 'payments' ? <Payments state={state} staff={staff} go={go} /> : route === 'billing' ? <Bills state={state} staff={staff} go={go} /> : route === 'attendance' ? <Attendance state={state} staff={staff} /> : <NotMovedYet id={route} />}
+          {route === 'dashboard' ? <Home state={state} staff={staff} go={go} /> : route === 'tasks' ? <Tasks state={state} staff={staff} /> : route === 'leads' ? <Leads state={state} staff={staff} /> : route === 'clients' ? <Clients state={state} staff={staff} /> : route === 'payments' ? <Payments state={state} staff={staff} go={go} /> : route === 'billing' ? <Bills state={state} staff={staff} go={go} /> : route === 'attendance' ? <Attendance state={state} staff={staff} /> : route === 'social' ? <Social state={state} staff={staff} /> : <NotMovedYet id={route} />}
         </main>
         <nav className="tabbar" aria-label="Main">
           {tabs.map(id => (
