@@ -19,14 +19,14 @@ const ROLE_RULES: Record<string, any> = {
 
 export type Perms = { tabs: string[]; canSeeMoney: boolean; canSeeFinance: boolean; [k: string]: any };
 
-function normPerm(o: any): Perms {
+export function normPerm(o: any): Perms {
   o = o || {};
   const out: any = { tabs: ACCESS_SCREENS.map(x => x[0]).filter(t => t === 'dashboard' || t === 'attendance' || (o.tabs || []).includes(t)).concat(['portfolio', 'social', 'matcalc', 'tasks']) };
   ABILITIES.forEach(k => { out[k] = Boolean(o[k]); });
   out.canSeeFinance = out.canSeeMoney && (o.canSeeFinance !== undefined ? Boolean(o.canSeeFinance) : (out.tabs.includes('billing') || out.tabs.includes('payments')));
   return out;
 }
-function getRoles(state: State) {
+export function getRoles(state: State) {
   if (state.roleRules && typeof state.roleRules === 'object' && Object.keys(state.roleRules).length) return state.roleRules;
   return ROLE_RULES;
 }
@@ -38,11 +38,11 @@ export function staffPerms(state: State, st: Staff): Perms {
   if (!state.roleRules && ROLE_RULES[st.role]) return normPerm(ROLE_RULES[st.role]);
   return normPerm({ tabs: ['dashboard'] });
 }
-const hasPw = (st: Staff) => !!(st && (st.pwHash || st.pinHash));
-const pwFp = (st: Staff) => (st ? String(st.pwHash || st.pinHash || '') : '');
-const isTeamManager = (state: State, st: Staff) => { const pm = staffPerms(state, st); return pm.canManageTeam && pm.tabs.includes('team'); };
+export const hasPw = (st: Staff) => !!(st && (st.pwHash || st.pinHash));
+export const pwFp = (st: Staff) => (st ? String(st.pwHash || st.pinHash || '') : '');
+export const isTeamManager = (state: State, st: Staff) => { const pm = staffPerms(state, st); return pm.canManageTeam && pm.tabs.includes('team'); };
 const securityOn = (state: State) => (state.staff || []).some((st: Staff) => hasPw(st) && isTeamManager(state, st));
-const idleMinutes = (state: State) => { const v = Number((state.security || {}).idleMin); return Number.isFinite(v) && v >= 0 ? v : 60; };
+export const idleMinutes = (state: State) => { const v = Number((state.security || {}).idleMin); return Number.isFinite(v) && v >= 0 ? v : 60; };
 
 const SESSION_KEY = 'ids_session';
 export function readSession(): any {
@@ -50,7 +50,7 @@ export function readSession(): any {
   try { const b = sessionStorage.getItem(SESSION_KEY); if (b) return JSON.parse(b); } catch { /* ignore */ }
   return null;
 }
-function writeSession(ss: any) {
+export function writeSession(ss: any) {
   try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(ss)); } catch { /* ignore */ }
 }
 

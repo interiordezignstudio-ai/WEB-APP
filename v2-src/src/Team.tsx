@@ -1,0 +1,120 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { useState } from 'react';
+import Dialog from './ui/Dialog';
+import { getRoles, hasPw, idleMinutes, isTeamManager, normPerm, staffPerms } from './lib/access';
+import { toast } from './lib/save';
+import { IDLE_OPTIONS, TEAM_AREAS, addMember, areaLevel, editMember, initials, presets, removeMember, removePassword, setArea, setFlag, setIdle, setPassword, setPreset, setScope, staffUser, teamLabel } from './lib/team';
+
+export default function Team({ state, staff }: { state: any; staff: any }) {
+  const canManage = Boolean(staffPerms(state, staff).canManageTeam);
+  const team: any[] = state.staff || [];
+  const [selId, setSelId] = useState<string>(() => staff.id);
+  const sel = team.find(x => x.id === selId) || team.find(x => x.id === staff.id) || team[0];
+  const [add, setAdd] = useState({ name: '', email: '', role: 'Interior Designer' });
+  const [edit, setEdit] = useState<{ name: string; email: string; username: string } | null>(null);
+  const [pw, setPw] = useState(false);
+  const ps = presets(state);
+  const pick = (id: string) => { setSelId(id); setEdit(null); if (window.innerWidth < 900) setTimeout(() => document.querySelector('.tm-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); };
+  const submitAdd = (e: React.FormEvent) => { e.preventDefault(); const r = addMember(state, add.name, add.email, add.role); if (!r.startsWith('s_')) { toast(r); return; } setSelId(r); setAdd({ name: '', email: '', role: 'Interior Designer' }); };
+  const pm = sel ? staffPerms(state, sel) : null;
+  const isMe = sel && sel.id === staff.id;
+  const first = sel ? String(sel.name).split(' ')[0] : '';
+  return (
+    <div className="wrap tmx">
+      <div className="ph"><div><h1 className="ttl">Team &amp; roles</h1><p className="pmut">Who is in the studio and what each person can open and change.</p></div></div>
+      {canManage && <form className="card tm-add" autoComplete="off" onSubmit={submitAdd}>
+        <h3>Add a team member</h3>
+        <div className="tm-add-row">
+          <input className="inp" required placeholder="Full name" aria-label="Full name" value={add.name} onChange={e => setAdd({ ...add, name: e.target.value })} />
+          <input className="inp" type="email" required placeholder="Work email" aria-label="Work email" value={add.email} onChange={e => setAdd({ ...add, email: e.target.value })} />
+          <select className="inp" aria-label="Starting access" value={add.role} onChange={e => setAdd({ ...add, role: e.target.value })}>{ps.map(([r, l]) => <option key={r} value={r}>{l} access</option>)}</select>
+          <button type="submit" className="btn pri">Add</button>
+        </div>
+      </form>}
+      {canManage && <div className="card tm-sec">
+        <span>🔒 <b>Sign-in security</b> <span className="mut">· {team.filter(hasPw).length} of {team.length} people have a password</span></span>
+        <label>Lock after <select className="inp" value={idleMinutes(state)} onChange={e => setIdle(Number(e.target.value), e.target.selectedOptions[0].textContent || '')}>{IDLE_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select> of no use</label>
+      </div>}
+      <div className="tm-grid">
+        <section className="card tm-list">
+          <h3>Team ({team.length})</h3>
+          {team.map(st => { const p2 = staffPerms(state, st); const on = TEAM_AREAS.filter(a => areaLevel(p2, a) !== 'off').length; return (
+            <button type="button" key={st.id} className={'tm-person' + (sel && st.id === sel.id ? ' on' : '')} aria-pressed={sel && st.id === sel.id} onClick={() => pick(st.id)}>
+              <span className="tm-av">{initials(st.name)}</span>
+              <span className="tm-pm"><b>{st.name}{st.id === staff.id && <em> (you)</em>}</b><small>{st.email}</small></span>
+              <span className="tm-tag">{teamLabel(st)}<small>{on} of {TEAM_AREAS.length} areas{hasPw(st) ? ' · 🔒' : ' · no password'}</small></span>
+            </button>
+          ); })}
+        </section>
+        {sel && pm && <section className="card tm-detail">
+          <div className="tm-head">
+            {edit ? <form className="tm-edit" autoComplete="off" onSubmit={e => { e.preventDefault(); const err = editMember(state, staff, sel.id, edit.name, edit.email, edit.username); if (err) { toast(err); return; } setEdit(null); }}>
+              <input className="inp" required aria-label="Full name" placeholder="Full name" value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} />
+              <input className="inp" type="email" required aria-label="Email" placeholder="Email" value={edit.email} onChange={e => setEdit({ ...edit, email: e.target.value })} />
+              <input className="inp" required aria-label="Username" placeholder="Username" autoCapitalize="off" autoCorrect="off" spellCheck={false} title="Sign-in name: letters, numbers, dot, dash" value={edit.username} onChange={e => setEdit({ ...edit, username: e.target.value })} />
+              <span className="tm-btns"><button type="submit" className="btn sm pri">Save</button><button type="button" className="btn sm" onClick={() => setEdit(null)}>Cancel</button></span>
+            </form> : <div className="tm-who">
+              <h2>{sel.name}{canManage && <button type="button" className="linkbtn" onClick={() => setEdit({ name: sel.name, email: sel.email, username: staffUser(state, sel) })}>Edit name &amp; email</button>}</h2>
+              <small>{sel.email}{staffUser(state, sel) && <> · username <b>{staffUser(state, sel)}</b></>}</small>
+            </div>}
+            <div className="tm-btns">
+              {(canManage || isMe) && <button type="button" className={'btn sm' + (hasPw(sel) ? '' : ' pri')} onClick={() => setPw(true)}>{hasPw(sel) ? '🔒 Change password' : 'Set password'}</button>}
+              {canManage && !isMe && <button type="button" className="btn sm danger" onClick={() => { if (window.confirm(`Remove ${sel.name} (${sel.email})?\n\nThey will no longer be able to use the app.`) && removeMember(state, sel, staff)) setSelId(staff.id); }}>Remove</button>}
+            </div>
+          </div>
+          {!hasPw(sel) && <p className="tm-warn">{first} has no password yet, so they can’t sign in. {canManage && <>Tap <b>Set password</b> and tell them the password.</>}</p>}
+          {canManage && <div className="tm-quick" role="group" aria-label="Quick set"><span>Quick set:</span>{ps.map(([r, l]) => { const lockSelf = isMe && !normPerm(getRoles(state)[r]).canManageTeam; return <button type="button" key={r} className={sel.role === r && !sel.perms ? 'on' : ''} aria-pressed={sel.role === r && !sel.perms} disabled={lockSelf} title={lockSelf ? 'You can’t remove your own Team access' : undefined} onClick={() => setPreset(sel, r)}>{l}</button>; })}</div>}
+          <div className="tm-areas">
+            {TEAM_AREAS.map(a => { const lv = areaLevel(pm, a); const lock = !canManage || (isMe && a.key === 'team'); return (
+              <div className="tm-area" key={a.key}>
+                <div><b>{a.label}</b><small>{a.help}</small></div>
+                <div className={'tm-lvl' + (lock ? ' locked' : '')} role="group" aria-label={`${a.label} access`}>
+                  <button type="button" className={lv === 'off' ? 'on off' : ''} aria-pressed={lv === 'off'} disabled={lock} onClick={() => setArea(sel, a.key, 'off')}>No access</button>
+                  {a.flag && <button type="button" className={lv === 'view' ? 'on' : ''} aria-pressed={lv === 'view'} disabled={lock} onClick={() => setArea(sel, a.key, 'view')}>View</button>}
+                  <button type="button" className={lv === 'edit' || (!a.flag && lv !== 'off') ? 'on' : ''} aria-pressed={lv === 'edit' || (!a.flag && lv !== 'off')} disabled={lock} onClick={() => setArea(sel, a.key, 'edit')}>{a.flag ? a.editLabel || 'Edit' : 'Yes'}</button>
+                </div>
+              </div>
+            ); })}
+            <div className="tm-area">
+              <div><b>Money</b><small>What amounts they can see</small></div>
+              <div className="tm-toggles">
+                <label><input type="checkbox" checked={pm.canSeeMoney} disabled={!canManage} onChange={e => setFlag(sel, 'canSeeMoney', e.target.checked)} /> Estimate totals &amp; rates</label>
+                <label><input type="checkbox" checked={pm.canSeeFinance} disabled={!canManage || !pm.canSeeMoney} onChange={e => setFlag(sel, 'canSeeFinance', e.target.checked)} /> Client payments, bills &amp; balances</label>
+                <label><input type="checkbox" checked={Boolean(pm.canSeeBaseCost)} disabled={!canManage} onChange={e => setFlag(sel, 'canSeeBaseCost', e.target.checked)} /> Base cost &amp; margin</label>
+              </div>
+            </div>
+            <div className="tm-area">
+              <div><b>Records they see</b><small>Leads, clients and tasks</small></div>
+              <div className={'tm-lvl' + (canManage ? '' : ' locked')} role="group" aria-label="Records they see">
+                <button type="button" className={sel.scope !== 'All Records' ? 'on' : ''} aria-pressed={sel.scope !== 'All Records'} disabled={!canManage} onClick={() => setScope(sel, 'Assigned Only')}>Only theirs</button>
+                <button type="button" className={sel.scope === 'All Records' ? 'on' : ''} aria-pressed={sel.scope === 'All Records'} disabled={!canManage} onClick={() => setScope(sel, 'All Records')}>Everyone's</button>
+              </div>
+            </div>
+          </div>
+          <p className="mut sm">Changes save straight away. Home is always on.{canManage ? '' : ' Only someone with Team & access → Manage can change this.'} Custom roles are edited in the <a href="../">studio app</a>.</p>
+        </section>}
+      </div>
+      {pw && sel && <PwForm state={state} st={sel} me={staff} close={() => setPw(false)} />}
+    </div>
+  );
+}
+
+function PwForm({ state, st, me, close }: { state: any; st: any; me: any; close: () => void }) {
+  const [a, setA] = useState(''); const [b, setB] = useState(''); const [busy, setBusy] = useState(false);
+  const save = async () => { if (busy) return; setBusy(true); const err = await setPassword(st, me, a, b); setBusy(false); if (err) { toast(err); return; } close(); };
+  return (
+    <Dialog title={`${hasPw(st) ? 'Change' : 'Set'} password — ${st.name}`} onClose={close}>
+      <form onSubmit={e => { e.preventDefault(); save(); }}>
+        <p className="mut">{st.name} signs in with <b>{st.email}</b> and this password, on any device. Tell them the password yourself — it is not shown again.</p>
+        <div className="fgrid">
+          <label className="fl wide"><small>New password (at least 6 characters)</small><input className="inp full" type="password" autoComplete="new-password" value={a} onChange={e => setA(e.target.value)} /></label>
+          <label className="fl wide"><small>Type it again</small><input className="inp full" type="password" autoComplete="new-password" value={b} onChange={e => setB(e.target.value)} /></label>
+        </div>
+        <div className="dlg-acts sc-acts">
+          <span>{hasPw(st) && !isTeamManager(state, st) && <button type="button" className="btn danger" onClick={() => { removePassword(st); close(); }}>Remove password</button>}</span>
+          <span><button type="button" className="btn" onClick={close}>Cancel</button><button type="submit" className="btn pri" disabled={busy}>{busy ? 'Saving…' : 'Save password'}</button></span>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
