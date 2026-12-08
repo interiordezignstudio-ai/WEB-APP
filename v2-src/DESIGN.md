@@ -94,6 +94,8 @@ Rules:
 - **Touch (`pointer: coarse`):** everything you tap is at least 44px tall, including small buttons, chips, segment buttons,
   table inputs and checkbox rows. Nothing may appear only on hover. Drag actions (such as rescheduling a social post) also have a
   form field that does the same thing.
+- **Pop-ups (new leads, reminders):** cards in the bottom-right corner (above the tab bar on phones), at most three at a time,
+  with “Clear all” when there is more than one. They use the studio app's own “already shown” lists, so the two apps never show the same one twice.
 - **Breakpoints in use:** 2300 · 1800 · 1200 · 1100 · 960/900 · 767 · 640 · 380 px.
 
 ---

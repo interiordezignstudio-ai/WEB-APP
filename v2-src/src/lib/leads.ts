@@ -92,7 +92,7 @@ export function normPossession(v: any) {
   if (/under construction|construction|\buc\b|not ready|not yet|awaited|pending/.test(s2)) return 'Under construction';
   return raw.charAt(0).toUpperCase() + raw.slice(1);
 }
-const joinPlace = (area: any, city: any) => { const a = String(area || '').trim(), c = String(city || '').trim(); return a && c && a.toLowerCase() !== c.toLowerCase() ? `${a}, ${c}` : (a || c); };
+export const joinPlace = (area: any, city: any) => { const a = String(area || '').trim(), c = String(city || '').trim(); return a && c && a.toLowerCase() !== c.toLowerCase() ? `${a}, ${c}` : (a || c); };
 
 export function leadDateText(l: any) {
   const raw = l.createdAt || ''; if (!raw) return '';

@@ -53,6 +53,8 @@ function wantedScopes() {
 }
 const hasScopes = (granted: string) => wantedScopes().split(' ').every(s => granted.includes(s));
 export function signedIn() { const t = readToken(); return Boolean(t && hasScopes(t.scopes)); }
+/** A Google token for this device (not a staff phone linked by code), and whether it has every permission asked for. */
+export function googleToken(): { scopesOk: boolean } | null { const t = readToken(); return t ? { scopesOk: hasScopes(t.scopes) } : null; }
 
 // ---- Google sign-in ----
 function loadGsi(): Promise<void> {
@@ -97,7 +99,7 @@ async function getToken(interactive: boolean): Promise<string | null> {
 }
 function dropToken() { try { localStorage.removeItem(E().CLOUD_TOKEN_KEY); sessionStorage.removeItem(E().CLOUD_TOKEN_KEY); } catch { /* ignore */ } }
 
-async function gApi(url: string, opts: RequestInit = {}) {
+export async function gApi(url: string, opts: RequestInit = {}) {
   const t = readToken();
   const res = await fetch(url, Object.assign({}, opts, { headers: Object.assign({ Authorization: `Bearer ${t ? t.token : ''}` }, opts.headers || {}) }));
   if (res.status === 401) { dropToken(); const er: any = new Error('Google sign-in expired'); er.code = 401; throw er; }
@@ -150,9 +152,10 @@ function payloadFrom(raw: (string | null)[]) {
   return data;
 }
 /** Save what came from Drive, keeping this device's screen settings — as the studio app's applyCloudData. */
-function applyMerged(merged: any) {
+function applyMerged(merged: any, firstLoad: boolean) {
   const e = E();
   const cur = JSON.parse(localStorage.getItem(e.STORAGE_KEY) || '{}');
+  const had = new Set((cur.leads || []).map((l: any) => l.id));
   const next = JSON.parse(JSON.stringify(merged));
   e.LOCAL_UI_KEYS.forEach((k: string) => { if (cur[k] !== undefined) next[k] = cur[k]; });
   if (next.studioProfile === undefined) next.studioProfile = {};
@@ -162,7 +165,11 @@ function applyMerged(merged: any) {
   localStorage.setItem(e.STORAGE_KEY, JSON.stringify(next));
   try { if (banner) localStorage.setItem(e.BANNER_KEY, banner); else localStorage.removeItem(e.BANNER_KEY); } catch { /* banner too big: the rest is saved */ }
   window.dispatchEvent(new Event(SAVED_EVENT));
+  // leads added on another device: lib/alerts.ts shows them, as the studio app's applyCloudData does
+  const arrived = (next.leads || []).filter((l: any) => !had.has(l.id));
+  window.dispatchEvent(new CustomEvent(LEADS_ARRIVED_EVENT, { detail: { leads: arrived, firstLoad } }));
 }
+export const LEADS_ARRIVED_EVENT = 'ids-leads-arrived';
 const setBase = (json: string) => { try { localStorage.setItem(E().CLOUD_BASE_KEY, E().baseForStorage(json)); } catch { /* storage full — merge falls back safely */ } };
 
 class Changed extends Error {}
@@ -219,7 +226,7 @@ export async function cloudSync(interactive = false): Promise<boolean> {
       }
       const mergedJson = JSON.stringify(merged);
       if (!same()) throw new Changed();
-      if (mergedJson !== localJson) applyMerged(merged);
+      if (mergedJson !== localJson) applyMerged(merged, !base);
       if (mergedJson !== JSON.stringify(remoteData)) { const f = await writeRemote(mergedJson); newVersion = f.version; }
       else newVersion = meta.version;
       setBase(mergedJson);

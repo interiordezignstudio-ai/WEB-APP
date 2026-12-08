@@ -1160,3 +1160,29 @@ button.att-r { cursor: pointer; } button.att-r:hover { background: var(--chip); 
   details > summary { min-height: 44px; display: flex; align-items: center; }
   .sc-chip { padding: 6px 6px; font-size: 12px; }
 }
+
+/* ---- new-lead pop-up and reminder cards (Alerts.tsx) ---- */
+.alerts { position: fixed; right: 20px; bottom: 20px; z-index: 60; width: min(380px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain; }
+.alert { background: var(--surf); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; padding: 12px 12px 12px 14px; box-shadow: 0 12px 34px rgba(0, 0, 0, .16); animation: up .24s var(--ease); }
+.alert.due { border-left: 4px solid var(--late); }
+.alert.lead-pop { border-left: 4px solid var(--acc); }
+.alert-h { display: flex; align-items: flex-start; gap: 10px; }
+.alert-ic { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: var(--soft); color: var(--acc); }
+.alert-ic.star { font-size: 15px; }
+.alert-t { flex: 1; display: flex; flex-direction: column; padding-top: 3px; }
+.alert-t b { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.alert-t small, .lp-main small { color: var(--mut); font-size: 12.5px; }
+.rem-x { flex: none; margin: -4px -4px 0 0; }
+.alert-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.lp-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); margin-top: 10px; }
+.lp-item + .lp-item { margin-top: 0; }
+.lp-main { flex: 1 1 170px; display: flex; flex-direction: column; }
+.lp-main a { color: var(--acc); }
+.lp-acts { display: flex; gap: 6px; }
+.alert-more { margin: 0; text-align: center; font-size: 12.5px; color: var(--mut); }
+.alerts-clear { align-self: flex-end; background: var(--pri-bg); color: var(--pri-fg); border-color: transparent; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); }
+.alerts-clear b { margin-left: 2px; }
+@media (max-width: 767px) {
+  .alerts { left: 16px; right: 16px; width: auto; bottom: calc(76px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 160px); }
+}
+@media (prefers-reduced-motion: reduce) { .alert { animation: none; } }

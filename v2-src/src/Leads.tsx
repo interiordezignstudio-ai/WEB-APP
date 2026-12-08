@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Icon } from './icons';
 import { scoped, staffPerms } from './lib/access';
 import { formatINR, formatLakhs, whenLabel, type Due } from './lib/home';
@@ -9,6 +9,7 @@ import {
   ordinal, phoneDigits, quickTimes, saveFlow, suggestNoAnswerTime, type Flow,
 } from './lib/leads';
 import { toast } from './lib/save';
+import { OPEN_LEAD_EVENT, takeLeadIntent } from './lib/alerts';
 import Dialog from './ui/Dialog';
 
 const CLASSIC = '../?classic=1';
@@ -26,6 +27,11 @@ export default function Leads({ state, staff }: { state: any; staff: any }) {
   const [open, setOpen] = useState<string | null>(null);
   const [flow, setFlow] = useState<{ id: string; start: string } | null>(null);
   const [adding, setAdding] = useState(false);
+  // a reminder or new-lead pop-up asked to open a lead (lib/alerts.ts)
+  useEffect(() => {
+    const on = () => { const i = takeLeadIntent(); if (!i) return; if (i.start) { setOpen(null); setFlow({ id: i.id, start: i.start }); } else { setFlow(null); setOpen(i.id); } };
+    on(); window.addEventListener(OPEN_LEAD_EVENT, on); return () => window.removeEventListener(OPEN_LEAD_EVENT, on);
+  }, []);
 
   const team: any[] = state.staff || [];
   const name = (email: string) => (team.find(s => s.email === email) || {}).name || email || 'Unassigned';

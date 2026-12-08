@@ -15247,6 +15247,19 @@ This MOU is subject to Pune jurisdiction.`
         }), 1200);
       })();
 
+      // opened from the new design's reminder: ?meet=<leadId>&m=<meetingId> → "How did the meeting go?"
+      (function () {
+        let qs; try { qs = new URLSearchParams(location.search); } catch (e) { return; }
+        const lid = qs.get('meet'); const mid = qs.get('m'); if (!lid || !mid) return;
+        try { history.replaceState(history.state, '', location.pathname); } catch (e) { /* ignore */ }
+        setTimeout(() => afterUnlock(() => {
+          try {
+            const l = findLead(lid); if (!l || !getCurrentPermissions().tabs.includes('leads') || !(l.meetings || []).some(x => x.id === mid)) return;
+            switchTab('leads'); openLeadFlow('meeting_outcome', lid, { meetingId: mid });
+          } catch (err) { /* ignore */ }
+        }), 1200);
+      })();
+
       // opened from the new design: ?mc=pdf|fromest → the material calculator's PDF, or "From estimate"
       (function () {
         let qs; try { qs = new URLSearchParams(location.search); } catch (e) { return; }

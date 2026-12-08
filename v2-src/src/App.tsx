@@ -5,6 +5,7 @@ import { getMenuOpen, getTheme, setMenuOpen, setTheme, useStudio } from './lib/s
 import Home from './Home';
 import Tasks from './Tasks';
 import Leads from './Leads';
+import Alerts from './Alerts';
 import Clients from './Clients';
 import Payments from './Payments';
 import Bills from './Bills';
@@ -181,6 +182,7 @@ function Shell({ state, staff }: { state: any; staff: any }) {
       </div>
       <span className="sweep" ref={sweepRef} aria-hidden="true" />
       <Toast />
+      <Alerts state={state} staff={staff} go={go} />
 
       {sheet && (
         <div className="sheet-wrap" role="dialog" aria-modal="true" aria-label="All screens" onKeyDown={e => { if (e.key === 'Escape') setSheet(false); }}>
