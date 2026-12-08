@@ -87,7 +87,14 @@ Rules:
 - **Top bar:** page name · Google Drive status chip · light/dark switch · your initials.
 - **Phones (≤ 767px):** the side menu becomes a bottom tab bar (Home, Leads, Clients, Tasks, More), dialogs open as bottom sheets,
   two-column forms become one column at ≤ 640px. No page may scroll sideways at 390px wide — every screen test checks this.
-- **Breakpoints in use:** 1200 · 1100 · 960/900 · 767 · 640 · 380 px.
+- **Tablets (768–1199px, iPad):** the menu shows icons only and opens as a drawer over the page; it starts closed and
+  closes after you pick a screen. This does not change the saved `ids_navlabels` choice for laptops.
+- **Big screens:** page content is centred with a maximum width (`--wrap-max`: 1400px, 1560px from 1800px wide,
+  1720px and slightly larger text from 2300px wide). The top bar lines up with the same width.
+- **Touch (`pointer: coarse`):** everything you tap is at least 44px tall, including small buttons, chips, segment buttons,
+  table inputs and checkbox rows. Nothing may appear only on hover. Drag actions (such as rescheduling a social post) also have a
+  form field that does the same thing.
+- **Breakpoints in use:** 2300 · 1800 · 1200 · 1100 · 960/900 · 767 · 640 · 380 px.
 
 ---
 

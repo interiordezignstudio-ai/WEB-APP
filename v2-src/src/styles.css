@@ -9,6 +9,7 @@
   --p1: #e9e3f7; --p2: #dcefe0; --p3: #f6efd9; --p4: #e2ecfa;
   --late-bg: rgba(220, 38, 38, .1); --late: #b91c1c; --ok: #15803d;
   --side-ink: #a3a2ab; --side-on: #ffffff; --side-pill: rgba(255, 255, 255, .11);
+  --wrap-max: 1400px;
   --r: 20px; --ease: cubic-bezier(.23, 1, .32, 1);
   --font: Poppins, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -70,13 +71,13 @@ button { font: inherit; color: inherit; }
 @keyframes fade { from { opacity: 0; } }
 
 .main { grid-column: 2; grid-row: 1; background: var(--work); margin: 12px 12px 12px 0; border-radius: 26px; overflow: hidden; display: grid; grid-template-rows: 64px minmax(0, 1fr); position: relative; }
-.top { display: flex; align-items: center; gap: 10px; padding: 0 28px; }
+.top { display: flex; align-items: center; gap: 10px; padding: 0 max(28px, calc((100% - var(--wrap-max)) / 2)); }
 .top-t { margin: 0; font-size: 15px; font-weight: 600; color: var(--mut); }
 .mlogo { display: none; }
 .sp { flex: 1; }
 .who { width: 40px; height: 40px; border-radius: 50%; background: var(--p1); color: var(--ink); display: grid; place-items: center; font-weight: 600; font-size: 12.5px; }
 .page { overflow: auto; padding: 8px 28px 48px; position: relative; outline: none; }
-.wrap { max-width: 1400px; }
+.wrap { max-width: var(--wrap-max); margin-inline: auto; }
 .tabbar { display: none; }
 
 /* ---------- type, cards, buttons ---------- */
@@ -1127,3 +1128,35 @@ button.att-r { cursor: pointer; } button.att-r:hover { background: var(--chip); 
 :root[data-theme="dark"] .tag.src-list { background: rgba(255, 255, 255, .08); color: #d6d3d1; }
 .leads .filters { grid-template-columns: 2fr repeat(4, minmax(0, 1fr)); }
 @media (max-width: 900px) { .leads .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+
+/* ===== Every screen size =====
+   Big monitors: the page sits in the middle (not stuck to the left) and uses a little more width.
+   Touch screens (phones, iPads): everything you tap is at least 44px, and nothing needs a mouse hover. */
+@media (min-width: 1800px) { :root { --wrap-max: 1560px; } }
+@media (min-width: 2300px) { :root { --wrap-max: 1720px; } body { font-size: 15px; } }
+
+/* lead rows: tags and buttons move to a second line before the name gets squeezed */
+.lrow { flex-wrap: wrap; }
+.lname { flex: 1 1 200px; min-width: 0; }
+.lmeta { flex: 0 1 auto; margin-left: auto; }
+
+@media (hover: none), (pointer: coarse) {
+  .sc-add { opacity: 1; }
+}
+@media (pointer: coarse) {
+  .btn.sm, .btn-tag, .drive-chip, .chip, .bq-ver .chips .chip, .cat-seg button, .qb-seg button, .tm-quick button, .tm-lvl button, .sc-pills label { min-height: 44px; }
+  .btn.sm { padding: 0 16px; }
+  .icon-sm, .btn.sm.icon-sm { width: 44px; }
+  .bq-table .nw .btn { min-height: 44px; min-width: 44px; }
+  .inp.sm, .sel-f .inp, .sb-acts > select.inp, .sb-sides.tot select.inp, .tm-sec .inp, .qb-q .inp, .qb-erow .inp, .mc-table .inp, .mc-row .inp, .bq-table .inp { min-height: 44px; }
+  .chk, .chk-row, .chk-row.sm, .bk-show .chk, .tm-toggles label { min-height: 44px; }
+  .linkbtn, .sc-cap .linkbtn, .bk-opts .linkbtn { min-height: 44px; display: inline-flex; align-items: center; margin-top: 0; padding: 0 4px; }
+  .chk-row input, .tm-toggles input, .ck-it input, .sel-pick input, .cat-lo input, .tick input, .chk input, .sc-pills input { width: 22px; height: 22px; }
+  .qb-row input[type=checkbox], .mc-table input[type=checkbox] { width: 28px; height: 28px; }
+  .sc-d, .sc-add { min-width: 36px; height: 36px; }
+  .btn.sm { min-width: 44px; }
+  .mc-tabs button { min-height: 44px; }
+  details > summary { min-height: 44px; display: flex; align-items: center; }
+  .sc-chip { padding: 6px 6px; font-size: 12px; }
+}

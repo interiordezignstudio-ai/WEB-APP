@@ -21,7 +21,9 @@ import Boq from './Boq';
 import { type ToastMsg } from './lib/save';
 
 const CLASSIC = '../?classic=1';
-const SIGN_IN = '../'; // the studio app signs you in, then brings you back here
+const SIGN_IN = '../';
+const DRAWER_MQ = '(min-width: 768px) and (max-width: 1199px)';
+const isDrawer = () => matchMedia(DRAWER_MQ).matches; // the studio app signs you in, then brings you back here
 type Item = { id: string; label: string };
 const NAV: [string, Item[]][] = [
   ['Studio', [{ id: 'dashboard', label: 'Home' }, { id: 'tasks', label: 'Tasks & reminders' }, { id: 'leads', label: 'Leads' }, { id: 'clients', label: 'Clients' }, { id: 'portfolio', label: 'Our work' }, { id: 'social', label: 'Social calendar' }, { id: 'attendance', label: 'Attendance & work' }]],
@@ -70,7 +72,8 @@ function Shell({ state, staff }: { state: any; staff: any }) {
   const perms = staffPerms(state, staff);
   const allowed = (id: string) => perms.tabs.includes(id);
   const [route, setRoute] = useState(() => { const r = routeFromHash(); return allowed(r) ? r : 'dashboard'; });
-  const [open, setOpen] = useState(getMenuOpen);
+  // on tablets (768–1199px) the open menu covers the page, so it starts closed there and closes after you pick a screen
+  const [open, setOpen] = useState(() => getMenuOpen() && !isDrawer());
   const [dark, setDark] = useState(() => getTheme() === 'dark');
   const [sheet, setSheet] = useState(false);
   const sweepRef = useRef<HTMLSpanElement>(null);
@@ -81,6 +84,7 @@ function Shell({ state, staff }: { state: any; staff: any }) {
   const go = useCallback((id: string) => {
     if (!allowed(id)) id = 'dashboard';
     setSheet(false);
+    if (isDrawer()) setOpen(false);
     if (id === route) return;
     if (location.hash !== '#/' + id) history.pushState(null, '', '#/' + id);
     setRoute(id);
@@ -103,7 +107,12 @@ function Shell({ state, staff }: { state: any; staff: any }) {
     pill.style.opacity = '1'; pill.style.transform = `translateY(${on.offsetTop}px)`;
   }, [route, open]);
 
-  const toggleMenu = () => { const v = !open; setOpen(v); setMenuOpen(v); };
+  const toggleMenu = () => { const v = !open; setOpen(v); if (!isDrawer()) setMenuOpen(v); };
+  useEffect(() => {
+    const mq = matchMedia(DRAWER_MQ);
+    const on = () => setOpen(mq.matches ? false : getMenuOpen());
+    mq.addEventListener('change', on); return () => mq.removeEventListener('change', on);
+  }, []);
   const toggleTheme = () => { const v = !dark; setDark(v); setTheme(v ? 'dark' : 'light'); };
 
   const glow = (e: React.PointerEvent) => {
