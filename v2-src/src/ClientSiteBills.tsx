@@ -8,7 +8,7 @@ import { siteBillDraft, type PayDraft, vendorById } from './lib/payments';
 import { SB_UNITS, billsOf, blankItem, deleteSiteBill, newBill, saveSiteBill, sbAutoQty, sbQty, sbTotals, siteRates } from './lib/sitebills';
 import { PayForm } from './ClientPayments';
 
-const CLASSIC = '../';
+const CLASSIC = '../?classic=1';
 const day = (d: string) => { const x = d ? new Date(d + 'T00:00:00') : null; return x && !isNaN(+x) ? x.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
 const first = (n: string) => String(n || '').trim().split(/\s+/)[0] || '';
 

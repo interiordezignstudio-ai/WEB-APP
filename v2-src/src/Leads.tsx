@@ -11,7 +11,7 @@ import {
 import { toast } from './lib/save';
 import Dialog from './ui/Dialog';
 
-const CLASSIC = '../';
+const CLASSIC = '../?classic=1';
 const initials = (n: string) => String(n || '').replace(/[^A-Za-z ]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 const DueTag = ({ d }: { d: Due }) => <span className={'tag' + (d.tone ? ' ' + d.tone : '')}>{d.text}</span>;
 

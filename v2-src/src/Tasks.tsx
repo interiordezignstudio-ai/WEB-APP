@@ -4,7 +4,7 @@ import { Icon } from './icons';
 import { toast } from './lib/save';
 import { REPEATS, WHEN, addTask, deleteTask, dueAt, editTask, fmtDay, getDateOffset, groupTasks, isAdmin, isMine, linkedToGoogle, newTask, setDone, whenText, whenValue } from './lib/tasks';
 
-const CLASSIC = '../';
+const CLASSIC = '../?classic=1';
 const blank = { title: '', date: '', time: '', repeat: '', clientId: '', who: '', star: false };
 
 export default function Tasks({ state, staff }: { state: any; staff: any }) {

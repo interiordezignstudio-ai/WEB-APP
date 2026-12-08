@@ -20,7 +20,8 @@ import { cloudEnabled, connectDrive, startCloud, syncNow, useCloud } from './lib
 import Boq from './Boq';
 import { type ToastMsg } from './lib/save';
 
-const CLASSIC = '../';
+const CLASSIC = '../?classic=1';
+const SIGN_IN = '../'; // the studio app signs you in, then brings you back here
 type Item = { id: string; label: string };
 const NAV: [string, Item[]][] = [
   ['Studio', [{ id: 'dashboard', label: 'Home' }, { id: 'tasks', label: 'Tasks & reminders' }, { id: 'leads', label: 'Leads' }, { id: 'clients', label: 'Clients' }, { id: 'portfolio', label: 'Our work' }, { id: 'social', label: 'Social calendar' }, { id: 'attendance', label: 'Attendance & work' }]],
@@ -46,8 +47,8 @@ export default function App() {
   const staff = state ? signedInStaff(state) : null;
 
   if (!window.IDSEngine) return <Gate title="The app could not finish loading" text="Please check your internet connection and try again. Your data is safe on this device." action={<button className="btn pri" onClick={() => location.reload()}>Reload</button>} />;
-  if (!state) return <Gate title="No studio data on this device yet" text="Open the studio app first. It sets up your studio or loads it from Google Drive." action={<a className="btn pri" href={CLASSIC}>Open the studio app</a>} />;
-  if (!staff) return <Gate title="Please sign in" text="Sign in in the studio app, then come back to this page in the same tab. Your sign-in, password and access rules are the same in both." action={<a className="btn pri" href={CLASSIC}><Icon name="lock" size={18} />Sign in</a>} />;
+  if (!state) return <Gate title="No studio data on this device yet" text="Open the studio app first. It sets up your studio or loads it from Google Drive." action={<a className="btn pri" href={SIGN_IN}>Open the studio app</a>} />;
+  if (!staff) return <Gate title="Please sign in" text="Sign in in the studio app — it brings you straight back here. Your sign-in, password and access rules are the same in both." action={<a className="btn pri" href={SIGN_IN}><Icon name="lock" size={18} />Sign in</a>} />;
   return <Shell state={state} staff={staff} />;
 }
 

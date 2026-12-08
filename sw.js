@@ -2,7 +2,7 @@
 // • Opens like an app even with no internet: the app and its libraries are kept on the device.
 // • Always loads the newest version when online (network first), the saved copy only when offline.
 // • Shows notifications and opens the app when one is tapped.
-const CACHE = 'ids-app-v4';
+const CACHE = 'ids-app-v5';
 const CORE = ['./', './index.html', './engine/ids-engine.js', './manifest.json', './icon-192.png', './icon-512.png', './room.jpg'];
 const LIB_HOSTS = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'unpkg.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
@@ -23,7 +23,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   const sameOrigin = url.origin === self.location.origin;
   // app pages (index, sign, work): newest from the network, saved copy when offline or very slow
-  if (sameOrigin && (req.mode === 'navigate' || /\.(html|json|png|jpg|js|gs)$/.test(url.pathname) || url.pathname.endsWith('/'))) {
+  if (sameOrigin && (req.mode === 'navigate' || /\.(html|json|png|jpg|js|css|gs)$/.test(url.pathname) || url.pathname.endsWith('/'))) {
     if (url.pathname.endsWith('/sw.js')) return;
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);

@@ -13,7 +13,7 @@ import {
 } from './lib/selections';
 import { PayForm } from './ClientPayments';
 
-const CLASSIC = '../';
+const CLASSIC = '../?classic=1';
 
 export default function ClientSelections({ c, state, staff, perms }: { c: any; state: any; staff: any; perms: any }) {
   const r = selRights(perms);

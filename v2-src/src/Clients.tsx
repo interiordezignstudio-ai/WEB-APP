@@ -17,7 +17,7 @@ import ClientSelections from './ClientSelections';
 import ClientEstimate from './ClientEstimate';
 import Dialog from './ui/Dialog';
 
-const CLASSIC = '../';
+const CLASSIC = '../?classic=1';
 
 export default function Clients({ state, staff }: { state: any; staff: any }) {
   const perms = staffPerms(state, staff);

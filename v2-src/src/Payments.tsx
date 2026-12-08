@@ -14,7 +14,7 @@ import { fmtDay } from './lib/site';
 import { toast } from './lib/save';
 import { PayForm } from './ClientPayments';
 
-const CLASSIC = '../';
+const CLASSIC = '../?classic=1';
 const VIEWS: [string, string][] = [['ledger', 'All payments'], ['projects', 'By project'], ['vendors', 'Vendors & labour']];
 
 export default function Payments({ state, staff, go }: { state: any; staff: any; go: (id: string) => void }) {

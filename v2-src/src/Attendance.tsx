@@ -12,7 +12,7 @@ import {
   monthTitle, paySalary, removeWork, salCalc, salCsv, salProfile, salRun, salSettings, saveDay, setMonthly, setRunField, setSalSetting, setTodayStatus, toTime, unpaySalary,
 } from './lib/attendance';
 
-const CLASSIC = '../';
+const CLASSIC = '../?classic=1';
 const Badge = ({ k }: { k: string | null }) => { const st = k ? attStatus(k) : null; return <span className="att-b" style={{ '--c': st ? st[2] : '#A8A29E' } as any}>{st ? st[1] : 'Not marked'}</span>; };
 
 export default function Attendance({ state, staff }: { state: any; staff: any }) {

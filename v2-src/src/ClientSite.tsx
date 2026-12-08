@@ -9,7 +9,7 @@ import {
   savePhase, setPhaseStatus, shortDay, siteDeployments, siteRights, tickItem, tlRange, toggleConfirmed,
 } from './lib/site';
 
-const CLASSIC = '../';
+const CLASSIC = '../?classic=1';
 const tel = (p: any) => 'tel:' + String(p || '').replace(/[^\d+]/g, '');
 
 export default function ClientSite({ c, state, staff, perms }: { c: any; state: any; staff: any; perms: any }) {

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>/* opened with something to do (?est=, ?quick=, ?classic=1…): this tab stays in the studio app instead of opening the new design */ try { if (location.search) sessionStorage.setItem('ids_classic', '1'); } catch (e) { /* ignore */ }</script>
   <script>
     (function () {
       try {
@@ -15271,6 +15272,23 @@ This MOU is subject to Pune jurisdiction.`
             if (act === 'tiers') openTierSettings(false);
           } catch (err) { /* ignore */ }
         }), 1200);
+      })();
+
+      // The new design (v2/) opens by default once you are signed in. This tab stays here when it was
+      // opened with something to do (?classic=1 from the new design, ?est=, ?quick=…), or when offline.
+      (function () {
+        const STAY = 'ids_classic';
+        let qs = ''; try { qs = location.search; } catch (e) { /* ignore */ }
+        if (qs) {
+          if (/[?&]classic=1(&|$)/.test(qs)) { try { history.replaceState(history.state, '', location.pathname + location.search.replace(/([?&])classic=1(&|$)/, (m, a, b) => (b ? a : '')).replace(/[?&]$/, '')); } catch (e) { /* ignore */ } }
+        }
+        const stay = () => { try { return sessionStorage.getItem(STAY) === '1'; } catch (e) { return true; } };
+        if (stay() || !/^https?:$/.test(location.protocol)) return;
+        afterUnlock(() => {
+          if (stay() || navigator.onLine === false) return;
+          try { flushStorageWrite(); } catch (e) { /* saved already */ }
+          location.replace('v2/');
+        });
       })();
 
       // ===== Our work: public portfolio on the GitHub site =====
