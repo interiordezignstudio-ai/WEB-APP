@@ -18,6 +18,7 @@ import { fmtDay } from './lib/site';
 import { toast } from './lib/save';
 import { convertLead } from './lib/onboard';
 import { PayForm, PayRowPhotos } from './ClientPayments';
+import QuickPay from './QuickPay';
 
 const VIEWS: [string, string][] = [['ledger', 'All payments'], ['projects', 'By project'], ['vendors', 'Vendors & labour']];
 
@@ -31,6 +32,7 @@ export default function Payments({ state, staff, go }: { state: any; staff: any;
   const [form, setForm] = useState<{ id: string | null; d: PayDraft } | null>(null);
   const [doc, setDoc] = useState<Spec | null>(null);
   const [vform, setVform] = useState<{ id: string | null; d: VendorDraft } | null>(null);
+  const [qp, setQp] = useState(false);
   const clients = state.clients || [];
   const vendors = (state.vendors || []).slice().sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
 
@@ -48,6 +50,7 @@ export default function Payments({ state, staff, go }: { state: any; staff: any;
       <div className="ph">
         <div><h1 className="ttl">Payments</h1><p className="pmut">Money received from clients and paid to vendors &amp; labour, across all projects.</p></div>
         {edit && <span className="h-acts">
+          <button type="button" className="btn" title="Pick client → received or paid out" onClick={() => setQp(true)}>⚡ Quick payment</button>
           <button type="button" className="btn pri" onClick={() => setForm({ id: null, d: newDraft(state, 'in', null) })}>+ Received</button>
           <button type="button" className="btn" onClick={() => setForm({ id: null, d: newDraft(state, 'out', null) })}>+ Paid out</button>
           <button type="button" className="btn" onClick={() => setVform({ id: null, d: vendorDraft(null) })}>+ Vendor / labour</button>
@@ -80,6 +83,7 @@ export default function Payments({ state, staff, go }: { state: any; staff: any;
         : <Vendors state={state} staff={staff} edit={edit} vendors={vendors} setForm={setForm} setVform={setVform} rng={rng} setDoc={setDoc} toLedger={(vid: string) => { setF({ proj: '', dir: '', v: vid, cat: '', q: '' }); setPeriod('all'); setView('ledger'); }} />}
 
       {form && <PayForm state={state} staff={staff} c={null} pick id={form.id} start={form.d} close={() => setForm(null)} />}
+      {qp && <QuickPay state={state} staff={staff} close={() => setQp(false)} />}
       {doc && <DocPreview state={state} spec={doc} close={() => setDoc(null)} />}
       {vform && <VendorForm state={state} staff={staff} id={vform.id} start={vform.d} close={() => setVform(null)} />}
     </div>

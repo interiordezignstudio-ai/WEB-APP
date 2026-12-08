@@ -10,6 +10,8 @@ import Leads from './Leads';
 import Alerts from './Alerts';
 import Clients from './Clients';
 import Payments from './Payments';
+import QuickPay from './QuickPay';
+import { openNewLeadHint } from './Leads';
 import Bills from './Bills';
 import Attendance from './Attendance';
 import Social from './Social';
@@ -119,6 +121,17 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route, perms.tabs.join()]);
 
+  // opened from a Shortcut / home-screen icon: ?quick=pay (&dir=in|out &amount=5000), ?quick=pay-in, ?quick=pay-out, ?quick=lead (as the studio app)
+  const [qp, setQp] = useState<{ dir: string; amount: number } | null>(null);
+  useEffect(() => {
+    let qs: URLSearchParams; try { qs = new URLSearchParams(location.search); } catch { return; }
+    const qv = (qs.get('quick') || '').toLowerCase(); if (!qv) return;
+    try { history.replaceState(history.state, '', location.pathname + location.hash); } catch { /* ignore */ }
+    if (qv === 'lead') { if (allowed('leads')) { openNewLeadHint(); go('leads'); } return; }
+    if (!/^pay(-in|-out)?$/.test(qv)) return;
+    if (!perms.canEditBilling) { toast('Only Admin / Accounts can record payments'); return; }
+    go('payments'); setQp({ dir: qv === 'pay-in' ? 'in' : qv === 'pay-out' ? 'out' : qs.get('dir') || '', amount: Number(qs.get('amount')) || 0 });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const on = () => go(routeFromHash()); window.addEventListener('popstate', on); return () => window.removeEventListener('popstate', on); }, [go]);
   useEffect(() => { document.title = `${labelOf(route)} · Interior Dezign Studio`; }, [route]);
 
@@ -201,6 +214,7 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
         <main className="page" id="page" ref={pageRef} tabIndex={-1}>
           {route === 'dashboard' ? <Home state={state} staff={staff} go={go} /> : route === 'tasks' ? <Tasks state={state} staff={staff} /> : route === 'leads' ? <Leads state={state} staff={staff} go={go} /> : route === 'clients' ? <Clients state={state} staff={staff} go={go} /> : route === 'payments' ? <Payments state={state} staff={staff} go={go} /> : route === 'billing' ? <Bills state={state} staff={staff} go={go} /> : route === 'attendance' ? <Attendance state={state} staff={staff} /> : route === 'social' ? <Social state={state} staff={staff} /> : route === 'team' ? <Team state={state} staff={staff} /> : route === 'quickboq' ? <QuickBoq state={state} staff={staff} /> : route === 'catalog' ? <Catalog state={state} staff={staff} /> : route === 'matcalc' ? <MatCalc state={state} staff={staff} /> : route === 'portfolio' ? <Portfolio state={state} staff={staff} /> : route === 'boq' ? <Boq state={state} staff={staff} /> : route === 'backup' ? <Backup state={state} staff={staff} /> : route === 'trash' ? <Trash state={state} staff={staff} /> : <NotMovedYet id={route} />}
         </main>
+        {qp && <QuickPay state={state} staff={staff} dir={qp.dir} amount={qp.amount} close={() => setQp(null)} />}
         <nav className="tabbar" aria-label="Main">
           {tabs.map(id => (
             <a key={id} href={'#/' + id} className={'tb' + (route === id ? ' on' : '')} aria-current={route === id ? 'page' : undefined} onClick={e => { e.preventDefault(); go(id); }}>

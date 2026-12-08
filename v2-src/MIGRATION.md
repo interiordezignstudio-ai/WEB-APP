@@ -63,7 +63,7 @@ Legend: [x] done in the new design · [ ] still in the classic app
 
 ## 5. Money
 - [x] Payments list, add payment, CSV; after a new payment: onboarding window for a token, else the thank-you / paid WhatsApp
-- [ ] Quick pay (also from a home-screen shortcut, `?quick=pay`)
+- [x] Quick pay (also from a home-screen shortcut, `?quick=pay`) — Payments › ⚡ Quick payment
 - [x] Payment statement PDF (ledger "Statement PDF" and per-vendor "Statement PDF")
 - [x] Salary payments
 - [x] GST bills list, new milestone bill
@@ -84,7 +84,7 @@ Legend: [x] done in the new design · [ ] still in the classic app
 - [x] Restore from a backup file
 - [ ] Google Client ID setting, Google Calendar setting
 - [ ] Search everything (command palette)
-- [ ] Home-screen shortcuts (`?quick=lead`, `?quick=pay`)
+- [x] Home-screen shortcuts (`?quick=lead`, `?quick=pay`) — handled by the new design; they reach it when `/index.html` switches
 
 ## 8. Removing the classic app (last)
 - [ ] Every box above ticked and its test passing

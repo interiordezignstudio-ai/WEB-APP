@@ -23,6 +23,11 @@ import { openClientHint } from './lib/clients';
 const initials = (n: string) => String(n || '').replace(/[^A-Za-z ]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 const DueTag = ({ d }: { d: Due }) => <span className={'tag' + (d.tone ? ' ' + d.tone : '')}>{d.text}</span>;
 
+/** Opened from the ?quick=lead shortcut: the Leads screen starts with the New lead window. */
+let newLeadHint = false;
+export function openNewLeadHint() { newLeadHint = true; }
+function takeNewLeadHint() { const h = newLeadHint; newLeadHint = false; return h; }
+
 export default function Leads({ state, staff, go }: { state: any; staff: any; go: (id: string) => void }) {
   const perms = staffPerms(state, staff);
   const [q, setQ] = useState('');
@@ -33,7 +38,7 @@ export default function Leads({ state, staff, go }: { state: any; staff: any; go
   const [view, setView] = useState<'todo' | 'called' | 'all'>(['todo', 'called', 'all'].includes(state.leadCallView) ? state.leadCallView : 'todo');
   const [open, setOpen] = useState<string | null>(null);
   const [flow, setFlow] = useState<{ id: string; start: string; meetingId?: string } | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(() => takeNewLeadHint() && Boolean(perms.canEditLeads));
   const [importing, setImporting] = useState(false);
   const [callLog, setCallLog] = useState(false);
   const [wa, setWa] = useState<string | null>(null); // lead id, or '' for the saved-messages editor
