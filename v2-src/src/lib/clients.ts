@@ -46,7 +46,7 @@ export function versionSummary(v: any) {
   const taxable = pre - discount;
   const factor = dOn === 'work' ? (subtotal > 0 ? (subtotal - discount) / subtotal : 1) : (pre > 0 ? taxable / pre : 1);
   const gst = v.includeGst ? (v.gstBasis === 'material' ? materialTotal * factor : taxable) * 0.18 : 0;
-  return { grandTotal: taxable + gst };
+  return { grandTotal: taxable + gst, designFee, execFee, gstBasis: v.gstBasis === 'material' ? 'material' : 'full', taxableTotal: taxable, materialTotal };
 }
 const gross = (i: any) => (Number(i.taxableAmount) || 0) + (i && typeof i.gstAmount === 'number' ? i.gstAmount : (Number(i && i.taxableAmount) || 0) * 0.18);
 export function clientFinance(state: any, c: any) {
@@ -58,12 +58,13 @@ export function clientFinance(state: any, c: any) {
   const invoices = (state.invoices || []).filter((i: any) => i.clientId === c.id);
   const billed = invoices.filter((i: any) => i.status === 'Sent' || i.status === 'Paid').reduce((s: number, i: any) => s + gross(i), 0);
   const received = (state.money || []).filter((m: any) => m.dir === 'in' && m.clientId === c.id).reduce((s: number, m: any) => s + (Number(m.amount) || 0), 0);
-  let f = { boq, isApproved, verTitle: ver ? ver.title : '', contract: isApproved && sum ? sum.grandTotal : 0, estimateValue: sum ? sum.grandTotal : 0, invoices, billed, received, due: Math.max(0, billed - received), toBill: 0 };
+  const spent = (state.money || []).filter((m: any) => m.dir === 'out' && m.clientId === c.id).reduce((s: number, m: any) => s + (Number(m.amount) || 0), 0);
+  let f = { boq, isApproved, verTitle: ver ? ver.title : '', contract: isApproved && sum ? sum.grandTotal : 0, estimateValue: sum ? sum.grandTotal : 0, estDesignFee: sum ? sum.designFee : 0, estPmFee: sum ? sum.execFee : 0, feeGstMult: sum && ver && ver.includeGst && sum.gstBasis !== 'material' ? 1.18 : 1, invoices, billed, received, spent, due: Math.max(0, billed - received), toBill: 0 };
   f.toBill = Math.max(0, f.contract - billed);
   const fb = c.finalBoqId && (state.boqs || {})[c.finalBoqId];
   if (fb && fb.isFinal && fb.finalStatus === 'Approved' && fb.versions && fb.versions.A) {
     const s = versionSummary(fb.versions.A);
-    f = { ...f, isApproved: true, verTitle: 'Final estimate', contract: s.grandTotal, estimateValue: s.grandTotal, toBill: Math.max(0, s.grandTotal - billed) };
+    f = { ...f, isApproved: true, verTitle: 'Final estimate', contract: s.grandTotal, estimateValue: s.grandTotal, estDesignFee: s.designFee, estPmFee: s.execFee, feeGstMult: fb.versions.A.includeGst && s.gstBasis !== 'material' ? 1.18 : 1, toBill: Math.max(0, s.grandTotal - billed) };
   }
   return f;
 }

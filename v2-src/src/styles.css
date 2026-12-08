@@ -364,3 +364,56 @@ button { font: inherit; color: inherit; }
   .hub-head-row select { flex: 1 1 100%; max-width: none; }
   .inp.sm { max-width: none; flex: 1 1 140px; min-height: 44px; }
 }
+
+/* ---------- client payments ---------- */
+.mut { color: var(--mut); font-weight: 400; }
+.mut.sm, .sm.mut { font-size: 12.5px; }
+.tag.warn { background: color-mix(in srgb, #d97706 16%, transparent); color: #b45309; }
+:root[data-theme="dark"] .tag.warn { color: #fcd34d; }
+.h-acts { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.h-acts .btn { margin-left: 0; }
+.pays .card.mt { margin-top: 14px; }
+.ms-list { display: flex; flex-direction: column; gap: 8px; }
+.ms { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.ms.open { border-color: color-mix(in srgb, var(--acc) 35%, var(--line)); }
+.ms-main { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; min-height: 44px; }
+.ms-main:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; border-radius: 14px; }
+.ms .num { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 13px; background: var(--chip); color: var(--mut); }
+.ms.paid .num { background: var(--ok); color: #fff; }
+.ms.part .num { background: color-mix(in srgb, #d97706 20%, transparent); color: #b45309; }
+.ms .rt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ms .rt b { font-weight: 600; font-size: 14px; }
+.ms .rt small { color: var(--mut); font-size: 12.5px; }
+.ms .bar { display: block; height: 5px; border-radius: 99px; background: var(--chip); overflow: hidden; margin-top: 3px; max-width: 320px; }
+.ms .bar i { display: block; height: 100%; background: var(--ok); border-radius: 99px; }
+.ms-panel { padding: 4px 14px 12px; border-top: 1px solid var(--line); }
+.ms-panel .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.pay-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.pay-cols h4 { margin: 4px 0 6px; font-size: 13px; font-weight: 600; display: flex; gap: 8px; justify-content: space-between; }
+.pay-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.pay-row:last-child { border-bottom: 0; }
+.pay-ico { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+.pay-ico.in { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+.pay-ico.out { background: var(--late-bg); color: var(--late); }
+.pay-row .rt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pay-row .rt b, .ms .rt b { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.pay-row .rt b { font-weight: 600; font-size: 13.5px; }
+.pay-row .rt small { color: var(--mut); font-size: 12px; white-space: normal; overflow: visible; }
+.pay-row .rt small.pnote { color: var(--ink); }
+.pay-row .amt { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 14px; }
+.amt.in { color: var(--ok); } .amt.out { color: var(--late); }
+.pay-row .acts { display: flex; gap: 4px; flex: none; }
+.seg { display: flex; gap: 4px; padding: 4px; background: var(--chip); border-radius: 12px; margin-bottom: 12px; }
+.seg button { all: unset; box-sizing: border-box; flex: 1; text-align: center; padding: 10px 8px; min-height: 44px; border-radius: 9px; font-size: 13px; font-weight: 500; color: var(--mut); cursor: pointer; }
+.seg button.on { background: var(--surf); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.seg button:focus-visible { outline: 2px solid var(--acc); }
+.fl.sub { padding: 10px; border-radius: 12px; background: var(--chip); }
+.linkbtn { all: unset; cursor: pointer; color: var(--acc); font-size: 12.5px; font-weight: 500; margin-top: 4px; align-self: flex-start; padding: 6px 0; }
+.linkbtn:focus-visible { outline: 2px solid var(--acc); }
+@media (max-width: 900px) { .pay-cols { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .pay-row { flex-wrap: wrap; }
+  .pay-row .rt { flex-basis: calc(100% - 140px); }
+  .pay-row .acts { width: 100%; justify-content: flex-end; }
+  .pay-row .acts .btn { min-height: 44px; }
+}

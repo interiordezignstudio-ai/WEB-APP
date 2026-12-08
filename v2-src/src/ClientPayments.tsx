@@ -1,0 +1,141 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { useState } from 'react';
+import Dialog from './ui/Dialog';
+import { formatINR } from './lib/home';
+import { clientFinance } from './lib/clients';
+import { toast } from './lib/save';
+import {
+  IN_KINDS, OUT_CATS, PAY_MODES, VENDOR_TYPES, type PayDraft, deletePayment, draftFrom, isFeePay, markMilestoneDue, markMilestonePaid,
+  milestoneStatus, moneyList, moneySum, moneyTitle, msList, msName, newDraft, partyName, savePayment, vendorById,
+} from './lib/payments';
+
+const day = (d: string) => { const x = d ? new Date(d + 'T00:00:00') : null; return x && !isNaN(+x) ? x.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
+
+export default function ClientPayments({ c, state, staff, perms }: { c: any; state: any; staff: any; perms: any }) {
+  const edit = Boolean(perms.canEditBilling);
+  const fin = clientFinance(state, c);
+  const [open, setOpen] = useState<number | null>(null);
+  const [form, setForm] = useState<{ id: string | null; d: PayDraft } | null>(null);
+  const ins = moneyList(state, { dir: 'in', clientId: c.id });
+  const outs = moneyList(state, { dir: 'out', clientId: c.id });
+  const ms = msList(state, c).map((_: any, i: number) => milestoneStatus(state, c, fin, i));
+  const loose = ins.filter((m: any) => ms.every((x: any) => !x.payments.includes(m)) && !isFeePay(state, m));
+
+  const Row = ({ m }: { m: any }) => (
+    <div className="pay-row">
+      <span className={'pay-ico ' + m.dir} aria-hidden="true">{m.dir === 'in' ? '↓' : '↑'}</span>
+      <div className="rt">
+        {m.dir === 'in' ? <b>{moneyTitle(state, m)}</b> : <b>{partyName(state, m)} <span className="mut">· {moneyTitle(state, m)}</span></b>}
+        <small>{[day(m.date), m.dir === 'in' ? '' : m.category, m.mode, m.ref ? 'Ref ' + m.ref : '', m.auto ? 'from bill' : ''].filter(Boolean).join(' · ')}</small>
+        {m.note && !m.auto ? <small className="pnote">{m.note}</small> : null}
+      </div>
+      <b className={'amt ' + m.dir}>{m.dir === 'in' ? '+' : '−'}{formatINR(m.amount)}</b>
+      {edit && <span className="acts">
+        <button type="button" className="btn sm" onClick={() => setForm({ id: m.id, d: draftFrom(m) })}>Edit</button>
+        <button type="button" className="btn sm g" aria-label={`Delete payment of ${formatINR(m.amount)}`} title="Delete payment" onClick={() => deletePayment(m.id, staff)}>✕</button>
+      </span>}
+    </div>
+  );
+
+  return (
+    <div className="pays">
+      <div className="kpis">
+        <div className="card kpi k2"><small>Received</small><b>{formatINR(fin.received)}</b><span>{ins.length} payment{ins.length === 1 ? '' : 's'}</span></div>
+        {edit && <div className="card kpi k3"><small>Spent</small><b>{formatINR(fin.spent)}</b><span>Vendors & labour</span></div>}
+        {edit && <div className="card kpi k4"><small>Balance</small><b className={fin.received - fin.spent < 0 ? 'late' : ''}>{formatINR(fin.received - fin.spent)}</b><span>Received − spent</span></div>}
+        <div className="card kpi k1"><small>To collect</small><b>{fin.contract ? formatINR(Math.max(0, fin.contract - fin.received)) : '—'}</b><span>{fin.contract ? 'Of the approved estimate' : 'No approved estimate yet'}</span></div>
+      </div>
+
+      <section className="card"><h3>Payment schedule</h3>
+        <div className="ms-list">
+          {ms.map((m: any, i: number) => {
+            const isOpen = open === i;
+            const bill = fin.invoices.find((v: any) => msName(v.milestone) === msName(m.label));
+            const pill = { paid: 'Paid', part: 'Part paid', due: 'Due' }[m.status as 'paid'];
+            return (
+              <div key={m.label + i} className={'ms ' + m.status + (isOpen ? ' open' : '')}>
+                <button type="button" className="ms-main" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : i)}>
+                  <span className="num" aria-hidden="true">{m.status === 'paid' ? '✓' : i + 1}</span>
+                  <span className="rt"><b>{m.label}</b>
+                    <small>{m.expected ? `${formatINR(m.expected)}${m.received ? ` · received ${formatINR(m.received)}` : ''}${m.status === 'part' ? ` · balance ${formatINR(m.balance)}` : ''}${m.received > m.expected + 1 ? ` · ${formatINR(m.received - m.expected)} extra` : ''}` : m.received ? `received ${formatINR(m.received)}` : 'Add an estimate to see the amount'}</small>
+                    {m.expected ? <span className="bar"><i style={{ width: Math.min(100, Math.round(m.received / m.expected * 100)) + '%' }} /></span> : null}
+                  </span>
+                  <span className={'tag ' + (m.status === 'paid' ? 'ok' : m.status === 'part' ? 'warn' : 'late')}>{pill}</span>
+                </button>
+                {isOpen && <div className="ms-panel">
+                  {m.payments.length ? m.payments.map((p: any) => <Row key={p.id} m={p} />) : <p className="none">No payment recorded for this milestone yet.</p>}
+                  {edit && <div className="acts">
+                    {m.status !== 'paid' && m.expected > 0 && <button type="button" className="btn sm pri" onClick={() => markMilestonePaid(state, c, fin, i, staff)}>Mark fully paid · {formatINR(m.balance)}</button>}
+                    {m.status !== 'paid' && <button type="button" className="btn sm" onClick={() => setForm({ id: null, d: newDraft(state, 'in', c, i) })}>+ Part payment</button>}
+                    {m.payments.length > 0 && <button type="button" className="btn sm" onClick={() => markMilestoneDue(state, c, fin, i)}>Mark as due</button>}
+                    {bill ? <span className="mut sm">Bill {bill.invoiceNo} · {bill.status}</span> : null}
+                  </div>}
+                </div>}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="card mt"><h3>Money in & out
+        {edit && <span className="h-acts"><button type="button" className="btn sm pri" onClick={() => setForm({ id: null, d: newDraft(state, 'in', c) })}>+ Received</button><button type="button" className="btn sm" onClick={() => setForm({ id: null, d: newDraft(state, 'out', c) })}>+ Paid out</button></span>}
+      </h3>
+        <div className="pay-cols">
+          <div><h4>Received from client <span className="mut">{formatINR(moneySum(ins))}</span></h4>{ins.length ? ins.map((m: any) => <Row key={m.id} m={m} />) : <p className="none">Nothing received yet.</p>}</div>
+          {edit && <div><h4>Paid to vendors & labour <span className="mut">{formatINR(moneySum(outs))}</span></h4>{outs.length ? outs.map((m: any) => <Row key={m.id} m={m} />) : <p className="none">No payments made for this project yet.</p>}</div>}
+        </div>
+        {loose.length > 0 && <p className="mut sm">{loose.length} received payment{loose.length === 1 ? ' is' : 's are'} not linked to a milestone.</p>}
+      </section>
+      {form && <PayForm state={state} staff={staff} c={c} id={form.id} start={form.d} close={() => setForm(null)} />}
+    </div>
+  );
+}
+
+function PayForm({ state, staff, c, id, start, close }: { state: any; staff: any; c: any; id: string | null; start: PayDraft; close: () => void }) {
+  const [d, setD] = useState<PayDraft>(start);
+  const set = (k: keyof PayDraft) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setD(x => ({ ...x, [k]: e.target.value }));
+  const isIn = d.dir === 'in';
+  const fin = clientFinance(state, c);
+  const msl = msList(state, c);
+  const fee = isIn && isFeePay(state, { dir: 'in', kind: d.kind, clientId: c.id });
+  const vendors = (state.vendors || []).slice().sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
+  const msIdx = msl.findIndex((x: any) => d.milestone && msName(x.label) === msName(d.milestone));
+  const msNow = msIdx >= 0 ? milestoneStatus(state, c, fin, msIdx) : null;
+  const save = () => { const err = savePayment(state, id, fee ? { ...d, milestone: '' } : d, staff); if (err) { toast(err); return; } close(); };
+  const switchDir = (dir: 'in' | 'out') => setD(x => ({ ...newDraft(state, dir, c), amount: x.amount, date: x.date, mode: x.mode }));
+  return (
+    <Dialog title={id ? 'Edit payment' : isIn ? 'Money received' : 'Payment made'} onClose={close}>
+      <form onSubmit={e => { e.preventDefault(); save(); }}>
+        {!id && <div className="seg" role="group" aria-label="In or out"><button type="button" aria-pressed={isIn} className={isIn ? 'on' : ''} onClick={() => switchDir('in')}>↓ Received</button><button type="button" aria-pressed={!isIn} className={!isIn ? 'on' : ''} onClick={() => switchDir('out')}>↑ Paid out</button></div>}
+        <div className="fgrid">
+          <label className="fl"><small>Amount (₹) *</small><input className="inp full" type="number" inputMode="decimal" min={0} value={d.amount} onChange={set('amount')} placeholder="e.g. 50000" autoFocus /></label>
+          <label className="fl"><small>Date *</small><input className="inp full" type="date" value={d.date} onChange={set('date')} /></label>
+          {isIn ? <>
+            <label className="fl"><small>Payment for</small><select className="inp full" value={d.kind} onChange={set('kind')}>{IN_KINDS.map(k => <option key={k}>{k}</option>)}</select></label>
+            {fee ? <p className="fl wide mut sm">{d.kind === 'Token' ? 'The token is counted in the design fee' : d.kind + ' is recorded separately'} — it is not counted against the payment milestones.</p>
+              : <label className="fl wide"><small>Against milestone</small><select className="inp full" value={msIdx >= 0 ? msl[msIdx].label : ''} onChange={set('milestone')}>
+                <option value="">— not linked to a milestone —</option>
+                {msl.map((x: any, i: number) => { const s = milestoneStatus(state, c, fin, i); return <option key={x.label} value={x.label}>{x.label}{s.expected ? ` — ${s.status === 'paid' ? 'paid' : 'balance ' + formatINR(s.balance)}` : ''}</option>; })}
+              </select>{msNow && msNow.balance > 0 && !id ? <button type="button" className="linkbtn" onClick={() => setD(x => ({ ...x, amount: String(msNow.balance) }))}>Fill balance {formatINR(msNow.balance)}</button> : null}</label>}
+          </> : <>
+            <label className="fl wide"><small>Paid to *</small><select className="inp full" value={d.vendorId} onChange={e => { const v = vendorById(state, e.target.value); setD(x => ({ ...x, vendorId: e.target.value, category: v ? (v.type === 'Vendor / supplier' ? 'Material' : v.type === 'Contractor' ? 'Contractor' : 'Labour') : x.category })); }}>
+              <option value="">— choose —</option>{vendors.map((v: any) => <option key={v.id} value={v.id}>{v.name}{v.trade ? ' · ' + v.trade : ''}</option>)}<option value="__new">+ New vendor / labour</option>
+            </select></label>
+            {d.vendorId === '__new' && <div className="fl wide sub fgrid">
+              <label className="fl"><small>Name *</small><input className="inp full" value={d.nvName} onChange={set('nvName')} placeholder="e.g. Ramesh Mistry" /></label>
+              <label className="fl"><small>Phone</small><input className="inp full" type="tel" inputMode="tel" value={d.nvPhone} onChange={set('nvPhone')} placeholder="98XXXXXXXX" /></label>
+              <label className="fl"><small>Type</small><select className="inp full" value={d.nvType} onChange={set('nvType')}>{VENDOR_TYPES.map(t => <option key={t}>{t}</option>)}</select></label>
+              <label className="fl"><small>Trade / work</small><input className="inp full" value={d.nvTrade} onChange={set('nvTrade')} placeholder="Carpenter, Electrician…" /></label>
+            </div>}
+            <label className="fl"><small>Category</small><select className="inp full" value={d.category} onChange={set('category')}>{OUT_CATS.map(k => <option key={k}>{k}</option>)}</select></label>
+            <label className="fl"><small>Work / what for</small><input className="inp full" value={d.work} onChange={set('work')} placeholder="e.g. Kitchen carcass labour" /></label>
+          </>}
+          <label className="fl"><small>Mode</small><select className="inp full" value={d.mode} onChange={set('mode')}>{PAY_MODES.map(k => <option key={k}>{k}</option>)}</select></label>
+          <label className="fl"><small>Reference / UTR</small><input className="inp full" value={d.ref} onChange={set('ref')} placeholder="Optional" /></label>
+          <label className="fl wide"><small>Note</small><input className="inp full" value={d.note} onChange={set('note')} placeholder="Optional" /></label>
+        </div>
+        <div className="dlg-acts"><button type="button" className="btn" onClick={close}>Cancel</button><button type="submit" className="btn pri">{id ? 'Save' : isIn ? 'Save received' : 'Save payment'}</button></div>
+      </form>
+    </Dialog>
+  );
+}
