@@ -1162,7 +1162,7 @@ button.att-r { cursor: pointer; } button.att-r:hover { background: var(--chip); 
 }
 
 /* ---- new-lead pop-up and reminder cards (Alerts.tsx) ---- */
-.alerts { position: fixed; right: 20px; bottom: 20px; z-index: 60; width: min(380px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain; }
+.alerts { position: fixed; right: 20px; bottom: 20px; z-index: 55; /* below dialogs (60), above the page */ width: min(380px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain; }
 .alert { background: var(--surf); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; padding: 12px 12px 12px 14px; box-shadow: 0 12px 34px rgba(0, 0, 0, .16); animation: up .24s var(--ease); }
 .alert.due { border-left: 4px solid var(--late); }
 .alert.lead-pop { border-left: 4px solid var(--acc); }
