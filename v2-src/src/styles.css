@@ -190,7 +190,7 @@ button { font: inherit; color: inherit; }
 .inp { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surf); color: var(--ink); font: inherit; font-size: 13.5px; max-width: 220px; }
 .inp:focus { outline: 2px solid var(--acc); outline-offset: 0; border-color: transparent; }
 .inp.grow { flex: 1; max-width: none; }
-.inp.full { width: 100%; }
+.inp.full { width: 100%; max-width: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { min-height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--surf); font-size: 12.5px; font-weight: 500; cursor: pointer; transition: transform .16s var(--ease); }
 .chip:active { transform: scale(.97); }
@@ -310,4 +310,57 @@ button { font: inherit; color: inherit; }
   .lacts { width: 100%; padding-left: 48px; }
   .lacts .btn { min-height: 44px; }
   .views .hint { flex-basis: 100%; }
+}
+
+/* ---------- clients ---------- */
+.hub { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 12px; align-items: start; }
+.hub-list { display: flex; flex-direction: column; gap: 10px; padding: 12px; position: sticky; top: 0; max-height: calc(100vh - 140px); overflow: auto; }
+.hub-list .chip b, .hub-tabs .chip b { margin-left: 4px; opacity: .7; font-weight: 600; }
+.hub-items { display: flex; flex-direction: column; gap: 4px; }
+.hub-item { position: relative; display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 10px; border: 1px solid transparent; border-radius: 16px; background: none; cursor: pointer; width: 100%; }
+.hub-item.on { background: var(--soft); border-color: var(--edge); }
+.hub-item .prog { flex-wrap: wrap; margin-top: 4px; }
+.hub-item .bar { width: 70px; }
+.hub-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.hub-head { display: flex; flex-direction: column; gap: 12px; }
+.hub-back { display: none; align-self: flex-start; }
+.hub-head-row { display: flex; align-items: center; gap: 12px; }
+.hub-head-row h2 { margin: 0; font-size: 20px; letter-spacing: -.01em; }
+.hub-head-row .rt small { white-space: normal; }
+.av.lg { width: 48px; height: 48px; font-size: 15px; }
+.hub-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.stepper { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.step { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--surf); cursor: pointer; font-size: 12.5px; text-align: left; transition: transform .16s var(--ease); }
+.step:active:not(:disabled) { transform: scale(.97); }
+.step:disabled { cursor: default; }
+.step .sd { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--chip); font-size: 11.5px; font-weight: 600; }
+.step.done .sd { background: var(--ok); color: #fff; }
+.step.cur { border-color: var(--acc); background: var(--soft); }
+.step.cur .sd { background: var(--acc); color: #fff; }
+.sl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.hub-tabs::-webkit-scrollbar { display: none; }
+.hub-tabs .chip { flex: none; }
+.stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.row.top { align-items: flex-start; }
+.mt { margin-top: 12px; }
+.col { display: flex; flex-direction: column; gap: 10px; }
+.inp.sm { min-height: 36px; font-size: 12.5px; max-width: 170px; }
+.hist.note .meta { align-items: center; margin: 0 0 4px; }
+.clients .kpi { cursor: default; }
+.clients .kpi:active { transform: none; }
+@media (max-width: 1100px) { .hub { grid-template-columns: 260px minmax(0, 1fr); } .stepper { grid-template-columns: repeat(5, minmax(0, auto)); overflow-x: auto; } }
+@media (max-width: 900px) {
+  .hub { grid-template-columns: minmax(0, 1fr); }
+  .hub-list { position: static; max-height: none; }
+  .hub:not(.open) .hub-main { display: none; }
+  .hub.open .hub-list { display: none; }
+  .hub-back { display: inline-flex; }
+}
+@media (max-width: 767px) {
+  .stepper { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .step { flex: none; }
+  .hub-head-row { flex-wrap: wrap; }
+  .hub-head-row select { flex: 1 1 100%; max-width: none; }
+  .inp.sm { max-width: none; flex: 1 1 140px; min-height: 44px; }
 }
