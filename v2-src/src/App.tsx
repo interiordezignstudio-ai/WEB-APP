@@ -15,6 +15,7 @@ import QuickBoq from './QuickBoq';
 import Catalog from './Catalog';
 import MatCalc from './MatCalc';
 import Portfolio from './Portfolio';
+import Backup from './Backup';
 import Boq from './Boq';
 import { type ToastMsg } from './lib/save';
 
@@ -155,7 +156,7 @@ function Shell({ state, staff }: { state: any; staff: any }) {
           <span className="who" title={staff.email}>{String(staff.name || '').split(/\s+/).slice(0, 2).map((w: string) => w[0] || '').join('').toUpperCase()}</span>
         </header>
         <main className="page" id="page" ref={pageRef} tabIndex={-1}>
-          {route === 'dashboard' ? <Home state={state} staff={staff} go={go} /> : route === 'tasks' ? <Tasks state={state} staff={staff} /> : route === 'leads' ? <Leads state={state} staff={staff} /> : route === 'clients' ? <Clients state={state} staff={staff} /> : route === 'payments' ? <Payments state={state} staff={staff} go={go} /> : route === 'billing' ? <Bills state={state} staff={staff} go={go} /> : route === 'attendance' ? <Attendance state={state} staff={staff} /> : route === 'social' ? <Social state={state} staff={staff} /> : route === 'team' ? <Team state={state} staff={staff} /> : route === 'quickboq' ? <QuickBoq state={state} staff={staff} /> : route === 'catalog' ? <Catalog state={state} staff={staff} /> : route === 'matcalc' ? <MatCalc state={state} staff={staff} /> : route === 'portfolio' ? <Portfolio state={state} staff={staff} /> : route === 'boq' ? <Boq state={state} staff={staff} /> : <NotMovedYet id={route} />}
+          {route === 'dashboard' ? <Home state={state} staff={staff} go={go} /> : route === 'tasks' ? <Tasks state={state} staff={staff} /> : route === 'leads' ? <Leads state={state} staff={staff} /> : route === 'clients' ? <Clients state={state} staff={staff} /> : route === 'payments' ? <Payments state={state} staff={staff} go={go} /> : route === 'billing' ? <Bills state={state} staff={staff} go={go} /> : route === 'attendance' ? <Attendance state={state} staff={staff} /> : route === 'social' ? <Social state={state} staff={staff} /> : route === 'team' ? <Team state={state} staff={staff} /> : route === 'quickboq' ? <QuickBoq state={state} staff={staff} /> : route === 'catalog' ? <Catalog state={state} staff={staff} /> : route === 'matcalc' ? <MatCalc state={state} staff={staff} /> : route === 'portfolio' ? <Portfolio state={state} staff={staff} /> : route === 'boq' ? <Boq state={state} staff={staff} /> : route === 'backup' ? <Backup state={state} staff={staff} /> : <NotMovedYet id={route} />}
         </main>
         <nav className="tabbar" aria-label="Main">
           {tabs.map(id => (

@@ -15255,6 +15255,20 @@ This MOU is subject to Pune jurisdiction.`
         }), 1200);
       })();
 
+      // opened from the new design: ?backup=sync|tiers → Sync & backup, or the Option A/B/C settings
+      (function () {
+        let qs; try { qs = new URLSearchParams(location.search); } catch (e) { return; }
+        const act = qs.get('backup'); if (act !== 'sync' && act !== 'tiers') return;
+        try { history.replaceState(history.state, '', location.pathname); } catch (e) { /* ignore */ }
+        setTimeout(() => afterUnlock(() => {
+          try {
+            if (!getCurrentPermissions().tabs.includes('backup')) return;
+            switchTab('backup');
+            if (act === 'tiers') openTierSettings(false);
+          } catch (err) { /* ignore */ }
+        }), 1200);
+      })();
+
       // ===== Our work: public portfolio on the GitHub site =====
       const GH_TOKEN_KEY = 'ids_github_key';
       const PF_CATS = ['Living room', 'Kitchen', 'Bedroom', 'Wardrobe', 'Kids room', 'Dining', 'TV unit', 'Pooja unit', 'Bathroom', 'False ceiling', 'Balcony', 'Office', 'Commercial', '3D design'];

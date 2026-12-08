@@ -1072,3 +1072,28 @@ button.att-r { cursor: pointer; } button.att-r:hover { background: var(--chip); 
 .bq-cat { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
 .bq-ci { border: 1px solid var(--line); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
 @media (max-width: 900px) { .bq-opts, .bq-meta { grid-template-columns: 1fr; } .bq-tot { grid-template-columns: 1fr; } }
+
+/* ===== Sync, backup & branding ===== */
+.bk-card { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+.bk-card h3 { margin: 0; font-size: 16px; }
+.bk-card h4 { margin: 14px 0 0; font-size: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.bk-card p { margin: 0; }
+.bk-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.bk-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.bk-acts label.btn { cursor: pointer; }
+.bk-banner { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px; border: 1px dashed var(--line); border-radius: 12px; background: var(--chip); text-align: center; }
+.bk-banner img { max-width: 100%; max-height: 130px; object-fit: contain; border-radius: 6px; }
+.bk-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bk-opts { display: flex; gap: 12px; align-items: center; font-size: 12.5px; }
+.bk-opts .linkbtn { margin: 0; }
+.inp.dim { opacity: .55; }
+.inp.up { text-transform: uppercase; }
+.bk-show { display: flex; gap: 8px 18px; flex-wrap: wrap; align-items: center; font-size: 13.5px; margin-top: 4px; }
+.bk-show .chk { min-height: 36px; }
+.bk-foot { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.bk-foot img { width: 100%; display: block; border-radius: 4px; }
+.bk-tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.bk-tiers > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: 12px; background: var(--chip); }
+.bk-tiers small { color: var(--mut); font-size: 11.5px; }
+.bk-tiers span { color: var(--mut); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) { .bkx .fgrid, .bk-tiers { grid-template-columns: minmax(0, 1fr); } }

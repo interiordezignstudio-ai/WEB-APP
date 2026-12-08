@@ -1,0 +1,99 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { useEffect, useRef, useState } from 'react';
+import { Field } from './QuickBoq';
+import { toast } from './lib/save';
+import { tierCfg } from './lib/portfolio';
+import { tierPct } from './lib/catalog';
+import { BANK_FIELDS, DEFAULT_FOOTER, bannerView, brandView, downloadFullBackup, lastBackup, removeBanner, restoreDefaultBanner, setBrand, setFooter, uploadBanner } from './lib/backup';
+
+const BANK_INPUTS: [string, string, string][] = [['accName', 'Account name', 'e.g. Interior Dezign Studio'], ['bankName', 'Bank name', 'e.g. HDFC Bank'], ['accNo', 'Account number', 'e.g. 50200048192831'], ['ifsc', 'IFSC code', 'e.g. HDFC0000148'], ['branch', 'Branch', 'e.g. Baner, Pune'], ['upi', 'UPI ID', 'e.g. studio@hdfcbank']];
+const SHOW_ON: [string, string, string][] = [['estimate', 'Estimates & 3-option comparison', 'estimates'], ['invoice', 'GST bills', 'GST bills'], ['sitebill', 'Site bills (client copy)', 'site bills']];
+const STUDIO = '../';
+
+export default function Backup({ state }: { state: any; staff: any }) {
+  const b = brandView(state);
+  const ban = bannerView(state);
+  const [last, setLast] = useState(lastBackup);
+  const [, tick] = useState(0);
+  useEffect(() => { const on = (e: StorageEvent) => { if (e.key === null || /brand_banner/.test(e.key)) tick(n => n + 1); }; window.addEventListener('storage', on); return () => window.removeEventListener('storage', on); }, []);
+  // typing saves after a short pause; leaving a changed field saves at once (as in the studio app)
+  const timer = useRef<number | undefined>(undefined);
+  const dirty = useRef(false);
+  const type = (f: string) => (v: string) => { dirty.current = true; window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setBrand(f, v), 400); };
+  const done = (f: string) => (v: string) => { window.clearTimeout(timer.current); if (!dirty.current) return; dirty.current = false; if (setBrand(f, v)) toast('Saved'); };
+  const clear = (f: 'address' | 'gstin') => { if (setBrand(f, '')) toast(`${f === 'gstin' ? 'GSTIN' : 'Address'} removed from PDFs`); };
+  const check = (f: string, on: boolean, msg: string) => { if (setBrand(f, on)) toast(msg); };
+
+  return (
+    <div className="wrap bkx">
+      <div className="ph"><div><h1 className="ttl">Sync, backup &amp; branding</h1><p className="pmut">Your PDF banner, details and footer, and a full backup of this device.</p></div></div>
+
+      <section className="card bk-card">
+        <h3>Full backup</h3>
+        <p className="mut">One file with everything saved on this device: leads, clients, estimates, bills, payments, vendors, tasks, team, catalog, banner and settings. Keep it somewhere safe, like your Drive or email. Passwords and sign-in keys are not included.</p>
+        <div className="bk-acts">
+          <button type="button" className="btn pri" onClick={() => { if (downloadFullBackup()) setLast(lastBackup()); }}>Download full backup</button>
+          <a className="btn" href={`${STUDIO}?backup=sync`}>Restore from backup…</a>
+        </div>
+        <p className="mut sm">{last ? 'Last full backup from this device: ' + new Date(last).toLocaleString('en-IN') : 'No full backup downloaded from this device yet.'}</p>
+      </section>
+
+      <section className="card bk-card">
+        <div className="bk-head">
+          <div><h3>Studio banner on every estimate &amp; PDF</h3><p className="mut">Upload your letterhead once — it shows on every estimate, 3-option comparison and GST bill.</p></div>
+          <div className="bk-acts">
+            <label className="btn pri">Upload / replace banner<input type="file" accept="image/*" hidden onChange={e => { uploadBanner(e.target.files?.[0]); e.target.value = ''; }} /></label>
+            {ban.url && <button type="button" className="btn" onClick={() => removeBanner(state)}>✕ Remove banner</button>}
+          </div>
+        </div>
+        <div className="bk-banner">
+          {ban.url ? <><img src={ban.url} alt="Brand banner" /><small className="mut">{ban.custom ? 'Your uploaded banner' : 'Interior Dezign Studio banner (built in)'}</small></>
+            : <><span className="mut">Banner is switched off — estimates use the plain text header.</span><button type="button" className="btn sm" onClick={restoreDefaultBanner}>Use Interior Dezign Studio banner</button></>}
+        </div>
+
+        <h4>Details printed under the banner</h4>
+        <p className="mut sm">Edit, remove or hide the address and GSTIN shown on every estimate, bill and PDF. Changes save automatically.</p>
+        <div className="fgrid">
+          <label className="fl wide"><small>Studio name</small><Field className="inp full" placeholder="e.g. Interior Dezign Studio" value={b.name} onValue={type('name')} onDone={done('name')} /></label>
+          <div className="fl wide">
+            <div className="bk-row"><label htmlFor="bk-address"><small className="mut">Address</small></label>
+              <span className="bk-opts"><label className="chk"><input type="checkbox" checked={b.showAddress} onChange={e => check('showAddress', e.target.checked, `Address ${e.target.checked ? 'shown' : 'hidden'} on PDFs`)} /> Show on PDFs</label><button type="button" className="linkbtn" onClick={() => clear('address')}>Remove</button></span></div>
+            <Field id="bk-address" className={'inp full' + (b.showAddress ? '' : ' dim')} placeholder="Studio address (leave empty to remove)" value={b.address} onValue={type('address')} onDone={done('address')} />
+          </div>
+          <div className="fl wide">
+            <div className="bk-row"><label htmlFor="bk-gstin"><small className="mut">GSTIN</small></label>
+              <span className="bk-opts"><label className="chk"><input type="checkbox" checked={b.showGstin} onChange={e => check('showGstin', e.target.checked, `GSTIN ${e.target.checked ? 'shown' : 'hidden'} on PDFs`)} /> Show on PDFs</label><button type="button" className="linkbtn" onClick={() => clear('gstin')}>Remove</button></span></div>
+            <Field id="bk-gstin" className={'inp full up' + (b.showGstin ? '' : ' dim')} placeholder="e.g. 27ABCDE1234F1Z5 (leave empty to remove)" autoCapitalize="characters" spellCheck={false} value={b.gstin} onValue={type('gstin')} onDone={done('gstin')} />
+          </div>
+        </div>
+
+        <h4>Bank details for payment</h4>
+        <p className="mut sm">Printed in a box on your PDFs so clients know where to pay. Leave a field empty to skip it.</p>
+        <div className="fgrid">
+          {BANK_INPUTS.map(([k, l, ph]) => <label key={k} className="fl"><small>{l}</small><Field className={'inp full' + (k === 'ifsc' ? ' up' : '')} placeholder={ph} inputMode={k === 'accNo' ? 'numeric' : undefined} spellCheck={k === 'ifsc' || k === 'upi' ? false : undefined} value={b.bank[k]} onValue={type('bank.' + k)} onDone={done('bank.' + k)} /></label>)}
+        </div>
+        <div className="bk-show"><b>Show on:</b>{SHOW_ON.map(([k, l, t]) => <label key={k} className="chk"><input type="checkbox" checked={b.bankShow[k]} onChange={e => check('show.' + k, e.target.checked, `Bank details ${e.target.checked ? 'shown' : 'hidden'} on ${t}`)} /> {l}</label>)}</div>
+
+        <div className="bk-foot">
+          <label className="chk-row"><input type="checkbox" checked={b.footerOn} onChange={e => setFooter(e.target.checked)} /><b>Contact footer strip on every PDF page</b></label>
+          <img src={DEFAULT_FOOTER} alt="Footer preview" style={{ opacity: b.footerOn ? 1 : 0.35 }} />
+          <small className="mut">Email, phone and social links — printed at the bottom of every estimate, 3-option comparison and GST bill page.</small>
+        </div>
+      </section>
+
+      <section className="card bk-card">
+        <div className="bk-head">
+          <div><h3>Estimate options A, B &amp; C</h3><p className="mut">Names, titles, scope, price step and default specifications &amp; terms for the three options.</p></div>
+          <a className="btn pri" href={`${STUDIO}?backup=tiers`}>Edit option settings</a>
+        </div>
+        <div className="bk-tiers">{['A', 'B', 'C'].map(k => { const t = tierCfg(state, k); return <div key={k}><small>Option {k} · {k === 'A' ? 'base rates' : '+' + tierPct(state, k) + '%'}</small><strong>{t.name}</strong><span title={t.title}>{t.title}</span></div>; })}</div>
+      </section>
+
+      <section className="card bk-card">
+        <h3>Sync &amp; connections</h3>
+        <p className="mut">Google Drive sync, Meta (Facebook / Instagram) leads, purchased lead sheets, alerts, iPhone reminders, online MOU signing, staff-phone sync and restoring a backup need a sign-in or replace saved data, so they stay in the studio app for now.</p>
+        <div className="bk-acts"><a className="btn" href={`${STUDIO}?backup=sync`}>Open sync settings in the studio app</a></div>
+      </section>
+    </div>
+  );
+}
