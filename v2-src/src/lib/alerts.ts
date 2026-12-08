@@ -164,3 +164,41 @@ let leadIntent: { id: string; start?: string; meetingId?: string } | null = null
 export const OPEN_LEAD_EVENT = 'ids-open-lead';
 export function requestLead(id: string, start?: string, meetingId?: string) { leadIntent = { id, start, meetingId }; window.dispatchEvent(new Event(OPEN_LEAD_EVENT)); }
 export function takeLeadIntent() { const i = leadIntent; leadIntent = null; return i; }
+
+// ---------- settings (per device; same key and rules as the studio app's "Alerts & notifications") ----------
+export type AlertPrefs = ReturnType<typeof alertPrefs>;
+export function saveAlertPrefs(p: AlertPrefs) { try { localStorage.setItem(LEAD_ALERT_PREFS_KEY, JSON.stringify(p)); } catch { /* ignore */ } }
+const isAppleMobile = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isInstalledApp = () => matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone === true;
+const isTouch = () => (navigator.maxTouchPoints || 0) > 1 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+/** Ask for permission to show notifications. Returns a message to show when it did not work, or '' when allowed. */
+export async function enableSystemNotifications(): Promise<string> {
+  if (!('Notification' in window)) return isAppleMobile() && !isInstalledApp() ? 'On iPhone/iPad: Share → Add to Home Screen, open the app from that icon, then turn this on' : 'This browser does not support notifications';
+  let perm = Notification.permission;
+  if (perm === 'default') perm = await Notification.requestPermission();
+  return perm === 'granted' ? '' : 'Notifications are blocked — allow them for this site in the browser settings';
+}
+/** The note under the setting: what state notifications are in on this device. */
+export function notifStatus(): { cls: '' | 'ok' | 'warn'; text: string } {
+  const supported = 'Notification' in window;
+  const perm = supported ? Notification.permission : 'unsupported';
+  const pr = alertPrefs();
+  if (!/^https:$/.test(location.protocol) && !/^localhost$|^127\./.test(location.hostname)) return { cls: 'warn', text: 'Open the app from its web address (https://…github.io/…) — notifications do not work from a downloaded file.' };
+  if (!supported && isAppleMobile()) return { cls: 'warn', text: 'iPhone / iPad: open the app in Safari → tap Share → Add to Home Screen. Then open it from the new icon and turn this on. (Needs iOS 16.4 or newer.)' };
+  if (!supported) return { cls: 'warn', text: 'This browser cannot show notifications. Use Chrome, Edge or Safari.' };
+  if (perm === 'denied') return { cls: 'warn', text: `Blocked on this device. ${isAppleMobile() ? 'Open iPhone/iPad Settings → Notifications → Dezign Studio → Allow Notifications.' : 'Click the 🔒 icon next to the web address → Notifications → Allow, then reload.'}` };
+  if (perm === 'granted' && pr.system) return { cls: 'ok', text: `On for this device. Alerts come while the app is open — also in the background on a laptop (keep the tab open). ${isTouch() ? 'On a phone/iPad, keep the app open in the background (don’t swipe it away).' : ''}`.trim() };
+  return { cls: '', text: 'Off for this device. Tick the box above — each phone, iPad and laptop is turned on separately.' };
+}
+/** "Send a test alert": a sample lead through each alert that is switched on. Returns a message for a toast, or ''. */
+export async function testAlert(): Promise<string> {
+  const pr = alertPrefs();
+  const demo = { id: 'test_' + Date.now(), name: 'Test Lead (sample)', phone: '+91 98765 43210', property: '3BHK', location: 'Baner', budget: 1500000, source: 'Meta Ads' };
+  unseen += 1;
+  document.title = `(${unseen}) New lead · ${BASE_TITLE()}`;
+  if (pr.popup) set({ leads: [demo, ...view.leads], leadOrigin: 'test' });
+  if (pr.sound) playChime();
+  if (!pr.system) return 'Device notifications are off — tick “Notifications on this device” first';
+  const ok = await sysNotify('New lead: Test Lead (sample)', '3BHK · Baner · ₹15 L · +91 98765 43210', 'ids-test', { tab: 'leads' });
+  return ok ? '' : 'Could not show a device notification — see the note under the setting';
+}

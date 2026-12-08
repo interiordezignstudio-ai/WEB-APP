@@ -5,6 +5,7 @@ import { toast } from './lib/save';
 import { tierCfg } from './lib/portfolio';
 import { tierPct } from './lib/catalog';
 import { DRIVE_DATA_NAME, DRIVE_FOLDER_NAME, cloudCfg, connectDrive, disconnectDrive, httpOk, relayOn, signedIn, syncNow, useCloud } from './lib/cloud';
+import { type AlertPrefs, alertPrefs, enableSystemNotifications, notifStatus, playChime, saveAlertPrefs, testAlert } from './lib/alerts';
 import { BANK_FIELDS, DEFAULT_FOOTER, bannerView, brandView, downloadFullBackup, lastBackup, removeBanner, restoreDefaultBanner, setBrand, setFooter, uploadBanner } from './lib/backup';
 
 const BANK_INPUTS: [string, string, string][] = [['accName', 'Account name', 'e.g. Interior Dezign Studio'], ['bankName', 'Bank name', 'e.g. HDFC Bank'], ['accNo', 'Account number', 'e.g. 50200048192831'], ['ifsc', 'IFSC code', 'e.g. HDFC0000148'], ['branch', 'Branch', 'e.g. Baner, Pune'], ['upi', 'UPI ID', 'e.g. studio@hdfcbank']];
@@ -92,9 +93,11 @@ export default function Backup({ state }: { state: any; staff: any }) {
         <div className="bk-tiers">{['A', 'B', 'C'].map(k => { const t = tierCfg(state, k); return <div key={k}><small>Option {k} · {k === 'A' ? 'base rates' : '+' + tierPct(state, k) + '%'}</small><strong>{t.name}</strong><span title={t.title}>{t.title}</span></div>; })}</div>
       </section>
 
+      <AlertSettings />
+
       <section className="card bk-card">
         <h3>More connections</h3>
-        <p className="mut">Meta (Facebook / Instagram) leads, purchased lead sheets, alerts, Google Calendar, iPhone reminders, online MOU signing, linking staff phones, the Google Client ID and restoring a backup are set up in the studio app.</p>
+        <p className="mut">Meta (Facebook / Instagram) leads, purchased lead sheets, Google Calendar, iPhone reminders, online MOU signing, linking staff phones, the Google Client ID and restoring a backup are set up in the studio app.</p>
         <div className="bk-acts"><a className="btn" href={`${STUDIO}?backup=sync`}>Open these in the studio app</a></div>
       </section>
     </div>
@@ -125,6 +128,34 @@ function DriveCard() {
           </> : <button type="button" className="btn pri sm" onClick={connectDrive} disabled={!httpOk() || c.status === 'syncing'}>{cfg.connected ? 'Reconnect Google Drive' : 'Connect Google Drive'}</button>}
         </div>
       </div>
+    </section>
+  );
+}
+
+/** Alerts & notifications — kept on this device only, like the studio app. */
+function AlertSettings() {
+  const [pr, setPr] = useState<AlertPrefs>(alertPrefs);
+  const supported = 'Notification' in window;
+  const granted = supported && Notification.permission === 'granted';
+  const change = async (key: keyof AlertPrefs, on: boolean) => {
+    const next = { ...alertPrefs() };
+    if (key === 'system' && on) { const err = await enableSystemNotifications(); if (err) toast(err); next.system = !err; } else next[key] = on;
+    saveAlertPrefs(next); setPr(next);
+    if (key === 'sound' && next.sound) playChime();
+  };
+  const st = notifStatus();
+  const opt = (key: keyof AlertPrefs, title: string, sub: string, checked: boolean, disabled = false) => (
+    <label className="alert-opt"><input type="checkbox" checked={checked} disabled={disabled} onChange={e => change(key, e.target.checked)} /><span><b>{title}</b><small>{sub}</small></span></label>
+  );
+  return (
+    <section className="card bk-card">
+      <h3>Alerts &amp; notifications</h3>
+      <p className="mut">Set on each phone, iPad and laptop separately.</p>
+      {opt('popup', 'Pop-up in the app', 'Shows the new lead with Call & WhatsApp buttons', pr.popup)}
+      {opt('sound', 'Sound', 'A short chime when a lead arrives', pr.sound)}
+      {opt('system', 'Notifications on this device', 'Phone, iPad or laptop — new leads, follow-up calls, meetings and task reminders, even when you are in another app or tab', pr.system && granted, !supported)}
+      <p className={'notif-st' + (st.cls ? ' ' + st.cls : '')}>{st.text}</p>
+      <div className="bk-acts"><button type="button" className="btn" onClick={() => testAlert().then(m => { if (m) toast(m); })}>Send a test alert</button></div>
     </section>
   );
 }

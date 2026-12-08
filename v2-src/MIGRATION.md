@@ -35,7 +35,7 @@ Legend: [x] done in the new design · [ ] still in the classic app
 - [x] Site requirements (room-by-room) and its PDF / WhatsApp (PDF byte-identical to the studio app’s)
 - [x] Files on a lead (photos, PDFs, plans; Drive upload when connected; photo viewer)
 - [x] Convert to client (lead window, “Ready to book” call step, Payments “Move to clients”) with its 3-option estimate; onboarding card and window (token → welcome email → WhatsApp welcome, save as standard email)
-- [ ] Lead alerts settings (pop-up, sound, phone notifications)
+- [x] Lead alerts settings (pop-up, sound, phone notifications, test alert) — Sync & backup screen; same per-device setting as the studio app
 - [ ] Meta sheet setup, purchased-sheet linking (settings screens)
 
 ## 3. Clients
