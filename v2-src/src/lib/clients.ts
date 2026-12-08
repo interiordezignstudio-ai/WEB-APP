@@ -1,6 +1,7 @@
 // Clients — the same rules as the studio app's client workspace (index.html, renderClients / hub*).
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { saveStudio, toast, uid } from './save';
+import { ensureBoq } from './boq';
 
 export const EXEC_STAGES = ['2D/3D Design & Approval', 'Civil & False Ceiling', 'Modular Carcass & Carpentry', 'Laminate / PU / Painting', 'Handover & Snag Clearance'];
 export const STAGE_SHORT = ['Design', 'Civil & Ceiling', 'Carpentry', 'Finishes', 'Handover'];
@@ -199,3 +200,22 @@ export function setFinalStatus(clientId: string, st: 'Draft' | 'Shared' | 'Appro
 let hint: { id: string; tab: string } | null = null;
 export function openClientHint(id: string, tab: string) { hint = { id, tab }; }
 export function takeClientHint() { const h = hint; hint = null; return h; }
+
+export const NEW_CLIENT_OWNERS: [string, string, string][] = [['salesOwner', 'Sales owner', 'sales@interiordezign.in'], ['designOwner', 'Design owner', 'design@interiordezign.in'], ['siteOwner', 'Site supervisor', 'site@interiordezign.in'], ['billingOwner', 'Billing / accounts', 'accounts@interiordezign.in']];
+/** The studio app's "Add Onboarded Client" form (form-new-client): the client plus its 3-option estimate. Returns the new id. */
+export function addClient(f: Record<string, string>): string | null {
+  const id = uid('c');
+  const ok = saveStudio(d => {
+    if (!Array.isArray(d.clients)) d.clients = [];
+    d.clients.push({
+      id, name: (f.name || '').trim(), phone: (f.phone || '').trim(), email: (f.email || '').trim(), status: 'Active', notes: [], links: [], startDate: '', handoverDate: '',
+      address: (f.address || '').trim(), scope: (f.scope || '').trim() || '3BHK Interior', stage: '2D/3D Design & Approval', driveUrl: (f.driveUrl || '').trim(),
+      salesOwner: f.salesOwner || '', designOwner: f.designOwner || '', siteOwner: f.siteOwner || '', billingOwner: f.billingOwner || '',
+    });
+    ensureBoq(d, id);
+    d.activeClientId = id; d.hubOpen = true; d.hubTab = 'overview'; d.hubFilter = 'Active';
+  });
+  if (!ok) return null;
+  toast('Client project & 3-option estimate created');
+  return id;
+}

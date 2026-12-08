@@ -5,7 +5,7 @@ import { scoped, staffPerms } from './lib/access';
 import { formatLakhs } from './lib/home';
 import {
   CLIENT_STATUSES, EXEC_STAGES, HUB_TABS, NOTE_TYPES, OWNERS, STAGE_SHORT, addClientTask, addNote, clientFinance, clientInitials,
-  deleteNote, getDateOffset, normalizeClient, safeHttpUrl, setField, setStage, setStatus, takeClientHint, whatsappLink,
+  NEW_CLIENT_OWNERS, addClient, deleteNote, getDateOffset, normalizeClient, safeHttpUrl, setField, setStage, setStatus, takeClientHint, whatsappLink,
 } from './lib/clients';
 import { deleteTask, editTask, linkedToGoogle, setDone } from './lib/tasks';
 import { toast } from './lib/save';
@@ -15,6 +15,7 @@ import ClientFiles from './ClientFiles';
 import ClientSite from './ClientSite';
 import ClientSelections from './ClientSelections';
 import ClientEstimate from './ClientEstimate';
+import Dialog from './ui/Dialog';
 
 const CLASSIC = '../';
 
@@ -27,6 +28,8 @@ export default function Clients({ state, staff }: { state: any; staff: any }) {
   const [sel, setSel] = useState<string | null>(() => (hint ? hint.id : all.some(c => c.id === state.activeClientId) ? state.activeClientId : null));
   const [tab, setTab] = useState(() => (hint ? hint.tab : 'overview'));
   const [openOnPhone, setOpenOnPhone] = useState(Boolean(hint));
+  const [adding, setAdding] = useState(false);
+  const addDlg = adding && <AddClient state={state} onClose={() => setAdding(false)} onAdded={id => { setAdding(false); setFilter('Active'); setQ(''); setSel(id); setTab('overview'); setOpenOnPhone(true); }} />;
 
   const counts: Record<string, number> = { All: all.length };
   CLIENT_STATUSES.forEach(s => { counts[s] = all.filter(c => c.status === s).length; });
@@ -35,7 +38,7 @@ export default function Clients({ state, staff }: { state: any; staff: any }) {
 
   if (!all.length) return (
     <div className="wrap"><h1 className="ttl">Clients</h1><p className="pmut">Everything for each client in one place.</p>
-      <div className="card empty"><p>No onboarded clients yet. Convert a won lead, or add a client in the studio app.</p><a className="btn pri" href={CLASSIC}>Open the studio app</a></div></div>
+      <div className="card empty"><p>No onboarded clients yet. Convert a won lead, or add a client here.</p>{perms.canEditClients && <button type="button" className="btn pri" onClick={() => setAdding(true)}>+ Add client</button>}</div>{addDlg}</div>
   );
 
   const pick = (id: string) => { setSel(id); setOpenOnPhone(true); setTab('overview'); };
@@ -43,7 +46,7 @@ export default function Clients({ state, staff }: { state: any; staff: any }) {
     <div className="wrap clients">
       <div className="ph">
         <div><h1 className="ttl">Clients</h1><p className="pmut">Everything for each client in one place — details, tasks, site notes and money.</p></div>
-        {perms.canEditClients && <a className="btn" href={CLASSIC}>+ Add client <Icon name="out" size={15} /></a>}
+        {perms.canEditClients && <button type="button" className="btn pri" onClick={() => setAdding(true)}>+ Add client</button>}
       </div>
       <div className={'hub' + (openOnPhone ? ' open' : '')}>
         <aside className="card hub-list" aria-label="Clients">
@@ -68,7 +71,33 @@ export default function Clients({ state, staff }: { state: any; staff: any }) {
         </aside>
         {active && <Workspace key={active.id} c={active} state={state} staff={staff} perms={perms} tab={tab} setTab={setTab} back={() => setOpenOnPhone(false)} />}
       </div>
+      {addDlg}
     </div>
+  );
+}
+
+function AddClient({ state, onClose, onAdded }: { state: any; onClose: () => void; onAdded: (id: string) => void }) {
+  const [f, setF] = useState<Record<string, string>>(() => {
+    const has = (e: string) => (state.staff || []).some((s: any) => String(s.email || '').toLowerCase() === e);
+    const o: Record<string, string> = { name: '', phone: '', address: '', email: '', scope: '3BHK Turnkey Interior', driveUrl: '' };
+    NEW_CLIENT_OWNERS.forEach(([k, , def]) => { o[k] = has(def) ? (state.staff.find((s: any) => String(s.email || '').toLowerCase() === def).email) : ''; });
+    return o;
+  });
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+  const submit = (e: React.FormEvent) => { e.preventDefault(); const id = addClient(f); if (!id) { toast('Could not save. Please try again.'); return; } onAdded(id); };
+  return (
+    <Dialog title="Add onboarded client" onClose={onClose} wide>
+      <form className="fgrid" onSubmit={submit}>
+        <label className="fl"><small>Client name *</small><input className="inp full" required placeholder="e.g., Meera & Aditya Joshi" value={f.name} onChange={set('name')} /></label>
+        <label className="fl"><small>Phone *</small><input className="inp full" type="tel" required placeholder="9850011223" value={f.phone} onChange={set('phone')} /></label>
+        <label className="fl wide"><small>Site address / society *</small><input className="inp full" required placeholder="Panchshil Towers, Baner, Pune" value={f.address} onChange={set('address')} /></label>
+        <label className="fl"><small>Client email</small><input className="inp full" type="email" placeholder="client@email.com" value={f.email} onChange={set('email')} /></label>
+        <label className="fl"><small>Project scope</small><input className="inp full" value={f.scope} onChange={set('scope')} /></label>
+        <label className="fl wide"><small>Google Drive folder link</small><input className="inp full" type="url" placeholder="https://drive.google.com/drive/folders/..." value={f.driveUrl} onChange={set('driveUrl')} /></label>
+        {NEW_CLIENT_OWNERS.map(([k, l]) => <label key={k} className="fl"><small>{l}</small><select className="inp full" value={f[k]} onChange={set(k)}><option value="">-- Unassigned --</option>{(state.staff || []).map((s: any) => <option key={s.id || s.email} value={s.email}>{s.name} ({s.email})</option>)}</select></label>)}
+        <div className="dlg-acts" style={{ gridColumn: "1 / -1" }}><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="submit" className="btn pri">Create client</button></div>
+      </form>
+    </Dialog>
   );
 }
 
