@@ -15242,6 +15242,19 @@ This MOU is subject to Pune jurisdiction.`
         }), 1200);
       })();
 
+      // opened from the new design: ?mc=pdf|fromest → the material calculator's PDF, or "From estimate"
+      (function () {
+        let qs; try { qs = new URLSearchParams(location.search); } catch (e) { return; }
+        const act = qs.get('mc'); if (act !== 'pdf' && act !== 'fromest') return;
+        try { history.replaceState(history.state, '', location.pathname); } catch (e) { /* ignore */ }
+        setTimeout(() => afterUnlock(() => {
+          try {
+            switchTab('matcalc');
+            const b = document.querySelector(act === 'pdf' ? '#matcalc-root [data-mc-pdf]' : '#matcalc-root [data-mc-fromest]'); if (b) b.click();
+          } catch (err) { /* ignore */ }
+        }), 1200);
+      })();
+
       // ===== Our work: public portfolio on the GitHub site =====
       const GH_TOKEN_KEY = 'ids_github_key';
       const PF_CATS = ['Living room', 'Kitchen', 'Bedroom', 'Wardrobe', 'Kids room', 'Dining', 'TV unit', 'Pooja unit', 'Bathroom', 'False ceiling', 'Balcony', 'Office', 'Commercial', '3D design'];

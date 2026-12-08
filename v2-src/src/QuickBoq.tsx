@@ -8,7 +8,7 @@ import { toast } from './lib/save';
 import { QB_BASIS, QB_COM_TYPES, QB_RES_TYPES, QB_TIERS, SEG_LABEL, addRate, delRate, pickLead, qbChange, qbCompute, qbLabel, qbMessage, qbMoney, qbRange, qbRound, resetQuick, resetRates, saveToLead, setRate, tierName } from './lib/quickboq';
 
 /** Text box that keeps what you type while it has focus, and follows the saved value otherwise. */
-function Field({ value, onValue, onDone, ...rest }: { value: any; onValue: (v: string) => void; onDone?: (v: string) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
+export function Field({ value, onValue, onDone, ...rest }: { value: any; onValue: (v: string) => void; onDone?: (v: string) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
   const [v, setV] = useState<string | null>(null);
   return <input {...rest} value={v ?? String(value ?? '')} onFocus={() => setV(String(value ?? ''))} onChange={e => { setV(e.target.value); onValue(e.target.value); }} onBlur={e => { setV(null); onDone?.(e.target.value); }} />;
 }
