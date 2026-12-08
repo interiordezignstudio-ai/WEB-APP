@@ -11,6 +11,7 @@ import { deleteTask, editTask, linkedToGoogle, setDone } from './lib/tasks';
 import { toast } from './lib/save';
 import ClientPayments from './ClientPayments';
 import ClientSiteBills from './ClientSiteBills';
+import ClientFiles from './ClientFiles';
 
 const CLASSIC = '../';
 
@@ -105,6 +106,7 @@ function Workspace({ c, state, staff, perms, tab, setTab, back }: { c: any; stat
         : tab === 'tasks' ? <ClientTasks c={c} state={state} staff={staff} tasks={tasks} />
         : tab === 'notes' ? <Notes c={c} state={state} staff={staff} perms={perms} />
         : tab === 'payments' && perms.canSeeFinance ? <ClientPayments c={c} state={state} staff={staff} perms={perms} />
+        : tab === 'files' ? <ClientFiles c={c} state={state} staff={staff} perms={perms} />
         : tab === 'sitebills' && perms.canSeeFinance ? <ClientSiteBills c={c} state={state} staff={staff} perms={perms} />
         : <div className="card empty"><p>{(HUB_TABS.find(t => t[0] === tab) || [])[1]} moves to the new design soon. Until then, open it in the studio app — changes show here straight away.</p><a className="btn pri" href={CLASSIC}><Icon name="out" size={18} />Open in the studio app</a></div>}
     </section>

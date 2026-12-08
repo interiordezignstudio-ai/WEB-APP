@@ -129,3 +129,57 @@ export function deleteNote(clientId: string, noteId: string, me: any) {
 }
 const getDateOffset = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().split('T')[0]; };
 export { getDateOffset };
+
+// ---- files & links (same records as the studio app: client.links, client.linkSets) ----
+export function firstNameOf(name: any) {
+  const parts = String(name || '').replace(/[.,]/g, ' ').split(/\s+/).filter(Boolean);
+  return parts.find(p => !/^(dr|mr|mrs|ms|miss|shri|smt|er|adv)$/i.test(p)) || parts[0] || '';
+}
+export function addLink(clientId: string, label: string, rawUrl: string) {
+  const url = safeHttpUrl(rawUrl);
+  if (!url) { toast('Please enter a valid web link (https://...)'); return ''; }
+  const id = uid('lk');
+  const ok = changeClient(clientId, c => { c.links.push({ id, label: String(label || '').trim() || url, url }); });
+  return ok ? id : '';
+}
+/** Remove something inside a client (a link, a bundle): kept in Trash for 30 days, with Undo. */
+function deleteNested(clientId: string, field: string, itemId: string, label: string, icon: string, me: any, done: string) {
+  let trashId = '';
+  const ok = changeClient(clientId, (c, data) => {
+    const list = Array.isArray(c[field]) ? c[field] : [];
+    const idx = list.findIndex((n: any) => n.id === itemId); if (idx < 0) return false;
+    const item = list[idx]; c[field] = list.filter((n: any) => n.id !== itemId);
+    trashId = uid('tr');
+    const keep = (Array.isArray(data.trash) ? data.trash : []).filter((e: any) => Date.now() - new Date(e.at).getTime() <= 30 * 86400000);
+    data.trash = [{ id: trashId, at: new Date().toISOString(), by: me.email || '', label: `${label}: ${item.label || item.name || '(no name)'}`, icon, extra: 0, where: `in ${c.name}`, parts: [{ t: 'nest', key: 'clients', pid: c.id, pname: c.name, field, idx, item }] }, ...keep];
+  });
+  if (!ok) { toast('Could not delete. Please try again.'); return; }
+  toast(`${done} · kept in Trash for 30 days`, { label: 'Undo', run: () => saveStudio(data => {
+    const e = (data.trash || []).find((x: any) => x.id === trashId); if (!e) return false; const p = e.parts[0];
+    const c = (data.clients || []).find((x: any) => x.id === p.pid); if (!c) return false;
+    if (!Array.isArray(c[p.field])) c[p.field] = [];
+    if (!c[p.field].some((n: any) => n.id === p.item.id)) c[p.field].splice(Math.min(p.idx, c[p.field].length), 0, p.item);
+    data.trash = data.trash.filter((x: any) => x.id !== trashId);
+  }) });
+}
+export const deleteLink = (clientId: string, id: string, me: any) => deleteNested(clientId, 'links', id, 'Link', '🔗', me, 'Link removed');
+export const deleteBundle = (clientId: string, id: string, me: any) => deleteNested(clientId, 'linkSets', id, 'Link bundle', '🔗', me, 'Bundle deleted (its links stay)');
+export function saveBundle(clientId: string, id: string | null, f: { name: string; message: string; linkIds: string[] }) {
+  const name = f.name.trim();
+  if (!name) { toast('Give the bundle a name'); return false; }
+  if (!f.linkIds.length) { toast('Tick at least one link'); return false; }
+  const ok = changeClient(clientId, c => {
+    if (!Array.isArray(c.linkSets)) c.linkSets = [];
+    let ls = id ? c.linkSets.find((x: any) => x.id === id) : null;
+    if (!ls) { ls = { id: uid('ls'), createdAt: new Date().toISOString() }; c.linkSets.push(ls); }
+    Object.assign(ls, { name, message: f.message.trim(), linkIds: f.linkIds.slice() });
+  });
+  if (ok) toast(`Bundle “${name}” saved`);
+  return ok;
+}
+/** The message the studio app sends for a bundle (linkSetText). */
+export function bundleText(state: any, c: any, ls: any, toName: string, me: any) {
+  const links = (ls.linkIds || []).map((id: string) => (c.links || []).find((l: any) => l.id === id)).filter(Boolean);
+  const intro = String(ls.message || '').trim() || `Sharing the links for ${c.name}:`;
+  return `Namaste${toName ? ' ' + firstNameOf(toName) : ''},\n${intro}\n\n${links.map((l: any, i: number) => `${i + 1}. ${l.label}\n${safeHttpUrl(l.url) || l.url}`).join('\n\n')}\n\n– ${firstNameOf((me || {}).name || '')}, ${(state.studioProfile || {}).name || ''}`;
+}
