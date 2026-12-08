@@ -15297,11 +15297,13 @@ This MOU is subject to Pune jurisdiction.`
         }
         const stay = () => { try { return sessionStorage.getItem(STAY) === '1'; } catch (e) { return true; } };
         if (stay() || !/^https?:$/.test(location.protocol)) return;
-        afterUnlock(() => {
+        const go = () => {
           if (stay() || navigator.onLine === false) return;
           try { flushStorageWrite(); } catch (e) { /* saved already */ }
           location.replace('v2/');
-        });
+        };
+        // the new design has its own sign-in, so go there straight away once this device has a studio
+        if (typeof state !== 'undefined' && state && (state.staff || []).length) go(); else afterUnlock(go);
       })();
 
       // ===== Our work: public portfolio on the GitHub site =====

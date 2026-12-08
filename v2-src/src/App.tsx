@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './icons';
-import { signedInStaff, staffPerms, trackSession } from './lib/access';
+import { hasPw, readSession, signedInStaff, staffPerms, trackSession } from './lib/access';
+import { lockNow, signOut, unlockAs } from './lib/auth';
+import SignIn, { signInMode } from './SignIn';
 import { getMenuOpen, getTheme, setMenuOpen, setTheme, useStudio } from './lib/studio';
 import Home from './Home';
 import Tasks from './Tasks';
@@ -19,7 +21,7 @@ import Portfolio from './Portfolio';
 import Backup from './Backup';
 import { cloudEnabled, connectDrive, startCloud, syncNow, useCloud } from './lib/cloud';
 import Boq from './Boq';
-import { type ToastMsg } from './lib/save';
+import { toast, type ToastMsg } from './lib/save';
 
 const CLASSIC = '../?classic=1';
 const SIGN_IN = '../';
@@ -46,13 +48,19 @@ if (typeof document !== 'undefined') {
 export default function App() {
   const state = useStudio();
   const [, force] = useState(0);
-  useEffect(() => { trackSession(); const t = setInterval(() => force(n => n + 1), 30000); return () => clearInterval(t); }, []);
+  // the sign-in is checked every 20 seconds and when the app comes back to the screen, as in the studio app
+  useEffect(() => {
+    trackSession(); const f = () => force(n => n + 1); const t = setInterval(f, 20000);
+    window.addEventListener('ids-session', f); document.addEventListener('visibilitychange', f);
+    return () => { clearInterval(t); window.removeEventListener('ids-session', f); document.removeEventListener('visibilitychange', f); };
+  }, []);
   const staff = state ? signedInStaff(state) : null;
+  const signedIn = () => { try { history.replaceState(null, '', '#/dashboard'); } catch { /* ignore */ } force(n => n + 1); }; // every sign-in starts on Home
 
   if (!window.IDSEngine) return <Gate title="The app could not finish loading" text="Please check your internet connection and try again. Your data is safe on this device." action={<button className="btn pri" onClick={() => location.reload()}>Reload</button>} />;
   if (!state) return <Gate title="No studio data on this device yet" text="Open the studio app first. It sets up your studio or loads it from Google Drive." action={<a className="btn pri" href={SIGN_IN}>Open the studio app</a>} />;
-  if (!staff) return <Gate title="Please sign in" text="Sign in in the studio app — it brings you straight back here. Your sign-in, password and access rules are the same in both." action={<a className="btn pri" href={SIGN_IN}><Icon name="lock" size={18} />Sign in</a>} />;
-  return <Shell state={state} staff={staff} />;
+  if (!staff) { const ss = readSession(); const mode = signInMode(state); return <SignIn key={mode} state={state} mode={mode} prefill={ss ? (ss.user || ss.email) : undefined} message={ss && mode === 'login' ? 'Signed out — please sign in again' : ''} onDone={signedIn} />; }
+  return <Shell key={staff.email} state={state} staff={staff} onSwitched={signedIn} />;
 }
 
 function Gate({ title, text, action }: { title: string; text: string; action: React.ReactNode }) {
@@ -69,7 +77,7 @@ function Gate({ title, text, action }: { title: string; text: string; action: Re
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function Shell({ state, staff }: { state: any; staff: any }) {
+function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitched: () => void }) {
   const perms = staffPerms(state, staff);
   const allowed = (id: string) => perms.tabs.includes(id);
   const [route, setRoute] = useState(() => { const r = routeFromHash(); return allowed(r) ? r : 'dashboard'; });
@@ -77,6 +85,8 @@ function Shell({ state, staff }: { state: any; staff: any }) {
   const [open, setOpen] = useState(() => getMenuOpen() && !isDrawer());
   const [dark, setDark] = useState(() => getTheme() === 'dark');
   const [sheet, setSheet] = useState(false);
+  const [whoOpen, setWhoOpen] = useState(false);
+  const [switchTo, setSwitchTo] = useState<string | null>(null);
   const sweepRef = useRef<HTMLSpanElement>(null);
   const pageRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLDivElement>(null);
@@ -166,7 +176,15 @@ function Shell({ state, staff }: { state: any; staff: any }) {
           <button type="button" className="btn icon g" onClick={toggleTheme} aria-pressed={dark} aria-label={dark ? 'Light mode' : 'Dark mode'} title={dark ? 'Light mode' : 'Dark mode'}>
             <Icon name={dark ? 'sun' : 'moon'} size={18} />
           </button>
-          <span className="who" title={staff.email}>{String(staff.name || '').split(/\s+/).slice(0, 2).map((w: string) => w[0] || '').join('').toUpperCase()}</span>
+          <WhoMenu state={state} staff={staff} open={whoOpen} setOpen={setWhoOpen} onSwitch={email => {
+            const st = (state.staff || []).find((x: any) => x.email === email); if (!st) return;
+            if (!hasPw(st)) {
+              if (perms.canManageTeam) { unlockAs(state, st, true); onSwitched(); toast(`Viewing as ${st.name} — they have no password yet (set one in Team & roles)`); }
+              else toast(`${st.name} has no password yet — the admin must set one`);
+              return;
+            }
+            setSwitchTo(email);
+          }} />
         </header>
         <main className="page" id="page" ref={pageRef} tabIndex={-1}>
           {route === 'dashboard' ? <Home state={state} staff={staff} go={go} /> : route === 'tasks' ? <Tasks state={state} staff={staff} /> : route === 'leads' ? <Leads state={state} staff={staff} /> : route === 'clients' ? <Clients state={state} staff={staff} /> : route === 'payments' ? <Payments state={state} staff={staff} go={go} /> : route === 'billing' ? <Bills state={state} staff={staff} go={go} /> : route === 'attendance' ? <Attendance state={state} staff={staff} /> : route === 'social' ? <Social state={state} staff={staff} /> : route === 'team' ? <Team state={state} staff={staff} /> : route === 'quickboq' ? <QuickBoq state={state} staff={staff} /> : route === 'catalog' ? <Catalog state={state} staff={staff} /> : route === 'matcalc' ? <MatCalc state={state} staff={staff} /> : route === 'portfolio' ? <Portfolio state={state} staff={staff} /> : route === 'boq' ? <Boq state={state} staff={staff} /> : route === 'backup' ? <Backup state={state} staff={staff} /> : <NotMovedYet id={route} />}
@@ -182,6 +200,7 @@ function Shell({ state, staff }: { state: any; staff: any }) {
       </div>
       <span className="sweep" ref={sweepRef} aria-hidden="true" />
       <Toast />
+      {switchTo && <div className="si-over"><SignIn state={state} mode="switch" switchEmail={switchTo} onCancel={() => setSwitchTo(null)} onDone={() => { setSwitchTo(null); onSwitched(); }} /></div>}
       <Alerts state={state} staff={staff} go={go} />
 
       {sheet && (
@@ -248,6 +267,37 @@ function Toast() {
         <div className="toast" key={msg.text}>
           <span>{msg.text}</span>
           {msg.action && <button type="button" className="btn sm" onClick={() => { msg.action!.run(); setMsg(null); }}>{msg.action.label}</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function WhoMenu({ state, staff, open, setOpen, onSwitch }: { state: any; staff: any; open: boolean; setOpen: (v: boolean) => void; onSwitch: (email: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: PointerEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', off); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', off); document.removeEventListener('keydown', esc); };
+  }, [open, setOpen]);
+  const ini = (n: string) => String(n || '').split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const others = (state.staff || []).filter((s: any) => s.email.toLowerCase() !== String(staff.email).toLowerCase());
+  return (
+    <div className="who-wrap" ref={ref}>
+      <button type="button" className="who" title={staff.email} aria-haspopup="menu" aria-expanded={open} aria-label={`Signed in as ${staff.name}`} onClick={() => setOpen(!open)}>{ini(staff.name)}</button>
+      {open && (
+        <div className="who-menu" role="menu">
+          <div className="who-me"><b>{staff.name}</b><small>{staff.role} · {staff.email}</small></div>
+          {others.length > 0 && <div className="who-grp">Switch team member</div>}
+          {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+          {others.map((s: any) => <button key={s.email} type="button" role="menuitem" className="who-i" onClick={() => { setOpen(false); onSwitch(s.email); }}><span className="who sm">{ini(s.name)}</span><span><b>{s.name}</b><small>{s.role}</small></span></button>)}
+          <div className="who-sep" />
+          <button type="button" role="menuitem" className="who-i" onClick={() => { setOpen(false); lockNow(); }}><Icon name="lock" size={17} /><span><b>Lock</b><small>Ask for the password again</small></span></button>
+          <button type="button" role="menuitem" className="who-i" onClick={() => { setOpen(false); signOut(); toast('Signed out'); }}><Icon name="out" size={17} /><span><b>Sign out</b></span></button>
         </div>
       )}
     </div>

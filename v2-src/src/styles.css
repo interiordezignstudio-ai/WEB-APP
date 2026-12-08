@@ -1186,3 +1186,31 @@ button.att-r { cursor: pointer; } button.att-r:hover { background: var(--chip); 
   .alerts { left: 16px; right: 16px; width: auto; bottom: calc(76px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 160px); }
 }
 @media (prefers-reduced-motion: reduce) { .alert { animation: none; } }
+
+/* ---- sign-in (SignIn.tsx) and the signed-in person's menu ---- */
+.signin .gate-card { gap: 6px; }
+.signin .gate-card > p { margin: 0 0 6px; }
+.si-l { font-size: 12.5px; font-weight: 600; color: var(--mut); margin-top: 6px; }
+.signin .inp { align-self: stretch; width: 100%; max-width: none; flex: none; height: 48px; min-height: 48px; font-size: 16px; }
+.signin .si-go, .signin .si-rem, .signin .si-err, .signin .si-note { align-self: stretch; }
+.si-go { width: 100%; min-height: 48px; justify-content: center; margin-top: 8px; }
+.si-err { min-height: 1.2em; margin: 2px 0 0 !important; color: var(--late) !important; font-size: 13px; }
+.si-note { font-size: 12.5px; color: var(--mut); margin: 4px 0 0 !important; }
+.si-note a { color: var(--acc); text-decoration: underline; }
+.si-rem { align-items: flex-start; gap: 10px; margin-top: 6px; }
+.si-rem small { display: block; color: var(--mut); font-size: 12px; }
+.si-who { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.si-who small { display: block; color: var(--mut); font-size: 12.5px; }
+.si-over { position: fixed; inset: 0; z-index: 80; overflow-y: auto; }
+.si-over .gate { background: color-mix(in srgb, var(--frame) 92%, transparent); }
+.who-wrap { position: relative; }
+button.who { border: 0; cursor: pointer; font: inherit; }
+.who.sm { width: 32px; height: 32px; font-size: 11px; flex: none; }
+.who-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 65; width: min(300px, calc(100vw - 32px)); max-height: min(70dvh, 520px); overflow-y: auto; background: var(--surf); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; padding: 8px; box-shadow: 0 14px 40px rgba(0, 0, 0, .18); animation: up .18s var(--ease); }
+.who-me { padding: 8px 10px 10px; display: flex; flex-direction: column; }
+.who-me small, .who-i small { color: var(--mut); font-size: 12px; }
+.who-grp { font-size: 11.5px; font-weight: 600; color: var(--mut); text-transform: uppercase; letter-spacing: .04em; padding: 8px 10px 4px; }
+.who-i { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 12px; background: transparent; text-align: left; cursor: pointer; }
+.who-i span:last-child { display: flex; flex-direction: column; }
+.who-i:hover, .who-i:focus-visible { background: var(--chip); }
+.who-sep { height: 1px; background: var(--line); margin: 6px 4px; }

@@ -1,6 +1,6 @@
 // Sign-in and permissions — copied unchanged in meaning from the studio app (index.html,
-// "ROLE-BASED ACCESS CONTROL" and the lock screen). The new app never signs anyone in
-// itself: it accepts the sign-in made in the studio app (same tab, same rules).
+// "ROLE-BASED ACCESS CONTROL" and the lock screen). Signing in itself is in lib/auth.ts and SignIn.tsx;
+// a sign-in made in either app works in the other (same tab, same rules).
 // If these rules change in index.html, change them here too.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type State = any;
@@ -41,7 +41,7 @@ export function staffPerms(state: State, st: Staff): Perms {
 export const hasPw = (st: Staff) => !!(st && (st.pwHash || st.pinHash));
 export const pwFp = (st: Staff) => (st ? String(st.pwHash || st.pinHash || '') : '');
 export const isTeamManager = (state: State, st: Staff) => { const pm = staffPerms(state, st); return pm.canManageTeam && pm.tabs.includes('team'); };
-const securityOn = (state: State) => (state.staff || []).some((st: Staff) => hasPw(st) && isTeamManager(state, st));
+export const securityOn = (state: State) => (state.staff || []).some((st: Staff) => hasPw(st) && isTeamManager(state, st));
 export const idleMinutes = (state: State) => { const v = Number((state.security || {}).idleMin); return Number.isFinite(v) && v >= 0 ? v : 60; };
 
 const SESSION_KEY = 'ids_session';
@@ -51,6 +51,9 @@ export function readSession(): any {
   return null;
 }
 export function writeSession(ss: any) {
+  try { localStorage.removeItem(SESSION_KEY); } catch { /* ignore */ }
+  try { sessionStorage.removeItem(SESSION_KEY); } catch { /* ignore */ }
+  if (!ss) return;
   try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(ss)); } catch { /* ignore */ }
 }
 
