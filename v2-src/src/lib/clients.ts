@@ -36,8 +36,8 @@ function itemMatLab(it: any) {
   return { mat: qty * m, lab: qty * l };
 }
 export function versionSummary(v: any) {
-  let subtotal = 0, materialTotal = 0;
-  (v.rooms || []).forEach((r: any) => (r.items || []).forEach((it: any) => { subtotal += (Number(it.qty) || 0) * (Number(it.rate) || 0); materialTotal += itemMatLab(it).mat; }));
+  let subtotal = 0, materialTotal = 0, itemCount = 0;
+  (v.rooms || []).forEach((r: any) => (r.items || []).forEach((it: any) => { subtotal += (Number(it.qty) || 0) * (Number(it.rate) || 0); materialTotal += itemMatLab(it).mat; itemCount += 1; }));
   const fee = (t: any, val: any) => (t === 'fixed' ? Number(val) || 0 : subtotal * (Number(val) || 0) / 100);
   const designFee = fee(v.designFeeType || 'pct', v.designFeeVal), execFee = fee(v.execFeeType || 'pct', v.execFeeVal);
   const pre = subtotal + designFee + execFee;
@@ -46,7 +46,7 @@ export function versionSummary(v: any) {
   const taxable = pre - discount;
   const factor = dOn === 'work' ? (subtotal > 0 ? (subtotal - discount) / subtotal : 1) : (pre > 0 ? taxable / pre : 1);
   const gst = v.includeGst ? (v.gstBasis === 'material' ? materialTotal * factor : taxable) * 0.18 : 0;
-  return { grandTotal: taxable + gst, designFee, execFee, gstBasis: v.gstBasis === 'material' ? 'material' : 'full', taxableTotal: taxable, materialTotal };
+  return { grandTotal: taxable + gst, designFee, execFee, gstBasis: v.gstBasis === 'material' ? 'material' : 'full', taxableTotal: taxable, materialTotal, itemCount };
 }
 const gross = (i: any) => (Number(i.taxableAmount) || 0) + (i && typeof i.gstAmount === 'number' ? i.gstAmount : (Number(i && i.taxableAmount) || 0) * 0.18);
 export function clientFinance(state: any, c: any) {
@@ -182,4 +182,15 @@ export function bundleText(state: any, c: any, ls: any, toName: string, me: any)
   const links = (ls.linkIds || []).map((id: string) => (c.links || []).find((l: any) => l.id === id)).filter(Boolean);
   const intro = String(ls.message || '').trim() || `Sharing the links for ${c.name}:`;
   return `Namaste${toName ? ' ' + firstNameOf(toName) : ''},\n${intro}\n\n${links.map((l: any, i: number) => `${i + 1}. ${l.label}\n${safeHttpUrl(l.url) || l.url}`).join('\n\n')}\n\n– ${firstNameOf((me || {}).name || '')}, ${(state.studioProfile || {}).name || ''}`;
+}
+
+// same as the studio app's final-estimate status buttons
+export function setFinalStatus(clientId: string, st: 'Draft' | 'Shared' | 'Approved') {
+  const ok = saveStudio(data => {
+    const c = (data.clients || []).find((x: any) => x.id === clientId); const fb = c && c.finalBoqId && data.boqs ? data.boqs[c.finalBoqId] : null; if (!fb) return false;
+    fb.finalStatus = st;
+    if (st === 'Approved') { fb.approvedVersion = 'A'; fb.approvedAt = new Date().toISOString(); } else fb.approvedVersion = '';
+  });
+  if (!ok) { toast('Could not save. Please try again.'); return; }
+  toast(st === 'Approved' ? 'Final estimate approved — payment milestones now follow it' : `Final estimate: ${st === 'Shared' ? 'Shared with client' : 'Draft'}`);
 }

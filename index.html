@@ -15209,6 +15209,24 @@ This MOU is subject to Pune jurisdiction.`
         setTimeout(() => afterUnlock(() => { try { switchTab('payments'); openQuickPay({ dir, amount }); } catch (err) { /* ignore */ } }), 1200);
       })();
 
+      // opened from the new design: ?est=<clientId>&opt=A|B|C|final|new|newfinal → that client's estimate in the BOQ builder
+      (function () {
+        let qs; try { qs = new URLSearchParams(location.search); } catch (e) { return; }
+        const cid = qs.get('est'); if (!cid) return;
+        const opt = qs.get('opt') || '';
+        try { history.replaceState(history.state, '', location.pathname); } catch (e) { /* ignore */ }
+        setTimeout(() => afterUnlock(() => {
+          try {
+            const p = getCurrentPermissions(); const c = clientById(cid); if (!c || !p.tabs.includes('boq')) return;
+            if ((opt === 'new' || opt === 'newfinal') && !p.canEditBoq) return;
+            if (opt === 'newfinal' && !finalBoqOf(c)) { if (!state.boqs[c.id]) ensureBoqForClient(c.id); state.activeBoqClientId = createFinalEstimate(c); showToast('Final estimate created — edit rooms, items and rates to match the approved design'); }
+            else if (opt === 'final' || opt === 'newfinal') { if (!c.finalBoqId) return; state.activeBoqClientId = c.finalBoqId; const fb = state.boqs[c.finalBoqId]; if (fb) fb.activeVersion = 'A'; }
+            else { if (!state.boqs[c.id] && opt !== 'new') return; const boq = ensureBoqForClient(c.id); if (['A', 'B', 'C'].includes(opt)) boq.activeVersion = opt; state.activeBoqClientId = c.id; if (opt === 'new') showToast('3-option estimate created'); }
+            commitState(); switchTab('boq');
+          } catch (err) { /* ignore */ }
+        }), 1200);
+      })();
+
       // ===== Our work: public portfolio on the GitHub site =====
       const GH_TOKEN_KEY = 'ids_github_key';
       const PF_CATS = ['Living room', 'Kitchen', 'Bedroom', 'Wardrobe', 'Kids room', 'Dining', 'TV unit', 'Pooja unit', 'Bathroom', 'False ceiling', 'Balcony', 'Office', 'Commercial', '3D design'];

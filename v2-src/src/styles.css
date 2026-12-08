@@ -574,3 +574,24 @@ button { font: inherit; color: inherit; }
 @media (max-width: 760px) { .sel-form { grid-template-columns: 1fr; } .sel-ph.big { max-width: 220px; } .sb-grid.po { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 640px) { .sel-grid { grid-template-columns: 1fr 1fr; } .sel-pick { width: 44px; height: 44px; } .sb-acts > select.inp { flex: 1 1 100%; min-height: 44px; } }
 @media (max-width: 380px) { .sel-grid { grid-template-columns: 1fr; } }
+
+/* ---- client estimate ---- */
+.estx { display: grid; gap: 14px; }
+.estx .card > p { margin: 0 0 10px; }
+.estx .card > p:last-child { margin-bottom: 0; }
+.tag.info { background: var(--p4); color: #1d4ed8; }
+.estx .fin.on { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ok) 45%, transparent); }
+.fin-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; }
+.fin-nums > div { background: var(--chip); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.fin-nums small { display: block; color: var(--mut); font-size: 12px; }
+.fin-nums b { font-size: 15px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
+.opt { border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.opt.on { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 6%, transparent); }
+.opt-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; flex-wrap: wrap; }
+.opt-h small, .opt > small { color: var(--mut); font-size: 12px; }
+.opt-t { margin-top: 6px; overflow-wrap: anywhere; }
+.opt-v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.opt p { margin: 4px 0 0; color: var(--mut); font-size: 12.5px; overflow-wrap: anywhere; }
+.opt .btn { margin-top: auto; } .opt p + .btn, .opt small + .btn, .opt b + .btn { margin-top: 10px; }
+@media (max-width: 900px) { .opts { grid-template-columns: minmax(0, 1fr); } .fin-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
