@@ -160,7 +160,7 @@ export function checkReminders(state: any, me: any, firstRun: boolean) {
 }
 
 // ---------- opening a lead on the Leads screen from a reminder or pop-up ----------
-let leadIntent: { id: string; start?: string } | null = null;
+let leadIntent: { id: string; start?: string; meetingId?: string } | null = null;
 export const OPEN_LEAD_EVENT = 'ids-open-lead';
-export function requestLead(id: string, start?: string) { leadIntent = { id, start }; window.dispatchEvent(new Event(OPEN_LEAD_EVENT)); }
+export function requestLead(id: string, start?: string, meetingId?: string) { leadIntent = { id, start, meetingId }; window.dispatchEvent(new Event(OPEN_LEAD_EVENT)); }
 export function takeLeadIntent() { const i = leadIntent; leadIntent = null; return i; }

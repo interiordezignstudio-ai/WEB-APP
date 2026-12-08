@@ -5,7 +5,7 @@ import { scoped, staffPerms } from './lib/access';
 import { formatLakhs } from './lib/home';
 import {
   CLIENT_STATUSES, EXEC_STAGES, HUB_TABS, NOTE_TYPES, OWNERS, STAGE_SHORT, addClientTask, addNote, clientFinance, clientInitials,
-  NEW_CLIENT_OWNERS, addClient, deleteNote, getDateOffset, normalizeClient, safeHttpUrl, setField, setStage, setStatus, takeClientHint, whatsappLink,
+  NEW_CLIENT_OWNERS, addClient, deleteNote, getDateOffset, normalizeClient, safeHttpUrl, setField, setStage, setStatus, takeClientHint,
 } from './lib/clients';
 import { deleteTask, editTask, linkedToGoogle, setDone } from './lib/tasks';
 import { toast } from './lib/save';
@@ -16,6 +16,8 @@ import ClientSite from './ClientSite';
 import ClientSelections from './ClientSelections';
 import ClientEstimate from './ClientEstimate';
 import Dialog from './ui/Dialog';
+import WaSend from './WaSend';
+import { OnboardCard } from './Onboard';
 
 const CLASSIC = '../?classic=1';
 
@@ -105,6 +107,7 @@ function Workspace({ c, state, staff, perms, tab, setTab, back }: { c: any; stat
   const tabs = HUB_TABS.filter(([k]) => perms.canSeeFinance || (k !== 'payments' && k !== 'sitebills'));
   const stageIdx = Math.max(0, EXEC_STAGES.indexOf(c.stage));
   const tasks = (state.tasks || []).filter((t: any) => t.clientId === c.id);
+  const [wa, setWa] = useState(false);
   const counts: Record<string, number> = { tasks: tasks.filter((t: any) => !t.done).length, notes: c.notes.length, files: c.links.length + (c.driveUrl ? 1 : 0) };
   const ro = !perms.canEditClients;
   const drive = safeHttpUrl(c.driveUrl);
@@ -119,7 +122,7 @@ function Workspace({ c, state, staff, perms, tab, setTab, back }: { c: any; stat
         </div>
         <div className="hub-acts">
           {c.phone && <a className="btn sm" href={'tel:' + String(c.phone).replace(/[^\d+]/g, '')}><Icon name="phone" size={15} />Call</a>}
-          {c.phone && <a className="btn sm" href={whatsappLink(c.phone)} target="_blank" rel="noopener">WhatsApp</a>}
+          {c.phone && <button type="button" className="btn sm" onClick={() => setWa(true)}>WhatsApp</button>}
           <button type="button" className="btn sm" onClick={() => setTab('tasks')}>+ Task</button>
           <button type="button" className="btn sm" onClick={() => setTab('notes')}>+ Site note</button>
           {drive && <a className="btn sm" href={drive} target="_blank" rel="noopener">Drive folder <Icon name="out" size={14} /></a>}
@@ -135,7 +138,7 @@ function Workspace({ c, state, staff, perms, tab, setTab, back }: { c: any; stat
       <div className="hub-tabs chips" role="tablist">
         {tabs.map(([k, l]) => <button type="button" role="tab" key={k} aria-selected={tab === k} className={'chip' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}{counts[k] ? <b>{counts[k]}</b> : null}</button>)}
       </div>
-      {tab === 'overview' ? <Overview c={c} state={state} perms={perms} tasks={tasks} setTab={setTab} />
+      {tab === 'overview' ? <Overview c={c} state={state} staff={staff} perms={perms} tasks={tasks} setTab={setTab} />
         : tab === 'tasks' ? <ClientTasks c={c} state={state} staff={staff} tasks={tasks} />
         : tab === 'notes' ? <Notes c={c} state={state} staff={staff} perms={perms} />
         : tab === 'payments' && perms.canSeeFinance ? <ClientPayments c={c} state={state} staff={staff} perms={perms} />
@@ -145,6 +148,7 @@ function Workspace({ c, state, staff, perms, tab, setTab, back }: { c: any; stat
         : tab === 'files' ? <ClientFiles c={c} state={state} staff={staff} perms={perms} />
         : tab === 'sitebills' && perms.canSeeFinance ? <ClientSiteBills c={c} state={state} staff={staff} perms={perms} />
         : <div className="card empty"><p>{(HUB_TABS.find(t => t[0] === tab) || [])[1]} moves to the new design soon. Until then, open it in the studio app — changes show here straight away.</p><a className="btn pri" href={CLASSIC}><Icon name="out" size={18} />Open in the studio app</a></div>}
+      {wa && <WaSend state={state} staff={staff} ctx={{ kind: 'client', id: c.id }} close={() => setWa(false)} />}
     </section>
   );
 }
@@ -155,7 +159,7 @@ function Field({ c, k, label, type = 'text', ro, wide, ph }: { c: any; k: string
   return <label className={'fl' + (wide ? ' wide' : '')}><small>{label}</small><input className="inp full" type={type} value={v} placeholder={ph} disabled={ro} onChange={e => setV(e.target.value)} onBlur={() => { if (String(v).trim() !== String(c[k] || '')) { if (!setField(c.id, k, v)) setV(c[k] || ''); } }} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /></label>;
 }
 
-function Overview({ c, state, perms, tasks, setTab }: { c: any; state: any; perms: any; tasks: any[]; setTab: (t: string) => void }) {
+function Overview({ c, state, staff, perms, tasks, setTab }: { c: any; state: any; staff: any; perms: any; tasks: any[]; setTab: (t: string) => void }) {
   const ro = !perms.canEditClients;
   const fin = perms.canSeeFinance ? clientFinance(state, c) : null;
   const team: any[] = state.staff || [];
@@ -169,6 +173,7 @@ function Overview({ c, state, perms, tasks, setTab }: { c: any; state: any; perm
         <div className="card kpi k2"><small>Received</small><b>{formatLakhs(fin.received)}</b><span>{fin.contract > 0 ? Math.round((fin.received / fin.contract) * 100) + '% of contract' : 'Paid bills'}</span></div>
         <div className="card kpi k3"><small>Payment due</small><b className={fin.due > 0 ? 'late' : ''}>{formatLakhs(fin.due)}</b><span>{fin.due > 0 ? 'Bills sent, not yet paid' : 'Nothing pending'}</span></div>
       </div>}
+      <OnboardCard c={c} state={state} staff={staff} perms={perms} />
       <div className="cols">
         <section className="card"><h3>Project details</h3>
           <div className="fgrid">

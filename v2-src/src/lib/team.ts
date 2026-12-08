@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Team & roles — same records and rules as the studio app's Team & Roles screen.
-import { getRoles, isTeamManager, normPerm, pwFp, readSession, staffPerms, writeSession } from './access';
+import { getRoles, hasPw, isTeamManager, normPerm, pwFp, readSession, staffPerms, writeSession } from './access';
+import { checkPw } from './auth';
 import { saveStudio, toast, uid } from './save';
 import { trashArr } from './selections';
 
@@ -83,24 +84,32 @@ function replaceEmailEverywhere(data: any, oldE: string, newE: string) {
   };
   walk(data);
 }
-export function editMember(state: any, me: any, id: string, name0: string, email0: string, user0: string): string {
+/** Your own email: give your current password and it keeps working with the new email, so you stay signed in. */
+export async function editMember(state: any, me: any, id: string, name0: string, email0: string, user0: string, curPw = ''): Promise<string> {
   const st = (state.staff || []).find((x: any) => x.id === id); if (!st) return 'Not found';
   const name = name0.trim(); const email = email0.trim().toLowerCase();
   if (!name || !email) return 'Add a name and email';
-  if (email !== st.email.toLowerCase() && st.id === me.id) return 'Change your own email in the studio app — you will need to sign in again';
+  const mineEmail = email !== st.email.toLowerCase() && st.id === me.id;
   if (email !== st.email.toLowerCase() && state.staff.some((x: any) => x !== st && x.email.toLowerCase() === email)) return 'Another team member already uses this email';
   const username = cleanUser(user0);
   if (username.length < 3) return 'Username: at least 3 letters or numbers';
   if (state.staff.some((x: any) => x !== st && (staffUser(state, x) === username || x.email.toLowerCase() === username))) return 'Another team member already uses this username';
+  let keepHash = '';
+  if (mineEmail && hasPw(st)) {
+    if (!curPw) return 'Type your current password to change your own email';
+    if (!(await checkPw(st, curPw))) return 'That password is not right';
+    keepHash = await pwHashOf(email, curPw);
+  }
   let pwGone = false;
   const ok = saveStudio(data => {
     const x = (data.staff || []).find((s: any) => s.id === id); if (!x) return false;
     x.username = username;
     const oldEmail = x.email;
-    if (email !== oldEmail.toLowerCase()) { if (x.pinHash || x.pwHash) { delete x.pinHash; delete x.pwHash; pwGone = true; } replaceEmailEverywhere(data, oldEmail, email); }
+    if (email !== oldEmail.toLowerCase()) { if (x.pinHash || x.pwHash) { delete x.pinHash; delete x.pwHash; pwGone = !keepHash; } replaceEmailEverywhere(data, oldEmail, email); if (keepHash) x.pwHash = keepHash; }
     x.name = name; x.email = email;
   });
   if (!ok) return 'Could not save. Please try again.';
+  if (mineEmail) { const ss = readSession(); if (ss) { ss.email = email; ss.user = username; if (keepHash) ss.fp = pwFp({ pwHash: keepHash }); writeSession(ss); } }
   toast(`Saved ${name}`);
   if (pwGone) setTimeout(() => toast('Email changed — set the password again'), 900);
   return '';

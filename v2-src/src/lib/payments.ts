@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { formatINR } from './home';
 import { saveStudio, toast, uid } from './save';
+import { convertLead } from './onboard';
 import { getDateOffset } from './clients';
 
 export const PAY_MODES = ['UPI', 'Bank transfer', 'Cash', 'Cheque', 'Card'];
@@ -145,11 +146,13 @@ export function newDraft(state: any, dir: 'in' | 'out', c: any, msIdx?: number):
   if (dir === 'out' && !(state.vendors || []).length) d.vendorId = '__new';
   return d;
 }
+/** A token payment from a lead (it becomes a client when saved) — as openPay with a lead. */
+export const leadTokenDraft = (state: any, leadId: string): PayDraft => ({ ...newDraft(state, 'in', null), clientId: 'lead:' + leadId, kind: 'Token', milestone: (msList(state, null)[0] || {}).label || '' });
 export function draftFrom(m: any): PayDraft {
   return { dir: m.dir, amount: String(m.amount ?? ''), date: m.date || '', mode: m.mode || 'UPI', ref: m.ref || '', note: m.note || '', clientId: m.clientId || '', kind: m.kind || '', milestone: m.milestone || '', vendorId: m.vendorId || '', work: m.work || '', category: m.category || 'Labour', nvName: '', nvPhone: '', nvType: 'Labour', nvTrade: '', siteBillId: m.siteBillId || '', poId: m.poId || '' };
 }
 /** Save a new or edited payment, exactly as savePay does. Returns an error message, or '' when saved. */
-export function savePayment(state: any, id: string | null, d: PayDraft, me: any): string {
+export function savePayment(state: any, id: string | null, d: PayDraft, me: any, done?: (entry: any, data: any) => void): string {
   const isIn = d.dir === 'in';
   const amount = Math.round(Number(d.amount) || 0);
   if (amount <= 0) return 'Enter the amount';
@@ -158,7 +161,13 @@ export function savePayment(state: any, id: string | null, d: PayDraft, me: any)
   const newVendor = !isIn && (d.vendorId === '__new' || (!d.vendorId && d.nvName.trim()));
   if (newVendor && !d.nvName.trim()) return 'Enter the vendor / labour name';
   if (!isIn && !newVendor && !d.vendorId) return 'Choose who you paid';
-  let saved: any = null, who = '';
+  let converted = '';
+  if (String(d.clientId).startsWith('lead:')) { // a payment from a lead: it becomes a client first (as savePay)
+    const lead = (state.leads || []).find((l: any) => l.id === d.clientId.slice(5)); if (!lead) return 'That lead no longer exists';
+    const cid = convertLead(lead.id, me, 'none'); if (!cid) return 'Could not save. Please try again.';
+    d = { ...d, clientId: cid }; converted = lead.name;
+  }
+  let saved: any = null, who = '', snap: any = null;
   const ok = saveStudio(data => {
     money(data);
     let vendorId = d.vendorId;
@@ -175,10 +184,11 @@ export function savePayment(state: any, id: string | null, d: PayDraft, me: any)
     if (d.siteBillId) entry.siteBillId = d.siteBillId;
     if (d.poId) { entry.poId = d.poId; const po = (data.pos || []).find((x: any) => x.id === d.poId); if (po) entry.poCat = po.category; }
     if (id) entry.editedBy = me.email || ''; else data.money.push(entry);
-    saved = entry; who = partyName(data, entry);
+    saved = entry; who = partyName(data, entry); snap = data;
   });
   if (!ok || !saved) return 'Could not save. Please try again.';
-  toast(`${isIn ? 'Received' : 'Paid'} ${formatINR(amount)} · ${who}`);
+  toast(`${isIn ? 'Received' : 'Paid'} ${formatINR(amount)} · ${who}${converted ? ' · moved to Onboarded Clients' : ''}`);
+  if (done) done({ ...saved }, snap);
   return '';
 }
 /** Delete a payment (like data-pay-del): a paid bill with no payments left goes back to Sent. Goes to Trash; Undo puts it back. */

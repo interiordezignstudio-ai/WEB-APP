@@ -7,7 +7,7 @@ import { staffPerms } from './lib/access';
 import { checkReminders, clearAll, closeLeadPop, dropReminder, leadLine, markLeadsNotified, notifyNewLeads, requestLead, setOpenTarget, snoozeReminder, useAlerts, type Reminder } from './lib/alerts';
 import { LEADS_ARRIVED_EVENT } from './lib/cloud';
 import { POLL_MS, checkLeadSheets } from './lib/leadimport';
-import { CALL_TEXT, lastCall, parseDT, phoneDigits } from './lib/leads';
+import { CALL_TEXT, CLOSED, lastCall, parseDT, phoneDigits } from './lib/leads';
 import { whenLabel } from './lib/home';
 import { saveStudio, toast } from './lib/save';
 import { readStudio } from './lib/studio';
@@ -55,12 +55,12 @@ export default function Alerts({ state, staff, go }: { state: any; staff: any; g
   const lead = (id?: string) => (state.leads || []).find((l: any) => l.id === id);
   const task = (id?: string) => (state.tasks || []).find((t: any) => t.id === id);
   const post = (id?: string) => (state.posts || []).find((x: any) => x.id === id);
-  // drop cards that no longer apply (task done, post posted, lead deleted)
-  const rems = a.reminders.filter(it => it.kind === 'summary' || (it.kind === 'post' ? (post(it.postId) && post(it.postId).status !== 'Posted') : it.kind === 'task' ? (task(it.taskId) && !task(it.taskId).done) : lead(it.leadId)));
+  // drop cards that no longer apply (task done, post posted, lead deleted or closed — e.g. just converted to a client)
+  const rems = a.reminders.filter(it => it.kind === 'summary' || (it.kind === 'post' ? (post(it.postId) && post(it.postId).status !== 'Posted') : it.kind === 'task' ? (task(it.taskId) && !task(it.taskId).done) : (lead(it.leadId) && !CLOSED.includes(lead(it.leadId).stage))));
   if (!rems.length && !a.leads.length) return null;
   const total = rems.reduce((n, it) => n + (it.kind === 'summary' ? Math.max(1, (it.count || 0) + (it.tasks || 0)) : 1), 0) + (a.leads.length ? 1 : 0);
 
-  const openLead = (key: string, id: string, start?: string) => { dropReminder(key); go('leads'); requestLead(id, start); };
+  const openLead = (key: string, id: string, start?: string, meetingId?: string) => { dropReminder(key); go('leads'); requestLead(id, start, meetingId); };
   const card = (it: Reminder) => {
     const close = <button type="button" className="btn icon sm rem-x" aria-label="Close" onClick={() => dropReminder(it.key)}><Icon name="close" size={16} /></button>;
     const snooze = <button type="button" className="btn sm" onClick={() => { snoozeReminder(it.key, 30); toast('Snoozed for 30 min'); }}>Snooze 30 min</button>;
@@ -105,8 +105,9 @@ export default function Alerts({ state, staff, go }: { state: any; staff: any; g
       </Card>;
     }
     return <Card key={it.key} icon="social" title={`Did the ${String(m.kind || 'meeting').toLowerCase()} with ${l.name} happen?`} sub={whenLabel(m.start).text.replace(' late', ' ago')} close={close}>
-      <a className="btn sm pri" href={`../?meet=${encodeURIComponent(l.id)}&m=${encodeURIComponent(m.id)}`} onClick={() => dropReminder(it.key)}>Answer in studio app</a>
-      <button type="button" className="btn sm" onClick={() => openLead(it.key, l.id)}>Details</button>
+      <button type="button" className="btn sm pri" onClick={() => openLead(it.key, l.id, 'meet_done', m.id)}>Yes, done</button>
+      <button type="button" className="btn sm" onClick={() => openLead(it.key, l.id, 'meet_resched', m.id)}>Rescheduled</button>
+      <button type="button" className="btn sm" onClick={() => openLead(it.key, l.id, 'meet_noshow', m.id)}>No-show</button>
     </Card>;
   };
 

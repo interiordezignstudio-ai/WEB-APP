@@ -6,9 +6,13 @@ import { BillForm, billView } from './Bills';
 import { formatINR } from './lib/home';
 import { clientFinance } from './lib/clients';
 import { toast } from './lib/save';
+import type { WaCtx } from './lib/wa';
+import WaSend from './WaSend';
+import Onboard from './Onboard';
+import { TOKEN_READY_STAGES, leadClientOf } from './lib/onboard';
 import {
   IN_KINDS, OUT_CATS, PAY_MODES, VENDOR_TYPES, type PayDraft, deletePayment, draftFrom, isFeePay, markMilestoneDue, markMilestonePaid,
-  milestoneStatus, moneyList, moneySum, moneyTitle, msList, msName, newDraft, partyName, savePayment, vendorById,
+  milestoneStatus, moneyList, moneySum, moneyTitle, msList, msName, newDraft, leadTokenDraft, partyName, savePayment, vendorById,
 } from './lib/payments';
 
 const day = (d: string) => { const x = d ? new Date(d + 'T00:00:00') : null; return x && !isNaN(+x) ? x.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
@@ -96,8 +100,10 @@ export default function ClientPayments({ c, state, staff, perms }: { c: any; sta
 }
 
 /** `pick`: no fixed client — shows a Client / Project picker (the main Payments screen). */
-export function PayForm({ state, staff, c: fixed, id, start, close, pick }: { state: any; staff: any; c: any; id: string | null; start: PayDraft; close: () => void; pick?: boolean }) {
+export function PayForm({ state, staff, c: fixed, id, start, close, pick, follow = true }: { state: any; staff: any; c: any; id: string | null; start: PayDraft; close: () => void; pick?: boolean; follow?: boolean }) {
   const [d, setD] = useState<PayDraft>(start);
+  const [sendWa, setSendWa] = useState(true);
+  const [after, setAfter] = useState<{ kind: 'onboard' | 'wa'; ctx: WaCtx; tpl: string } | null>(null);
   const set = (k: keyof PayDraft) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setD(x => ({ ...x, [k]: e.target.value }));
   const isIn = d.dir === 'in';
   const clients = state.clients || [];
@@ -105,14 +111,35 @@ export function PayForm({ state, staff, c: fixed, id, start, close, pick }: { st
   const fin = c ? clientFinance(state, c) : null;
   const msl = c ? msList(state, c) : [];
   const fee = isIn && Boolean(c) && isFeePay(state, { dir: 'in', kind: d.kind, clientId: c.id });
-  const pickClient = (cid: string) => setD(x => (x.dir === 'in' && !id ? { ...newDraft(state, 'in', clients.find((y: any) => y.id === cid) || null), amount: x.amount, date: x.date, mode: x.mode, ref: x.ref, note: x.note } : { ...x, clientId: cid }));
+  const pickClient = (cid: string) => setD(x => (x.dir === 'in' && !id ? { ...newDraft(state, 'in', clients.find((y: any) => y.id === cid) || null), ...(cid.startsWith('lead:') ? leadTokenDraft(state, cid.slice(5)) : {}), amount: x.amount, date: x.date, mode: x.mode, ref: x.ref, note: x.note } : { ...x, clientId: cid }));
+  // leads close to booking can be picked too — saving makes them a client (as the studio app)
+  const leadCands = pick && isIn && !id ? (state.leads || []).filter((l: any) => TOKEN_READY_STAGES.includes(l.stage) && !leadClientOf(state, l)).sort((a: any, b: any) => (a.stage === 'Closed Won' ? 0 : 1) - (b.stage === 'Closed Won' ? 0 : 1) || String(a.name).localeCompare(String(b.name))) : [];
+  const clientOpts = clients.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>);
   const picker = pick ? <label className="fl wide"><small>{isIn ? 'Client *' : 'Project'}</small><select className="inp full" value={d.clientId} onChange={e => pickClient(e.target.value)}>
-    <option value="">{isIn ? '— choose client —' : 'Office / general (no project)'}</option>{clients.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}
+    <option value="">{isIn ? '— choose client —' : 'Office / general (no project)'}</option>{isIn ? <optgroup label="Onboarded clients">{clientOpts}</optgroup> : clientOpts}
+    {leadCands.length > 0 && <optgroup label="Leads — will be added to Onboarded Clients">{leadCands.map((l: any) => <option key={l.id} value={'lead:' + l.id}>{l.name} ({l.stage === 'Closed Won' ? 'won' : String(l.stage).toLowerCase()})</option>)}</optgroup>}
   </select></label> : null;
   const vendors = (state.vendors || []).slice().sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
   const msIdx = msl.findIndex((x: any) => d.milestone && msName(x.label) === msName(d.milestone));
   const msNow = msIdx >= 0 && fin ? milestoneStatus(state, c, fin, msIdx) : null;
-  const save = () => { const err = savePayment(state, id, fee ? { ...d, milestone: '' } : d, staff); if (err) { toast(err); return; } close(); };
+  // after a new payment, like the studio app: the onboarding window for a token, else a WhatsApp to the client / vendor
+  const save = () => {
+    let next: typeof after = null;
+    const err = savePayment(state, id, fee ? { ...d, milestone: '' } : d, staff, (entry, data) => {
+      if (id || !sendWa || !follow) return;
+      if (entry.dir === 'in') {
+        const cl = (data.clients || []).find((x: any) => x.id === entry.clientId); const o = (cl && cl.onboarding) || {};
+        if (cl && entry.kind === 'Token' && !(o.mailAt && o.waAt)) next = { kind: 'onboard', ctx: { kind: 'client', id: cl.id }, tpl: '' };
+        else if (cl && cl.phone) next = { kind: 'wa', ctx: { kind: 'client', id: cl.id, payId: entry.id }, tpl: 'wa_c_received' };
+      } else {
+        const v = vendorById(data, entry.vendorId);
+        if (v && v.phone) next = { kind: 'wa', ctx: { kind: 'vendor', id: entry.vendorId, payId: entry.id }, tpl: 'wa_v_paid' };
+      }
+    });
+    if (err) { toast(err); return; }
+    if (next) setAfter(next); else close();
+  };
+  if (after) return after.kind === 'onboard' ? <Onboard state={state} staff={staff} clientId={after.ctx.id} close={close} /> : <WaSend state={state} staff={staff} ctx={after.ctx} tplId={after.tpl} close={close} />;
   const switchDir = (dir: 'in' | 'out') => setD(x => ({ ...newDraft(state, dir, c), amount: x.amount, date: x.date, mode: x.mode }));
   return (
     <Dialog title={id ? 'Edit payment' : isIn ? 'Money received' : 'Payment made'} onClose={close}>
@@ -149,6 +176,7 @@ export function PayForm({ state, staff, c: fixed, id, start, close, pick }: { st
           <label className="fl"><small>Reference / UTR</small><input className="inp full" value={d.ref} onChange={set('ref')} placeholder="Optional" /></label>
           <label className="fl wide"><small>Note</small><input className="inp full" value={d.note} onChange={set('note')} placeholder="Optional" /></label>
         </div>
+        {!id && follow && <label className="chk-row"><input type="checkbox" checked={sendWa} onChange={e => setSendWa(e.target.checked)} /> {isIn ? (d.kind === 'Token' ? 'Then send the onboarding email & WhatsApp' : 'Then send a thank-you WhatsApp to the client') : 'Then send a WhatsApp to them with the amount'}</label>}
         <div className="dlg-acts"><button type="button" className="btn" onClick={close}>Cancel</button><button type="submit" className="btn pri">{id ? 'Save' : isIn ? 'Save received' : 'Save payment'}</button></div>
       </form>
     </Dialog>

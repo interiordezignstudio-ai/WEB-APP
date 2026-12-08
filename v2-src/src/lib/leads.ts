@@ -54,7 +54,7 @@ export function leadNext(l: any) {
   if (l.followup) return { type: 'followup', at: `${l.followup}T10:00`, label: 'Follow up' };
   return { type: 'call', at: '', label: 'First call' };
 }
-const isCallLike = (a: any) => a && (a.type === 'call' || (a.type === 'discussion' && a.channel === 'Call'));
+export const isCallLike = (a: any) => a && (a.type === 'call' || (a.type === 'discussion' && a.channel === 'Call'));
 export const lastCall = (l: any) => (l.activities || []).find(isCallLike);
 export function missedInARow(l: any) { let n = 0; for (const a of (l.activities || [])) { if (a.type !== 'call') continue; if (a.outcome === 'no_answer') n++; else break; } return n; }
 export function leadToCall(l: any) {
@@ -155,10 +155,10 @@ export function changeLead(id: string, me: any, fn: (l: any, h: { act: (a: any) 
   });
 }
 
-export type Flow = { step: string; when: string; note: string; reason?: string; owner?: string; kind?: string; duration?: number; location?: string; scope?: string[]; req?: any; label?: string; fromCall?: boolean };
+export type Flow = { step: string; when: string; note: string; reason?: string; owner?: string; kind?: string; duration?: number; location?: string; scope?: string[]; req?: any; label?: string; fromCall?: boolean; estId?: string; amount?: any; sentDate?: string };
 
 /** Save a finished call-flow step. Same results as saveLeadFlow() in the studio app. Returns a message, or '' if not saved. */
-export function saveFlow(id: string, me: any, staffEmails: string[], f: Flow, extra: { meetingId?: string } = {}): { msg: string; meeting?: any; lead?: any } {
+export function saveFlow(id: string, me: any, staffEmails: string[], f: Flow, extra: { meetingId?: string; boqs?: any } = {}): { msg: string; meeting?: any; lead?: any } {
   let msg = 'Saved'; let meeting: any = null; let lead: any = null;
   const ok = changeLead(id, me, (l, h) => {
     normalizeLead(l);
@@ -211,6 +211,29 @@ export function saveFlow(id: string, me: any, staffEmails: string[], f: Flow, ex
       h.act({ type: 'meeting', outcome: isNew ? 'scheduled' : 'rescheduled', kind, start: when, note, meetingId: m.id });
       l.stage = 'Meeting Scheduled'; h.next(l, 'meeting', when, kind);
       msg = `${kind} booked for ${whenLabel(when).text}`; meeting = { ...m };
+    } else if (f.step === 'meet_done') {
+      const m = l.meetings.find((x: any) => x.id === extra.meetingId);
+      if (m) m.status = 'done';
+      h.act({ type: 'meeting', outcome: 'done', kind: m ? m.kind : 'Meeting', note, meetingId: extra.meetingId });
+      l.stage = 'Meeting Done';
+      h.next(l, 'estimate_due', when, 'Send estimate');
+      msg = `Meeting done — send estimate ${whenLabel(when).text}`;
+    } else if (f.step === 'meet_noshow' || f.step === 'meet_cancel') {
+      const m = l.meetings.find((x: any) => x.id === extra.meetingId);
+      const outcome = f.step === 'meet_noshow' ? 'no_show' : 'cancelled';
+      if (m) m.status = outcome;
+      h.act({ type: 'meeting', outcome, kind: m ? m.kind : 'Meeting', note, meetingId: extra.meetingId });
+      l.stage = 'Interested';
+      h.next(l, 'callback', when, outcome === 'no_show' ? 'Call — missed meeting' : 'Call to re-book meeting');
+      msg = `Call ${l.name} ${whenLabel(when).text}`;
+    } else if (f.step === 'estimate') {
+      const amount = Number(f.amount || 0); const sentDate = f.sentDate || new Date().toISOString().split('T')[0];
+      const b = f.estId && (extra.boqs || {})[f.estId];
+      l.estimate = { estId: f.estId || '', estNo: b ? b.estimateNo : '', amount, sentDate, by: me.email };
+      h.act({ type: 'estimate', amount, estNo: b ? b.estimateNo : '', note, nextAt: when });
+      l.stage = 'Estimate Sent';
+      h.next(l, 'estimate_followup', when, 'Follow up on estimate');
+      msg = `Estimate recorded — follow up ${whenLabel(when).text}`;
     } else if (f.step === 'edit_next') {
       const label = (f.label || '').trim() || 'Follow up'; const owner = f.owner || l.ownerEmail; const old = l.next || {};
       const type = label === old.label && old.type ? old.type : /estimate/i.test(label) ? 'estimate_followup' : /^call/i.test(label) ? 'call' : 'followup';
@@ -320,4 +343,43 @@ export function leadOrigin(state: any, l: any): { text: string; tone: string; ti
   if (l.source === 'Meta Ads') return { text: 'Meta', tone: 'fb' };
   if (l.importBatch) { const sp = leadSheetPage(state, l); return { text: l.importBatch + (sp && sp.tab ? ` · ${sp.tab}` : ''), tone: 'list', title: sp ? 'Google Sheet: ' + sheetPageLabel(sp) : 'Uploaded list' }; }
   return null;
+}
+
+// ---------- Calls & discussions: add with any date, edit / delete history, call log (as the studio app) ----------
+export const DISC_CHANNELS = ['Call', 'WhatsApp', 'Meeting', 'Site visit', 'Office visit', 'Email', 'Other'];
+export const EDITABLE_ACTIVITY = ['call', 'discussion', 'followup', 'whatsapp', 'estimate', 'meeting', 'requirements'];
+export const CALL_OUTCOMES = ['no_answer', 'callback', 'interested', 'not_interested', 'considering', 'negotiating', 'ready', 'spoke'];
+export const dayKey = (iso: string) => { const d = new Date(iso); return isNaN(+d) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export const dayTitle = (iso: string) => { const d = new Date(iso); if (isNaN(+d)) return ''; const k = dayKey(iso); const t = dayKey(new Date().toISOString()); const y = dayKey(new Date(Date.now() - 86400000).toISOString()); return (k === t ? 'Today · ' : k === y ? 'Yesterday · ' : '') + d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); };
+/** Who made a call / discussion: a staff member, or someone outside the team (byName). */
+export const isOutsideCaller = (a: any) => Boolean(a && a.byName && !a.by);
+export const callerName = (staff: any[], a: any) => { if (!a) return ''; if (isOutsideCaller(a)) return a.byName; const s2 = (staff || []).find(x => x.email === a.by); return s2 ? s2.name : (a.by || 'Someone'); };
+export type Caller = { by: string; byName: string };
+
+export function addDiscussion(id: string, me: any, d: { at: Date; channel: string; outcome: string; note: string; who: Caller }) {
+  return saveStudio(data => {
+    const l = (data.leads || []).find((x: any) => x.id === id); if (!l) return false;
+    normalizeLead(l);
+    l.activities.push({ id: uid('a'), type: 'discussion', channel: d.channel, outcome: d.channel === 'Call' ? d.outcome : '', note: d.note, at: d.at.toISOString(), by: d.who.by, byName: d.who.byName, addedBy: data.activeStaffEmail || me.email, addedAt: new Date().toISOString() });
+    l.activities.sort((a: any, b: any) => String(b.at).localeCompare(String(a.at)));
+    l.lastActivityAt = l.activities[0].at;
+  });
+}
+export function editActivity(id: string, me: any, actId: string, e: { note: string; outcome?: string; who: Caller }) {
+  return saveStudio(data => {
+    const l = (data.leads || []).find((x: any) => x.id === id); if (!l) return false;
+    const a = (l.activities || []).find((x: any) => x.id === actId); if (!a) return false;
+    a.note = e.note;
+    if (a.type === 'call' && e.outcome) a.outcome = e.outcome;
+    a.by = e.who.by; if (e.who.byName) a.byName = e.who.byName; else delete a.byName;
+    a.editedBy = data.activeStaffEmail || me.email; a.editedAt = new Date().toISOString();
+  });
+}
+export function deleteActivity(id: string, actId: string) {
+  return saveStudio(data => {
+    const l = (data.leads || []).find((x: any) => x.id === id); if (!l) return false;
+    const before = (l.activities || []).length;
+    l.activities = (l.activities || []).filter((x: any) => x.id !== actId);
+    if (l.activities.length === before) return false;
+  });
 }

@@ -3,9 +3,7 @@
 // published with the admin's GitHub key; state.portfolio is the local copy. Same as the studio app (index.html, "Our work").
 import { saveStudio, toast } from './save';
 import { compressImageFile } from './selections';
-import { firstNameOf, whatsappLink } from './clients';
 import { isTeamManager } from './access';
-import { formatINR } from './home';
 
 export const PF_CATS = ['Living room', 'Kitchen', 'Bedroom', 'Wardrobe', 'Kids room', 'Dining', 'TV unit', 'Pooja unit', 'Bathroom', 'False ceiling', 'Balcony', 'Office', 'Commercial', '3D design'];
 export const PF_DEFAULT_STUDIO: Record<string, string> = { name: 'Interior Dezign Studio', tagline: 'Homes and workspaces designed and built end-to-end in Pune.', phone: '+91 80939 35151', whatsapp: '918093935151', instagram: '', address: 'Baner, Pune', email: 'interiordezignstudio@gmail.com', facebook: '', behance: '' };
@@ -137,24 +135,3 @@ export async function connectKey(key: string) {
 }
 export function disconnectKey() { try { localStorage.removeItem(GH_TOKEN_KEY); } catch { /* ignore */ } }
 
-/** The "Our past work" WhatsApp message for a lead (saved message wa_work, filled like the studio app does). */
-const WA_WORK = 'Hi {first_name}, here are photos and videos of homes we have designed and built:\n{work_link}\nHappy to show you more at our studio or on a call.\n– {staff}, {studio}';
-export function leadWorkText(state: any, lead: any, me: any) {
-  const own = Array.isArray(state.waTemplates) ? state.waTemplates.find((t: any) => t.id === 'wa_work') : null;
-  const prof = state.studioProfile || {};
-  const meetings = lead.meetings || [];
-  const upcoming = meetings.filter((m: any) => m.status === 'scheduled').sort((a: any, b: any) => String(a.start).localeCompare(String(b.start)));
-  const m = upcoming[0] || meetings[0]; const mt = m && m.start ? new Date(m.start) : null;
-  const req = lead.requirements || {};
-  const vals: Record<string, string> = {
-    '{first_name}': firstNameOf(lead.name), '{name}': lead.name || '', '{staff}': me ? firstNameOf(me.name) : '', '{studio}': prof.name || 'our studio', '{studio_address}': prof.address || '',
-    '{area}': req.area || lead.location || '', '{property}': req.propertyType || lead.property || 'home',
-    '{meeting_type}': m ? String(m.kind || '').toLowerCase() : '', '{meeting_time}': mt && !isNaN(+mt) ? mt.toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '',
-    '{meeting_place}': m ? (m.meetLink || m.location || (m.kind === 'Office meeting' ? prof.address : '') || '') : '',
-    '{estimate_amount}': lead.estimate && lead.estimate.amount ? formatINR(lead.estimate.amount) : '', '{possession}': lead.possession ? String(lead.possession).toLowerCase() : '',
-    '{amount}': '', '{pay_date}': '', '{pay_mode}': '', '{work}': '', '{project}': '', '{ref}': '', '{designer}': '', '{site_person}': '', '{site_address}': '', '{work_link}': workLink(),
-  };
-  const blanks: Record<string, string> = { '{possession}': '[possession]', '{meeting_type}': 'meeting', '{meeting_time}': '[day & time]', '{meeting_place}': '[place]', '{estimate_amount}': '[amount]', '{area}': '[area]', '{amount}': '[amount]', '{pay_date}': '[date]', '{work}': '[work]', '{project}': '[project]', '{first_name}': '', '{name}': '' };
-  return String(own ? own.body : WA_WORK).replace(/\{[a-z_]+\}/g, k => (k in vals ? (vals[k] || (k in blanks ? blanks[k] : '')) : k)).replace(/Hi ,/g, 'Hi,').replace(/Namaste ,/g, 'Namaste,');
-}
-export const leadWaLink = (state: any, lead: any, me: any) => whatsappLink(lead.phone) + '?text=' + encodeURIComponent(leadWorkText(state, lead, me));

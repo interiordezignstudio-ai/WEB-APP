@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from 'react';
+import WaSend from './WaSend';
 import Dialog from './ui/Dialog';
 import { scoped } from './lib/access';
 import { toast } from './lib/save';
-import { PF_CATS, amAdmin, catOptions, catsInUse, connectKey, disconnectKey, ghToken, leadWaLink, moveFirst, pfCanEdit, pfData, pfId, pfImage, pfImg, pfPreview, pfPublish, pfRefresh, pfVideo, projects, refLink, tierCfg, workLink } from './lib/portfolio';
+import { PF_CATS, amAdmin, catOptions, catsInUse, connectKey, disconnectKey, ghToken, moveFirst, pfCanEdit, pfData, pfId, pfImage, pfImg, pfPreview, pfPublish, pfRefresh, pfVideo, projects, refLink, tierCfg, workLink } from './lib/portfolio';
 
 let refreshed = false;
 type Draft = { project: string; category: string; title: string; photos: { full: any; thumb: any }[] };
@@ -27,6 +28,7 @@ export default function Portfolio({ state, staff }: { state: any; staff: any }) 
   const [draft, setDraft] = useState<Draft>({ project: '', category: 'Living room', title: '', photos: [] });
   const [video, setVideo] = useState('');
   const [leadId, setLeadId] = useState('');
+  const [waLead, setWaLead] = useState<string | null>(null);
   const [edit, setEdit] = useState<any>(null);
   const [setup, setSetup] = useState(false);
   const [key, setKey] = useState('');
@@ -124,8 +126,9 @@ export default function Portfolio({ state, staff }: { state: any; staff: any }) 
         </div>
         {leads.length > 0 && <div className="pf-lead">
           <select className="inp grow" aria-label="Lead" value={leadId} onChange={e => setLeadId(e.target.value)}><option value="">Send to a lead…</option>{leads.map((l: any) => <option key={l.id} value={l.id}>{l.name}{l.location ? ' · ' + l.location : ''}</option>)}</select>
-          <button type="button" className="btn sm" onClick={() => { const l = leads.find((x: any) => x.id === leadId); if (!l) { toast('Choose a lead first'); return; } window.open(leadWaLink(state, l, staff), '_blank', 'noopener'); }}>Send on WhatsApp</button>
+          <button type="button" className="btn sm" onClick={() => { const l = leads.find((x: any) => x.id === leadId); if (!l) { toast('Choose a lead first'); return; } setWaLead(l.id); }}>Send on WhatsApp</button>
         </div>}
+        {waLead && <WaSend state={state} staff={staff} ctx={{ kind: 'lead', id: waLead }} tplId="wa_work" close={() => setWaLead(null)} />}
         <p className="mc-note">Leads open it without signing in. When pasted in WhatsApp it shows your logo as a preview. Also in every lead’s WhatsApp messages as “Our past work”.</p>
       </section>
 

@@ -7,8 +7,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { engine } from './studio';
 import { saveStudio, uid } from './save';
-import { getDateOffset, joinPlace, normPossession, normProperty } from './leads';
-import { cloudEnabled, googleToken, gApi } from './cloud';
+import { getDateOffset, joinPlace, normPossession, normProperty, normalizeLead } from './leads';
+import { askSheetsAccess, cloudEnabled, googleToken, gApi, relayOn, setSheetsRead } from './cloud';
+import { markLeadsNotified } from './alerts';
 
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
 const META_SHEET_TAB = 'Leads';
@@ -167,7 +168,7 @@ function defaultLeadOwner(state: any, me: any) {
   return (sales || staff[0] || {}).email || state.activeStaffEmail || (me && me.email);
 }
 
-function buildImportLeads(state: any, me: any, job: any) {
+export function buildImportLeads(state: any, me: any, job: any) {
   const { idx, headers } = resolveMetaColumns(job.header, job.mapping);
   const known = new Set(Object.values(idx).filter(i => i >= 0));
   const bCols = budgetColumns(headers, idx, false);
@@ -372,4 +373,175 @@ export async function checkLeadSheets(me: any, onNew: (leads: any[], origin: 'me
       } catch { /* the studio app shows the problem in its Leads settings */ }
     }
   } finally { busy = false; }
+}
+
+// ---------- Import leads from Excel / CSV / Google Sheet (Leads → Import) — as the studio app ----------
+export const META_MAP_FIELDS: [string, string][] = [
+  ['name', 'Name'], ['phone', 'Phone'], ['email', 'Email'], ['city', 'City'], ['area', 'Area / locality'],
+  ['propertyType', 'Property type'], ['property', 'Property size (BHK)'], ['budget', 'Budget'], ['possession', 'Possession status'], ['startPlan', 'Planning to start interiors'], ['notes', 'Message / notes'], ['id', 'Lead ID'], ['created', 'Date'],
+];
+export type ImportJob = { fileName: string; sheets: Record<string, any[][]>; sheet: string; header: string[]; rows: string[][]; mapping: Record<string, string>; source: string; batch: string; owner: string; followup: string; sheetId?: string; keepLinked?: boolean; isGoogleSheet?: boolean };
+
+export function parseCsvText(text: string) {
+  const rows: string[][] = [];
+  let row: string[] = [], cell = '', q = false;
+  const t = String(text || '').replace(/^﻿/, '');
+  const delim = (t.split('\n')[0].match(/\t/g) || []).length > (t.split('\n')[0].match(/,/g) || []).length ? '\t' : ',';
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (q) {
+      if (ch === '"' && t[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') q = false;
+      else cell += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === delim) { row.push(cell); cell = ''; }
+    else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (ch !== '\r') cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+export function prepareImportSheet(job: ImportJob, sheetName: string) {
+  const raw = (job.sheets[sheetName] || []).map(r => r.map(cleanCell));
+  const nonEmpty = raw.filter(r => r.some(c => c));
+  const h = findHeaderRow(nonEmpty);
+  job.sheet = sheetName;
+  job.header = (nonEmpty[h] || []).map((c, i) => c || `Column ${i + 1}`);
+  job.rows = nonEmpty.slice(h + 1);
+  const guess = resolveMetaColumns(job.header, null).idx;
+  job.mapping = {};
+  META_MAP_FIELDS.forEach(([k]) => { job.mapping[k] = guess[k] >= 0 ? job.header[guess[k]] : ''; });
+}
+export function newImportJob(state: any, me: any, fileName: string, sheets: Record<string, any[][]>): ImportJob {
+  const job: ImportJob = { fileName, sheets, sheet: '', header: [], rows: [], mapping: {}, source: 'Purchased leads', batch: String(fileName || '').replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim(), owner: defaultLeadOwner(state, me), followup: getDateOffset(0) };
+  const first = Object.keys(sheets).find(n => (sheets[n] || []).some(r => r.some(c => String(c).trim()))) || Object.keys(sheets)[0];
+  prepareImportSheet(job, first);
+  return job;
+}
+
+const XLSX_SOURCES = ['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'];
+export function loadXlsxLib(): Promise<boolean> {
+  const w = window as any;
+  if (w.XLSX) return Promise.resolve(true);
+  return new Promise(resolve => {
+    let i = 0;
+    (function next() {
+      if (w.XLSX) return resolve(true);
+      if (i >= XLSX_SOURCES.length) return resolve(false);
+      const sc = document.createElement('script'); sc.src = XLSX_SOURCES[i++];
+      sc.onload = () => (w.XLSX ? resolve(true) : next());
+      sc.onerror = () => { sc.remove(); next(); };
+      document.head.appendChild(sc);
+    })();
+  });
+}
+/** Read an Excel or CSV file into { sheet name: rows }. */
+export async function readSheetsFromFile(file: File): Promise<Record<string, any[][]>> {
+  if (/\.(csv|tsv|txt)$/i.test(file.name)) return { [file.name.replace(/\.[^.]+$/, '')]: parseCsvText(await file.text()) };
+  if (!(await loadXlsxLib())) throw new Error('Could not load the Excel reader — check your internet, or save the file as CSV and upload that');
+  const X = (window as any).XLSX;
+  const wb = X.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+  const sheets: Record<string, any[][]> = {};
+  wb.SheetNames.forEach((n: string) => { sheets[n] = X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '', blankrows: false }); });
+  return sheets;
+}
+export function parseSheetId(link: string) {
+  const v = String(link || '').trim();
+  const m = v.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]{20,})/) || v.match(/^([a-zA-Z0-9_-]{25,})$/);
+  return m ? m[1] : '';
+}
+/** Pasting a sheet link works where the studio app offers it: this device is connected to Drive with Google. */
+export const sheetLinkOn = () => cloudEnabled() && !relayOn() && Boolean(googleToken());
+export async function readSheetLink(id: string): Promise<{ title: string; sheets: Record<string, any[][]> }> {
+  await askSheetsAccess();
+  const info = await gApi(`${SHEETS}/${id}?fields=properties.title,sheets.properties.title`);
+  const sheets: Record<string, any[][]> = {};
+  for (const sh of (info.sheets || [])) {
+    const t = sh.properties.title;
+    const v = await gApi(`${SHEETS}/${id}/values/${metaSheetRange(t)}`);
+    sheets[t] = (v && v.values) || [];
+  }
+  return { title: (info.properties && info.properties.title) || 'Google Sheet', sheets };
+}
+export function existingBatchCount(state: any, name: string) { const n = String(name || '').trim(); return n ? (state.leads || []).filter((l: any) => l.importBatch === n).length : 0; }
+
+const feedKeysOf = (header: string[], rows: string[][], mapping: any) => { const { idx } = resolveMetaColumns(header, mapping); return rows.map(r => feedRowKey(rowGet(idx, r))).filter(Boolean); };
+/** Save the import (and the linked sheet). Returns the toast text, or '' when nothing was saved. */
+export function confirmImport(me: any, job: ImportJob): { msg: string; batch: string } {
+  let msg = '', batch = '', notify: string[] = [];
+  saveStudio(data => {
+    const res = buildImportLeads(data, me, job);
+    let feed: any = null;
+    if (job.sheetId && job.keepLinked) {
+      feed = { id: uid('lf'), sheetId: job.sheetId, tab: job.sheet, title: job.fileName, mapping: Object.assign({}, job.mapping), source: job.source || 'Purchased leads', batch: String(job.batch).trim(), owner: job.owner || defaultLeadOwner(data, me), active: true, addedAt: new Date().toISOString(), by: data.activeStaffEmail || me.email };
+      feed.keys = feedKeysOf(job.header, job.rows, feed.mapping);
+      res.leads.forEach(l => { l.id = feedLeadId(feed, feedKeyOfLead(l)); l.feedId = feed.id; });
+      data.leadFeeds = (data.leadFeeds || []).concat([feed]);
+      setSheetsRead();
+    }
+    if (!res.leads.length) {
+      if (!feed) return false;
+      msg = `Sheet linked — new rows in “${feed.title}” will come into Leads by themselves`; return;
+    }
+    notify = res.leads.map(l => l.id);
+    res.leads.forEach(l => normalizeLead(l)); // the studio app fills these in as soon as it shows the new leads
+    data.leads = res.leads.concat(data.leads || []);
+    batch = res.leads[0].importBatch;
+    data.leadSourceFilter = `batch:${batch}`;
+    msg = `${res.leads.length} lead${res.leads.length === 1 ? '' : 's'} imported into “${batch}”${res.dupes ? ` · ${res.dupes} duplicate${res.dupes === 1 ? '' : 's'} skipped` : ''}${feed ? ' · sheet linked for new rows' : ''}`;
+  });
+  if (notify.length) markLeadsNotified(notify);
+  return { msg, batch };
+}
+
+const LEAD_TEMPLATE_HEAD = ['Name', 'Mobile Number', 'Email', 'Location', 'Full Address', 'Property Size', 'Budget (Lakhs)', 'Possession Status', 'Notes', 'Lead Date'];
+const LEAD_TEMPLATE_EXAMPLES = [
+  ['Rahul Patil', '9876543210', 'rahul.patil@gmail.com', 'Baner', 'B-402, Sai Heights, Baner, Pune 411045', '3BHK', 15, 'Ready', 'Wants modular kitchen and wardrobes', '19-11-2026'],
+  ['Sneha Kulkarni', '+91 98220 11223', '', 'Wakad', '', '2BHK', '8-10', '3 months', 'Call after 6 pm', '19-11-2026'],
+  ['Amit Shah', '9765012345', 'amit.shah@yahoo.com', 'Kharadi', 'Flat 1203, EON Homes, Kharadi', 'Villa', '45 L', 'Under construction', 'Full home interiors', '20-11-2026'],
+];
+/** The same Excel template as the studio app (a CSV when the Excel library can't load). Returns the toast text. */
+export async function downloadLeadTemplate(): Promise<string> {
+  if (!(await loadXlsxLib())) {
+    const csv = [LEAD_TEMPLATE_HEAD, ...LEAD_TEMPLATE_EXAMPLES].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'Lead_Import_Template.csv'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    return 'Downloaded a CSV template (delete the 3 sample rows before filling)';
+  }
+  const X = (window as any).XLSX;
+  const widths = [22, 18, 26, 16, 38, 15, 15, 24, 34, 13].map(w => ({ wch: w }));
+  const leads = X.utils.aoa_to_sheet([LEAD_TEMPLATE_HEAD]);
+  for (let r = 1; r <= 1000; r++) leads[X.utils.encode_cell({ r, c: 1 })] = { t: 's', v: '', z: '@' };
+  leads['!ref'] = 'A1:J1001';
+  leads['!cols'] = widths;
+  const example = X.utils.aoa_to_sheet([LEAD_TEMPLATE_HEAD, ...LEAD_TEMPLATE_EXAMPLES]);
+  example['!cols'] = widths;
+  const how = X.utils.aoa_to_sheet([
+    ['How to use'],
+    ['1. Fill your leads in the "Leads" sheet — one lead per row, starting on row 2. Keep the headings in row 1 as they are.'],
+    ['2. Name and Mobile Number are required. All other columns are optional.'],
+    ['3. In the app: Leads → Import leads → upload this file → give the list a name (e.g. "99acres Nov 2026").'],
+    ['4. Numbers already in the app are skipped, so uploading the same list twice will not create duplicates.'],
+    [],
+    ['Column', 'Required?', 'What to enter', 'Example'],
+    ['Name', 'Yes', 'Full name of the person', 'Rahul Patil'],
+    ['Mobile Number', 'Yes', '10-digit mobile. +91, spaces or dashes are fine.', '9876543210'],
+    ['Email', 'No', 'Email address', 'rahul.patil@gmail.com'],
+    ['Area', 'No', 'Locality / area — shown on the lead card', 'Baner'],
+    ['Full Address', 'No', 'Complete site address — saved in the lead notes', 'B-402, Sai Heights, Baner, Pune 411045'],
+    ['Property Type', 'No', '1BHK, 2BHK, 2.5BHK, 3BHK, 4BHK, Villa, Commercial…', '3BHK'],
+    ['Budget (Lakhs)', 'No', 'Budget in lakhs: 15, 8-10, 15 L, 1.2 Cr', '15'],
+    ['Notes', 'No', 'Requirement or remarks', 'Wants modular kitchen'],
+    ['Lead Date', 'No', 'Date the lead was received — saved in the notes', '19-11-2026'],
+    [],
+    ['Tip: extra columns of your own (e.g. "Vendor", "Possession") are saved in each lead\'s notes.'],
+  ]);
+  how['!cols'] = [18, 11, 58, 40].map(w => ({ wch: w }));
+  const wb = X.utils.book_new();
+  X.utils.book_append_sheet(wb, leads, 'Leads');
+  X.utils.book_append_sheet(wb, example, 'Example');
+  X.utils.book_append_sheet(wb, how, 'How to fill');
+  X.writeFile(wb, 'Lead_Import_Template.xlsx');
+  return 'Template downloaded — fill the "Leads" sheet and upload it here';
 }

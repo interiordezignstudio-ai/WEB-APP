@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Icon } from './icons';
+import InstallCard from './InstallCard';
 import { formatLakhs, homeModel, type Due } from './lib/home';
 import { setDone } from './lib/tasks';
 
@@ -15,6 +16,7 @@ export default function Home({ state, staff, go }: { state: any; staff: any; go:
     <div className="wrap">
       <h1 className="ttl">{m.greet}, {m.firstName}</h1>
       <p className="pmut">{m.summary}</p>
+      <InstallCard />
 
       <div className="kpis">
         {m.tiles.map((t, i) => (

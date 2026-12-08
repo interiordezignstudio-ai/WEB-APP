@@ -11,7 +11,7 @@ export default function Team({ state, staff }: { state: any; staff: any }) {
   const [selId, setSelId] = useState<string>(() => staff.id);
   const sel = team.find(x => x.id === selId) || team.find(x => x.id === staff.id) || team[0];
   const [add, setAdd] = useState({ name: '', email: '', role: 'Interior Designer' });
-  const [edit, setEdit] = useState<{ name: string; email: string; username: string } | null>(null);
+  const [edit, setEdit] = useState<{ name: string; email: string; username: string; pw?: string } | null>(null);
   const [pw, setPw] = useState(false);
   const ps = presets(state);
   const pick = (id: string) => { setSelId(id); setEdit(null); if (window.innerWidth < 900) setTimeout(() => document.querySelector('.tm-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); };
@@ -48,10 +48,11 @@ export default function Team({ state, staff }: { state: any; staff: any }) {
         </section>
         {sel && pm && <section className="card tm-detail">
           <div className="tm-head">
-            {edit ? <form className="tm-edit" autoComplete="off" onSubmit={e => { e.preventDefault(); const err = editMember(state, staff, sel.id, edit.name, edit.email, edit.username); if (err) { toast(err); return; } setEdit(null); }}>
+            {edit ? <form className="tm-edit" autoComplete="off" onSubmit={async e => { e.preventDefault(); const err = await editMember(state, staff, sel.id, edit.name, edit.email, edit.username, edit.pw || ''); if (err) { toast(err); return; } setEdit(null); }}>
               <input className="inp" required aria-label="Full name" placeholder="Full name" value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} />
               <input className="inp" type="email" required aria-label="Email" placeholder="Email" value={edit.email} onChange={e => setEdit({ ...edit, email: e.target.value })} />
               <input className="inp" required aria-label="Username" placeholder="Username" autoCapitalize="off" autoCorrect="off" spellCheck={false} title="Sign-in name: letters, numbers, dot, dash" value={edit.username} onChange={e => setEdit({ ...edit, username: e.target.value })} />
+              {isMe && hasPw(sel) && edit.email.trim().toLowerCase() !== String(sel.email).toLowerCase() && <input className="inp" type="password" autoComplete="current-password" aria-label="Your current password" placeholder="Your current password (to keep it with the new email)" value={edit.pw || ''} onChange={e => setEdit({ ...edit, pw: e.target.value })} />}
               <span className="tm-btns"><button type="submit" className="btn sm pri">Save</button><button type="button" className="btn sm" onClick={() => setEdit(null)}>Cancel</button></span>
             </form> : <div className="tm-who">
               <h2>{sel.name}{canManage && <button type="button" className="linkbtn" onClick={() => setEdit({ name: sel.name, email: sel.email, username: staffUser(state, sel) })}>Edit name &amp; email</button>}</h2>

@@ -97,6 +97,16 @@ async function getToken(interactive: boolean): Promise<string | null> {
     } catch (e) { reject(e); }
   });
 }
+/** Ask Google for access to read Google Sheets too (leads import), as the studio app does. */
+export async function askSheetsAccess() { if (!cloudCfg().sheetsRead) patchCfg({ sheetsRead: true }); await getToken(true); }
+export const sheetsRead = () => Boolean(cloudCfg().sheetsRead);
+export function setSheetsRead() { if (!cloudCfg().sheetsRead) patchCfg({ sheetsRead: true }); }
+/** Forgotten admin password: sign in with Google and return that account's email (as the studio app does). */
+export async function googleAccountEmail(): Promise<string> {
+  await getToken(true);
+  const r = await gApi(`${DRIVE}/about?fields=user(emailAddress)`);
+  return String((r && r.user && r.user.emailAddress) || '').toLowerCase();
+}
 function dropToken() { try { localStorage.removeItem(E().CLOUD_TOKEN_KEY); sessionStorage.removeItem(E().CLOUD_TOKEN_KEY); } catch { /* ignore */ } }
 
 export async function gApi(url: string, opts: RequestInit = {}) {
@@ -289,4 +299,14 @@ export function startCloud() {
     if (Date.now() - lastSync >= POLL_MS - 1000) { if (relayOn() || signedIn()) cloudSync(); else if (status !== 'signin') setStatus('signin'); }
   }, POLL_MS);
   window.addEventListener('storage', ev => { if (ev.key === E().CLOUD_CFG_KEY || ev.key === E().CLOUD_TOKEN_KEY) { if (!cloudEnabled()) setStatus('off'); else if (status === 'off' || status === 'signin') initial(); } });
+}
+
+/** Put a file in the studio's Google Drive folder (as the studio app's lead-file upload). */
+export async function uploadToDrive(name: string, file: Blob): Promise<{ id: string; webViewLink?: string }> {
+  if (!(await getToken(false))) await getToken(true);
+  const folder = await ensureFolder();
+  const fd = new FormData();
+  fd.append('metadata', new Blob([JSON.stringify({ name, parents: [folder] })], { type: 'application/json' }));
+  fd.append('file', file);
+  return gApi(`${DRIVE_UP}/files?uploadType=multipart&fields=id,webViewLink,mimeType,size`, { method: 'POST', body: fd });
 }

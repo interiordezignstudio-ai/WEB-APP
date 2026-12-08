@@ -4,14 +4,16 @@ import Dialog from './ui/Dialog';
 import { Icon } from './icons';
 import { staffPerms } from './lib/access';
 import { formatINR, formatLakhs } from './lib/home';
-import { clientFinance, openClientHint, whatsappLink } from './lib/clients';
-import { OUT_CATS, VENDOR_TYPES, deletePayment, draftFrom, moneyList, moneySum, moneyTitle, newDraft, partyName, type PayDraft } from './lib/payments';
+import { clientFinance, openClientHint } from './lib/clients';
+import WaSend from './WaSend';
+import { OUT_CATS, VENDOR_TYPES, deletePayment, draftFrom, moneyList, moneySum, moneyTitle, newDraft, leadTokenDraft, partyName, type PayDraft } from './lib/payments';
 import {
-  PERIODS, type VendorDraft, clientReceived, deleteVendor, downloadCsv, inRange, markPayWaSent, payDirIsIn, payDirMatch, payMatchesVendorCat, payPeriodRange,
-  paySearchText, payWaTarget, payWaText, saveVendor, toCollectOf, tradeNames, vendorBillsDue, vendorDraft, vendorPoDue, wonNotOnboarded,
+  PERIODS, type VendorDraft, clientReceived, deleteVendor, downloadCsv, inRange, payDirIsIn, payDirMatch, payMatchesVendorCat, payPeriodRange,
+  paySearchText, payWaTarget, saveVendor, toCollectOf, tradeNames, vendorBillsDue, vendorDraft, vendorPoDue, wonNotOnboarded,
 } from './lib/paymain';
 import { fmtDay } from './lib/site';
 import { toast } from './lib/save';
+import { convertLead } from './lib/onboard';
 import { PayForm } from './ClientPayments';
 
 const CLASSIC = '../?classic=1';
@@ -52,7 +54,7 @@ export default function Payments({ state, staff, go }: { state: any; staff: any;
       {won.length > 0 && <section className="card won">
         <h3>Won leads to onboard <span className="count">{won.length}</span></h3>
         <p className="pmut0">These leads are marked won but are not in Onboarded Clients yet.</p>
-        {won.map((l: any) => <div className="won-r" key={l.id}><div className="rt"><b>{l.name}</b><small>{[l.property, l.location, l.budget ? formatLakhs(l.budget) : '', l.phone].filter(Boolean).join(' · ')}</small></div><a className="btn sm" href={CLASSIC}>Onboard in studio app <Icon name="out" size={14} /></a></div>)}
+        {won.map((l: any) => <div className="won-r" key={l.id}><div className="rt"><b>{l.name}</b><small>{[l.property, l.location, l.budget ? formatLakhs(l.budget) : '', l.phone].filter(Boolean).join(' · ')}</small></div><button type="button" className="btn sm pri" onClick={() => setForm({ id: null, d: leadTokenDraft(state, l.id) })}>Record token &amp; onboard</button><button type="button" className="btn sm" onClick={() => { const id = convertLead(l.id, staff, 'client'); if (id) { openClientHint(id, 'overview'); go('clients'); toast(`${l.name} moved to Onboarded Clients`); } }}>Move to clients</button></div>)}
       </section>}
 
       <div className="kpis">
@@ -84,6 +86,7 @@ function PayRow({ state, staff, m, edit, project, setForm }: { state: any; staff
   const c = clients(state).find((x: any) => x.id === m.clientId);
   const meta = [fmtDay(m.date), project ? (c ? c.name : m.dir === 'out' ? 'Office / general' : '') : '', m.dir === 'in' ? '' : m.category, m.mode, m.ref ? 'Ref ' + m.ref : '', m.auto ? 'from bill' : ''].filter(Boolean).join(' · ');
   const to = payWaTarget(state, m);
+  const [wa, setWa] = useState(false);
   return (
     <div className="pay-row">
       <span className={'pay-ico ' + m.dir} aria-hidden="true">{m.dir === 'in' ? '↓' : '↑'}</span>
@@ -94,7 +97,8 @@ function PayRow({ state, staff, m, edit, project, setForm }: { state: any; staff
       </div>
       <b className={'amt ' + m.dir}>{m.dir === 'in' ? '+' : '−'}{formatINR(m.amount)}</b>
       <span className="acts">
-        {to && <a className="btn sm" href={whatsappLink(to.phone) + '?text=' + encodeURIComponent(payWaText(state, m, staff))} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${to.name} about this payment`} onClick={() => markPayWaSent(m.id)}>WhatsApp</a>}
+        {to && <button type="button" className="btn sm" aria-label={`WhatsApp ${to.name} about this payment`} onClick={() => setWa(true)}>WhatsApp</button>}
+        {wa && to && <WaSend state={state} staff={staff} ctx={{ kind: m.dir === 'in' ? 'client' : 'vendor', id: to.rec.id, payId: m.id }} tplId={m.dir === 'in' ? 'wa_c_received' : 'wa_v_paid'} close={() => setWa(false)} />}
         {edit && <><button type="button" className="btn sm" onClick={() => setForm({ id: m.id, d: draftFrom(m) })}>Edit</button>
           <button type="button" className="btn sm g" aria-label={`Delete payment of ${formatINR(m.amount)}`} title="Delete payment" onClick={() => deletePayment(m.id, staff)}>✕</button></>}
       </span>
@@ -169,6 +173,7 @@ function Vendors({ state, staff, edit, vendors, setForm, setVform, toLedger }: a
   const [q, setQ] = useState('');
   const [t, setT] = useState('');
   const [open, setOpen] = useState<string[]>([]);
+  const [waV, setWaV] = useState<string | null>(null);
   const trades = [...new Set(vendors.map((v: any) => v.trade).filter(Boolean))].sort() as string[];
   const vq = q.trim().toLowerCase();
   const shown = vendors.filter((v: any) => (!vq || [v.name, v.trade, v.type, v.phone, v.work].join(' ').toLowerCase().includes(vq)) && (!t || (t.startsWith('trade:') ? String(v.trade || '').toLowerCase() === t.slice(6).toLowerCase() : v.type === t)));
@@ -194,7 +199,7 @@ function Vendors({ state, staff, edit, vendors, setForm, setVform, toLedger }: a
               {po ? <p className="vdue">Unpaid purchase orders: <b>{formatINR(po)}</b></p> : null}
               <small className="vm">{v.phone ? <><a href={'tel:' + String(v.phone).replace(/[^\d+]/g, '')}>{v.phone}</a> · </> : null}{pays.length ? `last paid ${fmtDay(pays[0].date)}` : 'no payments yet'}{projects.length ? ' · ' + projects.slice(0, 3).join(', ') : ''}</small>
               <div className="acts">
-                {v.phone && <><a className="btn sm" href={'tel:' + String(v.phone).replace(/[^\d+]/g, '')}>Call</a><a className="btn sm" href={whatsappLink(v.phone)} target="_blank" rel="noopener noreferrer">WhatsApp</a></>}
+                {v.phone && <><a className="btn sm" href={'tel:' + String(v.phone).replace(/[^\d+]/g, '')}>Call</a><button type="button" className="btn sm" onClick={() => setWaV(v.id)}>WhatsApp</button></>}
                 {edit && <button type="button" className="btn sm pri" onClick={() => setForm({ id: null, d: { ...newDraft(state, 'out', null), vendorId: v.id, category: v.type === 'Vendor / supplier' ? 'Material' : v.type === 'Contractor' ? 'Contractor' : 'Labour' } })}>+ Pay</button>}
                 {pays.length > 0 && <><button type="button" className="btn sm" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? open.filter(x => x !== v.id) : [...open, v.id])}>{isOpen ? 'Hide' : 'Payments'} ({pays.length})</button>
                   <button type="button" className="btn sm" onClick={() => toLedger(v.id)}>Show in ledger</button></>}
@@ -205,6 +210,7 @@ function Vendors({ state, staff, edit, vendors, setForm, setVform, toLedger }: a
           );
         }) : <section className="card none">{vendors.length ? 'No match.' : <>No vendors or labour yet. Add carpenters, electricians, suppliers… with <b>+ Vendor / labour</b>.</>}</section>}
       </div>
+      {waV && <WaSend state={state} staff={staff} ctx={{ kind: 'vendor', id: waV }} close={() => setWaV(null)} />}
     </>
   );
 }

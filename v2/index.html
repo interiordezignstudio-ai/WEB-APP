@@ -8,6 +8,10 @@
   <meta name="theme-color" content="#1f1f22" />
   <link rel="icon" href="./assets/icon-192-DCK1Eich.png" />
   <link rel="apple-touch-icon" href="./assets/icon-192-DCK1Eich.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Dezign Studio" />
   <script>
     // Paint in the right theme before anything shows. Same setting as the studio app (ids_theme).
     (function () {
@@ -16,6 +20,8 @@
         var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
       } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); }
+      // the studio's own app manifest (added here so the build leaves it where it is)
+      var m = document.createElement('link'); m.rel = 'manifest'; m.href = '../manifest.json'; document.head.appendChild(m);
     })();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -23,8 +29,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <!-- shared data engine: the same storage keys and sync rules as the studio app -->
   <script src="../engine/ids-engine.js"></script>
-  <script type="module" crossorigin src="./assets/index-pD1wYubX.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BxH-6tSN.css">
+  <script type="module" crossorigin src="./assets/index-9kajX861.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Cso-F119.css">
 </head>
 <body>
   <div id="root"></div>

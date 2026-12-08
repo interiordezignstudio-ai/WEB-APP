@@ -1,12 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Main Payments screen — same rules as the studio app's renderPayments / saveVendor / downloadPaymentsCsv.
-import { formatINR } from './home';
 import { saveStudio, toast, uid } from './save';
-import { clientFinance, firstNameOf } from './clients';
+import { clientFinance } from './clients';
 import { isFeePay, moneyList, moneySum, moneyTitle, msTokenOf, partyName, vendorById } from './payments';
 import { sbTotals } from './sitebills';
 import { poTotals, trashArr } from './selections';
-import { fmtDay } from './site';
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const iso = (x: Date) => `${x.getFullYear()}-${pad2(x.getMonth() + 1)}-${pad2(x.getDate())}`;
@@ -72,36 +70,11 @@ export function downloadCsv(state: any, rows: any[], label: string) {
   toast(`Downloaded ${rows.length} payments`);
 }
 
-// ---- payment WhatsApp: the studio's own "Payment received" / "Payment made" message ----
-const DEFAULT_TPL: Record<string, string> = {
-  wa_c_received: 'Hi {first_name}, we have received your payment of {amount} on {pay_date} ({pay_mode}). {ref}\nThank you!\n– {staff}, {studio}',
-  wa_v_paid: 'Namaste {first_name}, we have paid you {amount} on {pay_date} by {pay_mode} for {work} — {project}. {ref}\nPlease check and confirm.\n– {staff}, {studio}',
-};
+// ---- payment WhatsApp: who the payment message goes to ----
 export function payWaTarget(state: any, m: any) {
   if (m.dir === 'in') { const c = (state.clients || []).find((x: any) => x.id === m.clientId); return c && c.phone ? { kind: 'client', rec: c, name: c.name, phone: c.phone } : null; }
   const v = vendorById(state, m.vendorId); return v && v.phone ? { kind: 'vendor', rec: v, name: v.name, phone: v.phone } : null;
 }
-export function payWaText(state: any, m: any, me: any) {
-  const who = payWaTarget(state, m); if (!who) return '';
-  const tplId = m.dir === 'in' ? 'wa_c_received' : 'wa_v_paid';
-  const own = Array.isArray(state.waTemplates) ? state.waTemplates.find((t: any) => t.id === tplId) : null;
-  const body = own ? own.body : DEFAULT_TPL[tplId];
-  const prof = state.studioProfile || {}; const rec = who.rec; const isClient = who.kind === 'client';
-  const proj = m.clientId ? (state.clients || []).find((c: any) => c.id === m.clientId) : (isClient ? rec : null);
-  const vals: Record<string, string> = {
-    '{first_name}': firstNameOf(who.name), '{name}': who.name, '{staff}': me ? firstNameOf(me.name) : '', '{studio}': prof.name || 'our studio', '{studio_address}': prof.address || '',
-    '{area}': isClient ? rec.address || '' : '', '{property}': (isClient ? rec.scope || '' : '') || 'home', '{meeting_type}': '', '{meeting_time}': '', '{meeting_place}': '', '{estimate_amount}': '', '{possession}': '',
-    '{amount}': formatINR(m.amount), '{pay_date}': fmtDay(m.date), '{pay_mode}': m.mode || '', '{work}': m.work || m.kind || '',
-    '{project}': proj ? `${proj.name}${proj.address ? ', ' + String(proj.address).split(',').slice(-2).join(',').trim() : ''}` : '',
-    '{ref}': m.ref ? `Ref: ${m.ref}` : '',
-    '{designer}': isClient && rec.designOwner ? staffName(state, rec.designOwner) : (isClient ? 'our design team' : ''),
-    '{site_person}': isClient && rec.siteOwner ? staffName(state, rec.siteOwner) : (isClient ? 'our site team' : ''),
-    '{site_address}': proj ? proj.address || '' : '', '{work_link}': '',
-  };
-  const blanks: Record<string, string> = { '{possession}': '[possession]', '{meeting_type}': 'meeting', '{meeting_time}': '[day & time]', '{meeting_place}': '[place]', '{estimate_amount}': '[amount]', '{area}': '[area]', '{amount}': '[amount]', '{pay_date}': '[date]', '{work}': '[work]', '{project}': '[project]', '{first_name}': '', '{name}': '' };
-  return String(body || '').replace(/\{[a-z_]+\}/g, k => (k in vals ? (vals[k] || (k in blanks ? blanks[k] : '')) : k)).replace(/Hi ,/g, 'Hi,').replace(/Namaste ,/g, 'Namaste,');
-}
-export function markPayWaSent(id: string) { saveStudio(data => { const m = (data.money || []).find((x: any) => x.id === id); if (!m) return false; m.waSentAt = new Date().toISOString(); }); }
 
 // ---- vendors & labour ----
 export const DEFAULT_TRADES = ['Carpenter', 'Electrician', 'Plumber', 'Painter', 'POP / false ceiling', 'Tiler / mason', 'Fabricator', 'Glass & aluminium', 'Ply & laminate supplier', 'Hardware supplier', 'Modular kitchen vendor', 'Granite / marble', 'Helper', 'Transport'];

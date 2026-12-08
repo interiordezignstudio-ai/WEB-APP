@@ -18,23 +18,23 @@ Legend: [x] done in the new design · [ ] still in the classic app
 - [x] Switch team member, Lock, Sign out; 5 wrong tries → 30 s wait
 - [x] Signed out after idle time / when the app was away, password changed on another device (same rules)
 - [x] The app address opens the new design's sign-in directly
-- [ ] Forgot admin password → verify with Google and set a new one
-- [ ] Set / change a team member's password (Team & roles)
-- [ ] First run on a new device: load the studio from Google Drive / start fresh
-- [ ] Install-as-app card, service worker registration
+- [x] Forgot admin password → verify with Google and set a new one
+- [x] Set / change / remove a team member's password (Team & roles); change your own email (asks your password, keeps you signed in)
+- [x] First run on a new device: same starter studio as the studio app, load the studio from Google Drive, or create the admin password
+- [x] Install-as-app card (iPhone steps, Android install prompt), service worker registration, opens offline
 
 ## 2. Leads
 - [x] List, filters (incl. source: Meta / Instagram / Facebook / uploaded lists), search, To call / Called
 - [x] Call window (all outcomes), book meeting, edit details, new lead
 - [x] Reminders, new-lead pop-up, automatic Meta and linked-sheet imports
-- [ ] Kanban board; select many leads → delete
-- [ ] Import from Excel / CSV / Google Sheet link (with column matching)
-- [ ] Call log screen, history entry edit/delete
-- [ ] WhatsApp saved messages
-- [ ] Meeting outcome (done / no-show / rescheduled / cancelled), estimate step
-- [ ] Site requirements (room-by-room) and its PDF / WhatsApp
-- [ ] Files on a lead
-- [ ] Convert to client / onboard (with estimate)
+- [x] Kanban board (List / Board, move stage); select many leads → delete (with Undo, whole uploaded list)
+- [x] Import from Excel / CSV / Google Sheet link (column matching, tabs, template, keep sheet linked)
+- [x] Call log screen; add a call / discussion with any date (incl. someone outside the team); history entry edit / delete
+- [x] WhatsApp saved messages (send window for leads, clients, vendors, payments; edit / add / reorder / restore the list)
+- [x] Meeting outcome (done / no-show / rescheduled / cancelled), estimate step; "did the meeting happen?" reminder answers in the new design
+- [x] Site requirements (room-by-room) and its PDF / WhatsApp (PDF byte-identical to the studio app’s)
+- [x] Files on a lead (photos, PDFs, plans; Drive upload when connected; photo viewer)
+- [x] Convert to client (lead window, “Ready to book” call step, Payments “Move to clients”) with its 3-option estimate; onboarding card and window (token → welcome email → WhatsApp welcome, save as standard email)
 - [ ] Lead alerts settings (pop-up, sound, phone notifications)
 - [ ] Meta sheet setup, purchased-sheet linking (settings screens)
 
@@ -60,7 +60,7 @@ Legend: [x] done in the new design · [ ] still in the classic app
 - [ ] Delete estimate, final estimate, onboard as client from an estimate
 
 ## 5. Money
-- [x] Payments list, add payment, CSV
+- [x] Payments list, add payment, CSV; after a new payment: onboarding window for a token, else the thank-you / paid WhatsApp
 - [ ] Quick pay (also from a home-screen shortcut, `?quick=pay`)
 - [ ] Payment statement PDF
 - [ ] Salary payments
@@ -71,7 +71,7 @@ Legend: [x] done in the new design · [ ] still in the classic app
 - [x] Team & access, attendance, tasks list
 - [ ] Custom roles editor
 - [ ] Salary slips (PDF)
-- [ ] Task reminders on the phone (iPhone Reminders, Google Tasks), Google Calendar events
+- [ ] Task reminders on the phone (iPhone Reminders, Google Tasks), Google Calendar events (auto-add / update / remove meetings when Calendar is switched on)
 - [ ] Morning summary (and its daily notification)
 - [ ] Linking staff phones with a code (sync helper)
 

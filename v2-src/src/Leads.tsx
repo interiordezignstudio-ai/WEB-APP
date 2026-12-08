@@ -5,18 +5,25 @@ import { scoped, staffPerms } from './lib/access';
 import { formatINR, formatLakhs, whenLabel, type Due } from './lib/home';
 import {
   CALL_TEXT, CLOSED, LEAD_STAGES, MEETING_KINDS, NEXT_PRESETS, NOT_INTERESTED_REASONS, POSSESSION_OPTIONS, PROPERTY_OPTIONS, SCOPE_OPTIONS, SOURCES, STYLE_OPTIONS,
-  activityText, addLead, leadMatchesSource, leadOrigin, sourceOptions, atTime, calendarLink, changeLead, editLeadDetails, getDateOffset, lastCall, leadInfoRows, leadNext, leadToCall, localDT, missedInARow, normalizeLead,
-  ordinal, phoneDigits, quickTimes, saveFlow, suggestNoAnswerTime, type Flow,
+  EDITABLE_ACTIVITY, activityText, addLead, callerName, dayKey, dayTitle, isCallLike, isOutsideCaller, leadMatchesSource, leadOrigin, sourceOptions, atTime, calendarLink, changeLead, editLeadDetails, getDateOffset, lastCall, leadInfoRows, leadNext, leadToCall, localDT, missedInARow, normalizeLead,
+  ordinal, parseDT, phoneDigits, quickTimes, saveFlow, suggestNoAnswerTime, type Flow,
 } from './lib/leads';
-import { toast } from './lib/save';
+import { saveStudio, toast } from './lib/save';
+import { estRecords, summary } from './lib/boq';
 import { OPEN_LEAD_EVENT, takeLeadIntent } from './lib/alerts';
 import Dialog from './ui/Dialog';
+import LeadImport from './LeadImport';
+import { AddDiscussion, CallLog, EditEntry } from './LeadCalls';
+import WaSend from './WaSend';
+import { SiteReqEditor, SiteReqSection } from './SiteReq';
+import LeadFiles from './LeadFiles';
+import { convertLead } from './lib/onboard';
+import { openClientHint } from './lib/clients';
 
-const CLASSIC = '../?classic=1';
 const initials = (n: string) => String(n || '').replace(/[^A-Za-z ]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 const DueTag = ({ d }: { d: Due }) => <span className={'tag' + (d.tone ? ' ' + d.tone : '')}>{d.text}</span>;
 
-export default function Leads({ state, staff }: { state: any; staff: any }) {
+export default function Leads({ state, staff, go }: { state: any; staff: any; go: (id: string) => void }) {
   const perms = staffPerms(state, staff);
   const [q, setQ] = useState('');
   const [stage, setStage] = useState('ALL');
@@ -25,11 +32,17 @@ export default function Leads({ state, staff }: { state: any; staff: any }) {
   const [sort, setSort] = useState<'new' | 'due'>(state.leadSort === 'due' ? 'due' : 'new');
   const [view, setView] = useState<'todo' | 'called' | 'all'>(['todo', 'called', 'all'].includes(state.leadCallView) ? state.leadCallView : 'todo');
   const [open, setOpen] = useState<string | null>(null);
-  const [flow, setFlow] = useState<{ id: string; start: string } | null>(null);
+  const [flow, setFlow] = useState<{ id: string; start: string; meetingId?: string } | null>(null);
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [callLog, setCallLog] = useState(false);
+  const [wa, setWa] = useState<string | null>(null); // lead id, or '' for the saved-messages editor
+  const [board, setBoard] = useState(state.leadViewMode === 'kanban');
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
   // a reminder or new-lead pop-up asked to open a lead (lib/alerts.ts)
   useEffect(() => {
-    const on = () => { const i = takeLeadIntent(); if (!i) return; if (i.start) { setOpen(null); setFlow({ id: i.id, start: i.start }); } else { setFlow(null); setOpen(i.id); } };
+    const on = () => { const i = takeLeadIntent(); if (!i) return; if (i.start) { setOpen(null); setFlow({ id: i.id, start: i.start, meetingId: i.meetingId }); } else { setFlow(null); setOpen(i.id); } };
     on(); window.addEventListener(OPEN_LEAD_EVENT, on); return () => window.removeEventListener(OPEN_LEAD_EVENT, on);
   }, []);
 
@@ -62,12 +75,37 @@ export default function Leads({ state, staff }: { state: any; staff: any }) {
   const lead = open ? all.find(l => l.id === open) : null;
   const flowLead = flow ? all.find(l => l.id === flow.id) : null;
   const call = (l: any) => { setTimeout(() => setFlow({ id: l.id, start: 'outcome' }), 700); };
+  const toClient = (l: any) => {
+    const id = convertLead(l.id, staff); if (!id) { toast('Could not convert. Please try again.'); return; }
+    setFlow(null); setOpen(null); openClientHint(id, 'overview'); go('clients');
+    toast(`Converted ${l.name} to Client Hub & 3-Version Estimate!`);
+  };
+  // List / Board (saved on this device as in the studio app: leadViewMode)
+  const showBoard = (on: boolean) => { setBoard(on); saveStudio(d => { const v = on ? 'kanban' : 'list'; if (d.leadViewMode === v) return false; d.leadViewMode = v; }); };
+  const boardStages = LEAD_STAGES.filter(st => st !== 'Not Interested' || stage === 'Not Interested');
+  const moveStage = (l: any, v: string) => changeLead(l.id, staff, (x, h) => { if (x.stage === v) return false; h.act({ type: 'stage', stage: v }); x.stage = v; }) && toast('Stage → ' + v);
+  // select many → delete (with Undo)
+  const canBulk = Boolean(perms.canEditLeads);
+  const pickedNow = new Set([...picked].filter(id => all.some(l => l.id === id)));
+  const togglePick = (id: string) => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const batch = source.startsWith('batch:') ? source.slice(6) : '';
+  const bulkDelete = () => {
+    const ids = new Set(pickedNow); const n = ids.size; if (!n || !canBulk) return;
+    if (!window.confirm(`Delete ${n} lead${n === 1 ? '' : 's'}?\n\nThey will be removed from Leads (and from every device after Drive sync). Clients already onboarded are not affected. You can press Undo right after.`)) return;
+    let removed: [number, any][] = [];
+    const ok = saveStudio(d => { removed = []; (d.leads || []).forEach((l: any, i: number) => { if (ids.has(l.id)) removed.push([i, l]); }); if (!removed.length) return false; d.leads = d.leads.filter((l: any) => !ids.has(l.id)); });
+    if (!ok) return;
+    setPicked(new Set());
+    toast(`${n} lead${n === 1 ? '' : 's'} deleted`, { label: 'Undo', run: () => saveStudio(d => { d.leads = d.leads || []; removed.forEach(([i, l]) => { if (!d.leads.some((x: any) => x.id === l.id)) d.leads.splice(Math.min(i, d.leads.length), 0, l); }); }) });
+  };
+  const pickBox = (l: any) => picking && <label className="lpick"><input type="checkbox" checked={pickedNow.has(l.id)} onChange={() => togglePick(l.id)} aria-label={'Select ' + l.name} /></label>;
 
   return (
     <div className="wrap leads">
       <div className="ph">
         <div><h1 className="ttl">Leads</h1><p className="pmut">Track enquiries, follow up on time, and turn won leads into clients.</p></div>
-        {perms.canEditLeads && <button type="button" className="btn pri" onClick={() => setAdding(true)}>+ New lead</button>}
+        {!perms.canEditLeads && <span className="ph-acts"><button type="button" className="btn" onClick={() => setWa('')}>WhatsApp messages</button><button type="button" className="btn" onClick={() => setCallLog(true)}>Call log</button></span>}
+        {perms.canEditLeads && <span className="ph-acts"><button type="button" className="btn" onClick={() => setWa('')}>WhatsApp messages</button><button type="button" className="btn" onClick={() => setCallLog(true)}>Call log</button><button type="button" className="btn" onClick={() => setImporting(true)}>Import leads</button><button type="button" className="btn pri" onClick={() => setAdding(true)}>+ New lead</button></span>}
       </div>
 
       <div className="card filters">
@@ -90,16 +128,46 @@ export default function Leads({ state, staff }: { state: any; staff: any }) {
           <button key={k} type="button" role="tab" aria-selected={view === k} className={'chip' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{t} <b>{counts[k]}</b></button>
         ))}
         <span className="hint">{searching ? 'Searching all leads' : view === 'todo' ? 'Not called yet, and follow-ups due now. A lead leaves this list when you log a call.' : view === 'called' ? 'Called leads waiting for their next follow-up.' : ''}</span>
+        <span className="sp" />
+        <span className="seg" role="group" aria-label="Layout"><button type="button" className={board ? '' : 'on'} aria-pressed={!board} onClick={() => showBoard(false)}>List</button><button type="button" className={board ? 'on' : ''} aria-pressed={board} onClick={() => showBoard(true)}>Board</button></span>
+        {canBulk && <button type="button" className="btn sm" onClick={() => { setPicking(!picking); setPicked(new Set()); }}>{picking ? 'Done selecting' : 'Select & delete'}</button>}
       </div>
 
-      <section className="card list" aria-label="Leads">
+      {picking && <div className="card bulkbar" role="region" aria-label="Selected leads">
+        <div><b>{pickedNow.size} lead{pickedNow.size === 1 ? '' : 's'} selected</b><small>{batch ? `Showing uploaded list “${batch}”. Press “Select all shown” to delete the whole list.` : 'Tip: pick an uploaded list in the “All sources” filter, then “Select all shown” to delete that whole upload.'}</small></div>
+        <span className="bulk-acts">
+          <button type="button" className="btn sm" disabled={!shown.length} onClick={() => setPicked(p => new Set([...p, ...shown.map(l => l.id)]))}>Select all shown ({shown.length})</button>
+          <button type="button" className="btn sm" disabled={!pickedNow.size} onClick={() => setPicked(new Set())}>Clear</button>
+          <button type="button" className="btn sm danger" disabled={!pickedNow.size} onClick={bulkDelete}>Delete selected{pickedNow.size ? ` (${pickedNow.size})` : ''}</button>
+          <button type="button" className="btn sm" onClick={() => { setPicking(false); setPicked(new Set()); }}>Done</button>
+        </span>
+      </div>}
+
+      {board ? <div className="kanban" aria-label="Leads board">
+        {boardStages.map(st => { const col = shown.filter(l => l.stage === st); return (
+          <section className="kcol" key={st} aria-label={st}>
+            <h3>{st}<span className="count">{col.length}</span></h3>
+            {col.map(l => { const nx = leadNext(l); const d = nx && nx.at ? whenLabel(nx.at) : null; return (
+              <div className={'card kcard' + (pickedNow.has(l.id) ? ' picked' : '')} key={l.id}>
+                {pickBox(l)}
+                <button type="button" className="rt lname" onClick={() => setOpen(l.id)}><b>{l.name}</b></button>
+                {d && <small className={'kdue ' + (d.tone || '')}>{nx.label} · {d.text}</small>}
+                <small>{[l.property, l.location].filter(Boolean).join(' • ')}</small>
+                {l.possession && <span className="tag poss">🔑 {l.possession}</span>}
+                {perms.canSeeMoney && l.budget ? <b className="kamt">{formatLakhs(l.budget)}</b> : null}
+                <select className="inp" aria-label={'Stage for ' + l.name} value={l.stage} disabled={!perms.canEditLeads} onChange={e => moveStage(l, e.target.value)}>{boardStages.map(x => <option key={x} value={x}>{x}</option>)}</select>
+              </div>
+            ); })}
+          </section>
+        ); })}
+      </div> : <section className="card list" aria-label="Leads">
         {shown.length ? shown.map(l => {
           const closed = CLOSED.includes(l.stage); const nx = leadNext(l);
           const org = leadOrigin(state, l);
           const due: Due | null = !closed && nx && nx.at ? whenLabel(nx.at) : (!closed ? { text: 'Call now', tone: 'today' } : null);
           return (
-            <div className="lrow" key={l.id}>
-              <span className="av" aria-hidden="true">{initials(l.name)}</span>
+            <div className={'lrow' + (pickedNow.has(l.id) ? ' picked' : '')} key={l.id}>
+              {picking ? pickBox(l) : <span className="av" aria-hidden="true">{initials(l.name)}</span>}
               <button type="button" className="rt lname" onClick={() => setOpen(l.id)}>
                 <b>{l.name}</b><small>{[l.property, l.location].filter(Boolean).join(' · ') || l.phone || ''}</small>
               </button>
@@ -116,17 +184,20 @@ export default function Leads({ state, staff }: { state: any; staff: any }) {
             </div>
           );
         }) : <p className="none">{view === 'todo' && !searching && counts.all ? 'All caught up — no leads waiting for a call right now. Tap Called or All leads to see the rest.' : 'No leads match.'}</p>}
-      </section>
-      <p className="foot">Kanban board, import, call log, WhatsApp messages, files and “Convert to client” are in the <a href={CLASSIC}>studio app</a> for now.</p>
+      </section>}
 
-      {lead && !flow && <LeadDetail l={lead} perms={perms} staff={staff} team={team} name={name} close={() => setOpen(null)} startFlow={s => setFlow({ id: lead.id, start: s })} onCall={() => call(lead)} />}
-      {flowLead && flow && <CallFlow l={flowLead} start={flow.start} staff={staff} team={team} money={perms.canSeeMoney} close={() => setFlow(null)} />}
+      {lead && !flow && <LeadDetail state={state} l={lead} perms={perms} staff={staff} team={team} name={name} close={() => setOpen(null)} startFlow={(s, mid) => setFlow({ id: lead.id, start: s, meetingId: mid })} onCall={() => call(lead)} onWa={() => setWa(lead.id)} onConvert={() => toClient(lead)} />}
+      {flowLead && flow && <CallFlow l={flowLead} start={flow.start} meetingId={flow.meetingId} state={state} staff={staff} team={team} money={perms.canSeeMoney} close={() => setFlow(null)} onConvert={() => toClient(flowLead)} />}
+      {wa !== null && <WaSend state={state} staff={staff} ctx={wa ? { kind: 'lead', id: wa } : null} close={() => setWa(null)} />}
+      {callLog && <CallLog state={state} staff={staff} close={() => setCallLog(false)} openLead={id => setOpen(id)} />}
+      {importing && <LeadImport state={state} staff={staff} close={() => setImporting(false)} done={batch => { if (batch) { setSrc('batch:' + batch); setStage('ALL'); setQ(''); } }} />}
       {adding && <NewLead staff={staff} team={team} money={perms.canSeeMoney} close={() => setAdding(false)} />}
     </div>
   );
 }
 
-function LeadDetail({ l, perms, staff, team, name, close, startFlow, onCall }: { l: any; perms: any; staff: any; team: any[]; name: (e: string) => string; close: () => void; startFlow: (s: string) => void; onCall: () => void }) {
+function LeadDetail({ state, l, perms, staff, team, name, close, startFlow, onCall, onWa, onConvert }: { onConvert: () => void; l: any; perms: any; staff: any; team: any[]; name: (e: string) => string; close: () => void; startFlow: (s: string, meetingId?: string) => void; onCall: () => void; onWa: () => void; state: any }) {
+  const [sr, setSr] = useState(false);
   const closed = CLOSED.includes(l.stage); const nx = leadNext(l); const due = nx && nx.at ? whenLabel(nx.at) : null;
   const r = l.requirements || {};
   const upcoming = (l.meetings || []).filter((m: any) => m.status === 'scheduled').sort((a: any, b: any) => String(a.start).localeCompare(String(b.start)));
@@ -134,6 +205,11 @@ function LeadDetail({ l, perms, staff, team, name, close, startFlow, onCall }: {
   const setOwner = (v: string) => changeLead(l.id, staff, x => { if (x.ownerEmail === v) return false; x.ownerEmail = v; }) && toast('Lead given to ' + name(v));
   const reopen = () => changeLead(l.id, staff, (x, h) => { x.stage = 'Interested'; h.act({ type: 'stage', stage: 'Interested' }); h.next(x, 'followup', localDT(atTime(1, 11)), 'Follow up'); }) && toast('Lead re-opened');
   const lc = lastCall(l);
+  const [disc, setDisc] = useState(false);
+  const [editAct, setEditAct] = useState<string | null>(null);
+  const hist = (l.activities || []).slice().sort((a: any, b: any) => String(b.at).localeCompare(String(a.at)));
+  const editing = editAct ? hist.find((a: any) => a.id === editAct) : null;
+  const calls = hist.filter(isCallLike).length;
   return (
     <Dialog title={l.name} onClose={close} wide>
       <div className="ld-top">
@@ -141,7 +217,7 @@ function LeadDetail({ l, perms, staff, team, name, close, startFlow, onCall }: {
         <span className="pmut0">{[l.source, 'assigned to ' + name(l.ownerEmail)].filter(Boolean).join(' · ')}</span>
         <span className="sp" />
         {l.phone && <a className="btn sm" href={'tel:' + phoneDigits(l.phone)} onClick={closed ? undefined : onCall}><Icon name="phone" size={15} />Call</a>}
-        {l.phone && <a className="btn sm" href={'https://wa.me/' + phoneDigits(l.phone).replace(/^\+/, '').replace(/^(\d{10})$/, '91$1')} target="_blank" rel="noopener">WhatsApp</a>}
+        {l.phone && <button type="button" className="btn sm" onClick={onWa}>WhatsApp</button>}
       </div>
 
       {!closed ? (
@@ -156,7 +232,8 @@ function LeadDetail({ l, perms, staff, team, name, close, startFlow, onCall }: {
       {!closed && <div className="ld-acts">
         <button type="button" className="btn pri" onClick={() => startFlow('outcome')}>Log call</button>
         <button type="button" className="btn" onClick={() => startFlow('meeting')}>Book meeting</button>
-        <a className="btn" href={CLASSIC}>Estimate sent / convert <Icon name="out" size={15} /></a>
+        <button type="button" className="btn" onClick={() => startFlow('estimate')}>Estimate sent</button>
+        {perms.canEditLeads && <button type="button" className="btn" onClick={onConvert}>Convert to client</button>}
       </div>}
       {lc && <p className="pmut0">Last call by <b>{name(lc.by)}</b> · {CALL_TEXT[lc.outcome] || 'Spoke'}{lc.outcome === 'no_answer' && missedInARow(l) > 1 ? ` (${missedInARow(l)} in a row)` : ''} · {whenLabel(lc.at).text.replace(/^0 min late$/, 'just now').replace(' late', ' ago')}</p>}
 
@@ -174,19 +251,43 @@ function LeadDetail({ l, perms, staff, team, name, close, startFlow, onCall }: {
         </div>
       )}
 
-      {upcoming.length > 0 && <div className="ld-sec"><h3>Meetings</h3>{upcoming.map((m: any) => (
-        <div className="row" key={m.id}><span className="rt"><b>{m.kind}</b><small>{whenLabel(m.start).text} · {m.duration || 60} min{m.location ? ' · ' + m.location : ''}</small></span>
-          <a className="btn sm" href={calendarLink(l, m)} target="_blank" rel="noopener">Add to Calendar</a></div>
-      ))}</div>}
-      {l.estimate && <div className="ld-sec"><h3>Estimate</h3><p className="pmut0">Sent {l.estimate.sentDate || ''}{perms.canSeeMoney && l.estimate.amount ? ' · ' + formatINR(l.estimate.amount) : ''}{l.estimate.estNo ? ' · ' + l.estimate.estNo : ''}</p></div>}
+      {upcoming.length > 0 && <div className="ld-sec"><h3>Meetings</h3>{upcoming.concat((l.meetings || []).filter((m: any) => m.status !== 'scheduled').slice(0, 3)).map((m: any) => {
+        const st = parseDT(m.start); const past = Boolean(st && st < new Date()); const on = m.status === 'scheduled';
+        return (
+          <div className="ld-meet" key={m.id}>
+            <span className="rt"><b>{m.kind} <span className={'tag' + (on ? ' today' : m.status === 'done' ? ' ok' : '')}>{({ scheduled: 'Booked', done: 'Done', no_show: 'No-show', cancelled: 'Cancelled', rescheduled: 'Moved' } as any)[m.status] || m.status}</span></b>
+              <small>{whenLabel(m.start).text} · {m.duration || 60} min{m.location ? ' · ' + m.location : ''}</small>
+              {m.meetLink && <a href={m.meetLink} target="_blank" rel="noopener">Join Google Meet ↗</a>}</span>
+            {on && <span className="ld-meet-acts">
+              {past && <button type="button" className="btn sm pri" onClick={() => startFlow('meeting_outcome', m.id)}>How did it go?</button>}
+              <button type="button" className="btn sm" onClick={() => startFlow('meeting', m.id)}>Reschedule</button>
+              {m.calEventId ? (m.calLink ? <a className="btn sm" href={m.calLink} target="_blank" rel="noopener">In Calendar ↗</a> : null) : <a className="btn sm" href={calendarLink(l, m)} target="_blank" rel="noopener">Add to Calendar</a>}
+              {!past && <button type="button" className="btn sm" onClick={() => startFlow('meeting_outcome', m.id)}>Outcome</button>}
+            </span>}
+          </div>
+        );
+      })}</div>}
+      {l.estimate && <div className="ld-sec"><h3>Estimate</h3><p className="pmut0">Sent {l.estimate.sentDate || ''}{perms.canSeeMoney && l.estimate.amount ? ' · ' + formatINR(l.estimate.amount) : ''}{l.estimate.estNo ? ' · ' + l.estimate.estNo : ''} · by {name(l.estimate.by)}</p></div>}
+      <SiteReqSection state={state} l={l} staff={staff} name={name} edit={() => setSr(true)} />
+      <LeadFiles l={l} staff={staff} canEdit={perms.canEditLeads !== false} />
       {(r.scope?.length || r.style || r.decisionMaker || r.notes) ? <div className="ld-sec"><h3>Requirements</h3><p className="pmut0">{[r.scope?.join(', '), r.style && r.style !== 'Not decided' ? r.style : '', r.decisionMaker ? 'Decides: ' + r.decisionMaker : '', r.notes].filter(Boolean).join(' · ')}</p></div> : null}
       {l.notes && <div className="ld-sec"><h3>Notes</h3><p className="pre pmut0">{l.notes}</p></div>}
-      <div className="ld-sec"><h3>History</h3>
-        {l.activities.length ? l.activities.slice(0, 40).map((a: any) => (
-          <div className="hist" key={a.id}><b>{activityText(a)}</b>{a.note && a.type !== 'details' ? <span className="pre">{a.note}</span> : a.type === 'details' ? <span>{a.note}</span> : null}
-            <small>{name(a.by)} · {new Date(a.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></div>
-        )) : <p className="none">Nothing logged yet.</p>}
+      <div className="ld-sec">
+        <div className="ld-sec-h"><h3>Calls &amp; discussions <span className="mut">· {calls} call{calls === 1 ? '' : 's'}</span></h3>{perms.canEditLeads && <button type="button" className="btn sm pri" onClick={() => setDisc(true)}>+ Add call / discussion</button>}</div>
+        {hist.length ? hist.map((a: any, i: number) => (
+          <div key={a.id}>
+            {(i === 0 || dayKey(a.at) !== dayKey(hist[i - 1].at)) && <div className="hist-day">{dayTitle(a.at)}</div>}
+            <div className="hist"><b>{activityText(a)}</b>
+              <small><span className={'ctag' + (isOutsideCaller(a) ? ' outside' : '')}>{isCallLike(a) ? '📞' : '👤'} {callerName(team, a)}{isOutsideCaller(a) ? ' (not in team)' : ''}</span> · {new Date(a.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}{a.editedBy ? ` · edited by ${name(a.editedBy).split(/\s+/)[0]}` : ''}
+                {perms.canEditLeads && EDITABLE_ACTIVITY.includes(a.type) && <> · <button type="button" className="linkbtn hist-edit" onClick={() => setEditAct(a.id)}>Edit</button></>}</small>
+              {a.note && a.type !== 'details' ? <span className="pre">{a.note}</span> : a.type === 'details' ? <span>{a.note}</span> : null}
+            </div>
+          </div>
+        )) : <p className="none">No calls yet. Use “+ Add call / discussion” to record one, also for earlier dates.</p>}
       </div>
+      {sr && <SiteReqEditor l={l} staff={staff} close={() => setSr(false)} />}
+      {disc && <AddDiscussion l={l} staff={staff} team={team} close={() => setDisc(false)} />}
+      {editing && <EditEntry l={l} a={editing} staff={staff} team={team} close={() => setEditAct(null)} />}
     </Dialog>
   );
 }
@@ -204,13 +305,20 @@ const BigChoice = ({ items, pick }: { items: [string, string, string][]; pick: (
   <div className="big">{items.map(([k, t, s]) => <button type="button" key={k} className="g" onClick={() => pick(k)}><b>{t}</b><small>{s}</small></button>)}</div>
 );
 
-function CallFlow({ l, start, staff, team, money, close }: { l: any; start: string; staff: any; team: any[]; money: boolean; close: () => void }) {
+function CallFlow({ l, start, meetingId, state, staff, team, money, close, onConvert }: { onConvert: () => void; l: any; start: string; meetingId?: string; state: any; staff: any; team: any[]; money: boolean; close: () => void }) {
   const r = l.requirements || {};
-  const [step, setStep] = useState(start);
-  const [hist, setHist] = useState<string[]>([]);
+  const mt = meetingId ? (l.meetings || []).find((x: any) => x.id === meetingId) || null : null;
+  const fromMeet = (m: any): Partial<Flow> => (m ? { kind: m.kind || 'Site visit', when: m.start || '', duration: m.duration || 60, location: m.location } : {});
+  const estAmt = (id: string) => { const b = (state.boqs || {})[id]; if (!b || !b.versions) return 0; const v = b.versions[b.approvedVersion || b.activeVersion || 'A']; return v ? Math.round(summary(v).grandTotal) : 0; };
+  const [step, setStep] = useState(start === 'meet_resched' ? 'meeting' : start);
+  const [hist, setHist] = useState<string[]>(['meet_done', 'meet_noshow', 'meet_resched'].includes(start) && mt ? ['meeting_outcome'] : []);
   const [f, setF] = useState<Flow>(() => {
     const nx = leadNext(l) || ({} as any);
     if (start === 'edit_next') return { step: start, when: nx.at || localDT(atTime(1, 11)), note: (l.next && l.next.note) || '', label: nx.label || 'Follow up', owner: l.ownerEmail || '' };
+    if (start === 'estimate') { const linked = (state.clients || []).find((c: any) => c.name === l.name); const estId = linked && (state.boqs || {})[linked.id] ? linked.id : ''; return { step: start, when: localDT(atTime(3, 11)), note: '', estId, amount: estId ? estAmt(estId) : '', sentDate: getDateOffset(0) }; }
+    if (start === 'meet_done') return { step: start, when: localDT(atTime(2, 11)), note: '' };
+    if (start === 'meet_noshow' || start === 'meet_cancel') return { step: start, when: localDT(quickTimes('call')[0][1]), note: '' };
+    if ((start === 'meeting' || start === 'meet_resched') && mt) return { step: start, note: '', duration: 60, ...fromMeet(mt) } as Flow;
     return { step: start, when: '', note: '', owner: start === 'outcome' ? staff.email : undefined, kind: 'Site visit', duration: 60, scope: r.scope || [],
       req: { propertyType: r.propertyType || l.property || '', area: r.area || l.location || '', budgetLakhs: r.budgetLakhs || (l.budget ? Math.round(l.budget / 100000 * 10) / 10 : ''), possession: r.possession || l.possession || '', style: r.style || 'Not decided', decisionMaker: r.decisionMaker || '', notes: r.notes || '' } };
   });
@@ -218,18 +326,18 @@ function CallFlow({ l, start, staff, team, money, close }: { l: any; start: stri
   const isCall = start === 'outcome';
   const set = (p: Partial<Flow>) => setF(x => ({ ...x, ...p }));
   const go = (s: string, p: Partial<Flow> = {}) => {
-    const when = s === 'no_answer' ? suggestNoAnswerTime(l) : ['later'].includes(s) ? localDT(atTime(3, 11)) : ['considering', 'negotiating'].includes(s) ? localDT(atTime(2, 11)) : '';
+    const when = s === 'no_answer' ? suggestNoAnswerTime(l) : ['later'].includes(s) ? localDT(atTime(3, 11)) : ['considering', 'negotiating', 'meet_done'].includes(s) ? localDT(atTime(2, 11)) : ['meet_noshow', 'meet_cancel'].includes(s) ? localDT(quickTimes('call')[0][1]) : '';
     setHist(h => [...h, step]); setStep(s); set({ when, ...p });
   };
   const back = () => { if (!hist.length) { close(); return; } setStep(hist[hist.length - 1]); setHist(h => h.slice(0, -1)); set({ when: '' }); };
   const afterEstimate = ['Estimate Sent', 'Negotiation'].includes(l.stage);
   const save = () => {
-    if (['no_answer', 'callback', 'later', 'considering', 'negotiating', 'meeting', 'edit_next'].includes(step) && !f.when) { toast('Pick a date & time'); return; }
-    const res = saveFlow(l.id, staff, team.map(s => s.email), { ...f, step, req: undefined, fromCall: isCall && step === 'meeting' });
+    if (['no_answer', 'callback', 'later', 'considering', 'negotiating', 'meeting', 'edit_next', 'meet_done', 'meet_noshow', 'meet_cancel', 'estimate'].includes(step) && !f.when) { toast('Pick a date & time'); return; }
+    const res = saveFlow(l.id, staff, team.map(s => s.email), { ...f, step, req: undefined, fromCall: isCall && step === 'meeting' }, { meetingId, boqs: state.boqs });
     if (!res.msg) { toast('Could not save. Please try again.'); return; }
+    if (step === 'ready') { onConvert(); return; }
     toast(res.msg);
     if (step === 'meeting' && res.meeting) { setBooked({ lead: res.lead, m: res.meeting }); return; }
-    if (step === 'ready') { setBooked({ ready: true }); return; }
     close();
   };
   const head = <div className="flow-lead"><b>{l.name}</b><span>{[l.phone, l.location].filter(Boolean).join(' · ')}</span></div>;
@@ -238,11 +346,11 @@ function CallFlow({ l, start, staff, team, money, close }: { l: any; start: stri
   const actions = (label = 'Save') => <>{ownerRow}<div className="dlg-acts"><button type="button" className="btn" onClick={back}>{hist.length ? 'Back' : 'Cancel'}</button><button type="button" className="btn pri" onClick={save}>{label}</button></div></>;
 
   if (booked) return (
-    <Dialog title={booked.ready ? 'Ready to book' : 'Meeting booked'} onClose={close}>
+    <Dialog title="Meeting booked" onClose={close}>
       {head}
-      {booked.ready ? <p className="pmut0">Saved. Turn {l.name} into a client in the studio app — it creates their workspace and estimate.</p> : <p className="pmut0">{booked.m.kind} · {whenLabel(booked.m.start).text}. Add it to Google Calendar so nobody forgets.</p>}
+      <p className="pmut0">{booked.m.kind} · {whenLabel(booked.m.start).text}. Add it to Google Calendar so nobody forgets.</p>
       <div className="dlg-acts">
-        {booked.ready ? <a className="btn pri" href={CLASSIC}>Open the studio app</a> : <a className="btn pri" href={calendarLink(booked.lead, booked.m)} target="_blank" rel="noopener">Add to Google Calendar</a>}
+        <a className="btn pri" href={calendarLink(booked.lead, booked.m)} target="_blank" rel="noopener">Add to Google Calendar</a>
         <button type="button" className="btn" onClick={close}>Done</button>
       </div>
     </Dialog>
@@ -291,9 +399,30 @@ function CallFlow({ l, start, staff, team, money, close }: { l: any; start: stri
     body = <><div className="flow-q">When should we follow up?</div><TimePick kind="followup" value={f.when} set={v => set({ when: v })} />{note()}{actions('Save')}</>;
   } else if (step === 'ready') {
     title = 'Ready to book';
-    body = <><div className="flow-q">Great! {l.name} is ready to become a client.</div><p className="pmut0">This saves the call. You then convert them in the studio app.</p>{note()}{actions('Save call')}</>;
+    body = <><div className="flow-q">Great! Convert {l.name} into a client?</div><p className="pmut0">This creates their client workspace with the estimate, and marks the lead as won.</p>{note()}{actions('Convert to client')}</>;
+  } else if (step === 'meeting_outcome') {
+    title = 'How did the meeting go?';
+    body = <><div className="flow-q">{(mt && mt.kind) || 'Meeting'} · {mt ? whenLabel(mt.start).text : ''}</div>
+      <BigChoice pick={k => (k === 'meet_resched' ? go('meeting', fromMeet(mt)) : go(k))} items={[['meet_done', 'Done', 'Meeting happened — next: estimate'], ['meet_resched', 'Rescheduled', 'Client asked for another time'], ['meet_noshow', "Client didn't show up", 'Call them to re-book'], ['meet_cancel', 'Cancelled', 'Remove from calendar']]} /></>;
+  } else if (step === 'meet_done') {
+    title = 'Meeting done';
+    body = <><div className="flow-q">When will you send the estimate?</div><TimePick kind="followup" value={f.when} set={v => set({ when: v })} />{note('What was discussed / decided')}{actions('Save')}</>;
+  } else if (step === 'meet_noshow' || step === 'meet_cancel') {
+    title = step === 'meet_noshow' ? "Client didn't show up" : 'Meeting cancelled';
+    body = <><div className="flow-q">When should we call them?</div><TimePick kind="call" value={f.when} set={v => set({ when: v })} />{note()}{actions('Save')}</>;
+  } else if (step === 'estimate') {
+    title = 'Estimate sent';
+    const recs = estRecords(state, staff);
+    body = <>
+      <div className="fgrid">
+        <label className="fl wide"><small>Which estimate (optional)</small><select className="inp full" value={f.estId} onChange={e => { const id = e.target.value; set({ estId: id, amount: id ? estAmt(id) : f.amount }); }}>
+          <option value="">— not in the app —</option>{recs.map((x: any) => { const b = (state.boqs || {})[x.id] || {}; return <option key={x.id} value={x.id}>{(b.estimateNo ? b.estimateNo + ' · ' : '') + (b.clientName || x.label)}</option>; })}</select></label>
+        <label className="fl"><small>Amount (₹)</small><input className="inp full" type="number" inputMode="numeric" value={f.amount} placeholder="e.g. 850000" onChange={e => set({ amount: e.target.value })} /></label>
+        <label className="fl"><small>Sent on</small><input className="inp full" type="date" value={f.sentDate} onChange={e => set({ sentDate: e.target.value })} /></label>
+      </div>
+      <div className="flow-q">Follow up on the estimate</div><TimePick kind="followup" value={f.when} set={v => set({ when: v })} />{note('e.g. shared PDF on WhatsApp')}{actions('Save')}</>;
   } else if (step === 'meeting') {
-    title = 'Book a meeting';
+    title = meetingId ? 'Reschedule meeting' : 'Book a meeting';
     const loc = f.location !== undefined ? f.location : (f.kind === 'Site visit' ? (r.area || l.location || '') : '');
     body = <><div className="flow-q">Type of meeting</div>
       <div className="chips">{MEETING_KINDS.map(k => <button type="button" key={k} className={'chip' + (f.kind === k ? ' on' : '')} aria-pressed={f.kind === k} onClick={() => set({ kind: k, location: undefined })}>{k}</button>)}</div>
@@ -302,7 +431,7 @@ function CallFlow({ l, start, staff, team, money, close }: { l: any; start: stri
         <label className="fl"><small>Duration</small><select className="inp full" value={f.duration} onChange={e => set({ duration: Number(e.target.value) })}>{[30, 45, 60, 90, 120].map(x => <option key={x} value={x}>{x < 60 ? x + ' min' : (x / 60) + ' hour' + (x > 60 ? 's' : '')}</option>)}</select></label>
         <label className="fl"><small>{f.kind === 'Online meeting' ? 'Meeting link (optional)' : 'Location'}</small><input className="inp full" value={loc} onChange={e => set({ location: e.target.value })} /></label>
       </div>
-      {note('e.g. bring laminate samples')}{actions('Book meeting')}</>;
+      {note('e.g. bring laminate samples')}{actions(meetingId ? 'Save new time' : 'Book meeting')}</>;
   } else if (step === 'edit_next') {
     title = 'Edit follow-up';
     body = <><label className="fl"><small>What's next</small><div className="chips">{NEXT_PRESETS.map(p => <button type="button" key={p} className={'chip' + (f.label === p ? ' on' : '')} aria-pressed={f.label === p} onClick={() => set({ label: p })}>{p}</button>)}</div>
