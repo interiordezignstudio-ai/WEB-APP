@@ -91,7 +91,7 @@ export default function ClientPayments({ c, state, staff, perms }: { c: any; sta
   );
 }
 
-function PayForm({ state, staff, c, id, start, close }: { state: any; staff: any; c: any; id: string | null; start: PayDraft; close: () => void }) {
+export function PayForm({ state, staff, c, id, start, close }: { state: any; staff: any; c: any; id: string | null; start: PayDraft; close: () => void }) {
   const [d, setD] = useState<PayDraft>(start);
   const set = (k: keyof PayDraft) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setD(x => ({ ...x, [k]: e.target.value }));
   const isIn = d.dir === 'in';
@@ -106,7 +106,8 @@ function PayForm({ state, staff, c, id, start, close }: { state: any; staff: any
   return (
     <Dialog title={id ? 'Edit payment' : isIn ? 'Money received' : 'Payment made'} onClose={close}>
       <form onSubmit={e => { e.preventDefault(); save(); }}>
-        {!id && <div className="seg" role="group" aria-label="In or out"><button type="button" aria-pressed={isIn} className={isIn ? 'on' : ''} onClick={() => switchDir('in')}>↓ Received</button><button type="button" aria-pressed={!isIn} className={!isIn ? 'on' : ''} onClick={() => switchDir('out')}>↑ Paid out</button></div>}
+        {d.siteBillId ? <p className="note">For site bill <b>{((state.siteBills || []).find((b: any) => b.id === d.siteBillId) || {}).billNo} · {((state.siteBills || []).find((b: any) => b.id === d.siteBillId) || {}).title}</b></p> : null}
+        {!id && !d.siteBillId && <div className="seg" role="group" aria-label="In or out"><button type="button" aria-pressed={isIn} className={isIn ? 'on' : ''} onClick={() => switchDir('in')}>↓ Received</button><button type="button" aria-pressed={!isIn} className={!isIn ? 'on' : ''} onClick={() => switchDir('out')}>↑ Paid out</button></div>}
         <div className="fgrid">
           <label className="fl"><small>Amount (₹) *</small><input className="inp full" type="number" inputMode="decimal" min={0} value={d.amount} onChange={set('amount')} placeholder="e.g. 50000" autoFocus /></label>
           <label className="fl"><small>Date *</small><input className="inp full" type="date" value={d.date} onChange={set('date')} /></label>

@@ -417,3 +417,33 @@ button { font: inherit; color: inherit; }
   .pay-row .acts { width: 100%; justify-content: flex-end; }
   .pay-row .acts .btn { min-height: 44px; }
 }
+
+/* ---------- client site bills ---------- */
+.sb-intro { margin: -2px 0 12px; }
+.sb { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-top: 10px; }
+.sb-h { display: flex; flex-direction: column; gap: 2px; }
+.sb-h b { font-weight: 600; overflow-wrap: anywhere; }
+.sb-h small { color: var(--mut); font-size: 12.5px; }
+.sb-sides { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+.sb-sides > div { background: var(--chip); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; min-width: 0; }
+.sb-sides small { color: var(--mut); font-size: 12px; }
+.sb-sides b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.sb-sides.tot { margin: 12px 0; }
+.sb-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.sb-lines { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 10px; }
+.sb-line { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px 10px; margin: 0; min-width: 0; }
+.sb-line legend { font-size: 12px; font-weight: 600; color: var(--mut); padding: 0 6px; }
+.sb-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 10px; }
+.sb-grid .w2 { grid-column: span 2; }
+.sb-line-f { display: flex; align-items: center; gap: 14px; margin-top: 8px; font-size: 13px; color: var(--mut); flex-wrap: wrap; }
+.sb-line-f b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.sb-line-f .btn { margin-left: auto; }
+.chk-row { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 13.5px; cursor: pointer; }
+.chk-row input { width: 18px; height: 18px; accent-color: var(--acc); }
+@media (max-width: 900px) { .sb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sb-grid .w2 { grid-column: 1 / -1; } }
+@media (max-width: 640px) {
+  .sb-sides { grid-template-columns: 1fr 1fr; }
+  .sb-sides > div:last-child { grid-column: 1 / -1; }
+  .sb-grid { grid-template-columns: 1fr 1fr; }
+  .sb-acts .btn { min-height: 44px; }
+}
