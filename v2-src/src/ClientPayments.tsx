@@ -107,7 +107,8 @@ export function PayForm({ state, staff, c, id, start, close }: { state: any; sta
     <Dialog title={id ? 'Edit payment' : isIn ? 'Money received' : 'Payment made'} onClose={close}>
       <form onSubmit={e => { e.preventDefault(); save(); }}>
         {d.siteBillId ? <p className="note">For site bill <b>{((state.siteBills || []).find((b: any) => b.id === d.siteBillId) || {}).billNo} · {((state.siteBills || []).find((b: any) => b.id === d.siteBillId) || {}).title}</b></p> : null}
-        {!id && !d.siteBillId && <div className="seg" role="group" aria-label="In or out"><button type="button" aria-pressed={isIn} className={isIn ? 'on' : ''} onClick={() => switchDir('in')}>↓ Received</button><button type="button" aria-pressed={!isIn} className={!isIn ? 'on' : ''} onClick={() => switchDir('out')}>↑ Paid out</button></div>}
+        {d.poId ? <p className="note">For purchase order <b>{((state.pos || []).find((x: any) => x.id === d.poId) || {}).poNo} · {((state.pos || []).find((x: any) => x.id === d.poId) || {}).category}</b></p> : null}
+        {!id && !d.siteBillId && !d.poId && <div className="seg" role="group" aria-label="In or out"><button type="button" aria-pressed={isIn} className={isIn ? 'on' : ''} onClick={() => switchDir('in')}>↓ Received</button><button type="button" aria-pressed={!isIn} className={!isIn ? 'on' : ''} onClick={() => switchDir('out')}>↑ Paid out</button></div>}
         <div className="fgrid">
           <label className="fl"><small>Amount (₹) *</small><input className="inp full" type="number" inputMode="decimal" min={0} value={d.amount} onChange={set('amount')} placeholder="e.g. 50000" autoFocus /></label>
           <label className="fl"><small>Date *</small><input className="inp full" type="date" value={d.date} onChange={set('date')} /></label>

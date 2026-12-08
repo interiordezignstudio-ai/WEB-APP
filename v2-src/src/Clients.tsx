@@ -13,6 +13,7 @@ import ClientPayments from './ClientPayments';
 import ClientSiteBills from './ClientSiteBills';
 import ClientFiles from './ClientFiles';
 import ClientSite from './ClientSite';
+import ClientSelections from './ClientSelections';
 
 const CLASSIC = '../';
 
@@ -107,6 +108,7 @@ function Workspace({ c, state, staff, perms, tab, setTab, back }: { c: any; stat
         : tab === 'tasks' ? <ClientTasks c={c} state={state} staff={staff} tasks={tasks} />
         : tab === 'notes' ? <Notes c={c} state={state} staff={staff} perms={perms} />
         : tab === 'payments' && perms.canSeeFinance ? <ClientPayments c={c} state={state} staff={staff} perms={perms} />
+        : tab === 'selections' ? <ClientSelections c={c} state={state} staff={staff} perms={perms} />
         : tab === 'site' ? <ClientSite c={c} state={state} staff={staff} perms={perms} />
         : tab === 'files' ? <ClientFiles c={c} state={state} staff={staff} perms={perms} />
         : tab === 'sitebills' && perms.canSeeFinance ? <ClientSiteBills c={c} state={state} staff={staff} perms={perms} />

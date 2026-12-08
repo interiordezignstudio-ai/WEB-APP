@@ -119,7 +119,7 @@ function restore(undo: { pay: any[]; inv: any[] }) {
   });
 }
 
-export type PayDraft = { dir: 'in' | 'out'; amount: string; date: string; mode: string; ref: string; note: string; clientId: string; kind: string; milestone: string; vendorId: string; work: string; category: string; nvName: string; nvPhone: string; nvType: string; nvTrade: string; siteBillId?: string };
+export type PayDraft = { dir: 'in' | 'out'; amount: string; date: string; mode: string; ref: string; note: string; clientId: string; kind: string; milestone: string; vendorId: string; work: string; category: string; nvName: string; nvPhone: string; nvType: string; nvTrade: string; siteBillId?: string; poId?: string };
 /** A payment against a site bill (like data-sb-pay): the balance, linked by siteBillId. */
 export function siteBillDraft(state: any, dir: 'in' | 'out', c: any, b: any, balance: number): PayDraft {
   const d = newDraft(state, dir, c);
@@ -127,6 +127,11 @@ export function siteBillDraft(state: any, dir: 'in' | 'out', c: any, b: any, bal
   if (dir === 'in') { d.kind = 'Site bill'; d.milestone = ''; d.note = `${b.billNo} · ${b.title}`; }
   else { d.vendorId = b.vendorId || ''; d.work = `${b.billNo} · ${b.title}`; const v = vendorById(state, b.vendorId); if (v) d.category = v.type === 'Vendor / supplier' ? 'Material' : v.type === 'Contractor' ? 'Contractor' : 'Labour'; }
   return d;
+}
+/** Pay a vendor against a purchase order (like data-po-pay). */
+export function poDraft(state: any, c: any, po: any, due: number): PayDraft {
+  const d = newDraft(state, 'out', c);
+  return { ...d, poId: po.id, vendorId: po.vendorId || '', amount: String(due), work: `${po.poNo} · ${po.category}`, category: 'Material' };
 }
 export function newDraft(state: any, dir: 'in' | 'out', c: any, msIdx?: number): PayDraft {
   const d: PayDraft = { dir, amount: '', date: getDateOffset(0), mode: 'UPI', ref: '', note: '', clientId: c ? c.id : '', kind: dir === 'in' ? 'Advance' : '', milestone: '', vendorId: '', work: '', category: 'Labour', nvName: '', nvPhone: '', nvType: 'Labour', nvTrade: '' };
@@ -141,7 +146,7 @@ export function newDraft(state: any, dir: 'in' | 'out', c: any, msIdx?: number):
   return d;
 }
 export function draftFrom(m: any): PayDraft {
-  return { dir: m.dir, amount: String(m.amount ?? ''), date: m.date || '', mode: m.mode || 'UPI', ref: m.ref || '', note: m.note || '', clientId: m.clientId || '', kind: m.kind || '', milestone: m.milestone || '', vendorId: m.vendorId || '', work: m.work || '', category: m.category || 'Labour', nvName: '', nvPhone: '', nvType: 'Labour', nvTrade: '', siteBillId: m.siteBillId || '' };
+  return { dir: m.dir, amount: String(m.amount ?? ''), date: m.date || '', mode: m.mode || 'UPI', ref: m.ref || '', note: m.note || '', clientId: m.clientId || '', kind: m.kind || '', milestone: m.milestone || '', vendorId: m.vendorId || '', work: m.work || '', category: m.category || 'Labour', nvName: '', nvPhone: '', nvType: 'Labour', nvTrade: '', siteBillId: m.siteBillId || '', poId: m.poId || '' };
 }
 /** Save a new or edited payment, exactly as savePay does. Returns an error message, or '' when saved. */
 export function savePayment(state: any, id: string | null, d: PayDraft, me: any): string {
@@ -168,6 +173,7 @@ export function savePayment(state: any, id: string | null, d: PayDraft, me: any)
       entry.milestone = isFeePay(data, { dir: 'in', kind: entry.kind, clientId: entry.clientId }) ? '' : (d.milestone || (inv && inv.milestone) || '');
     } else { entry.vendorId = vendorId; entry.work = d.work.trim(); entry.category = d.category || 'Labour'; delete entry.kind; delete entry.invoiceId; }
     if (d.siteBillId) entry.siteBillId = d.siteBillId;
+    if (d.poId) { entry.poId = d.poId; const po = (data.pos || []).find((x: any) => x.id === d.poId); if (po) entry.poCat = po.category; }
     if (id) entry.editedBy = me.email || ''; else data.money.push(entry);
     saved = entry; who = partyName(data, entry);
   });
