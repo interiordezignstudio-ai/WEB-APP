@@ -825,3 +825,57 @@ button.att-r { cursor: pointer; } button.att-r:hover { background: var(--chip); 
 .tm-add-row .inp, .tm-edit .inp { width: 100%; box-sizing: border-box; min-width: 0; }
 .tm-sec .inp { flex: none; max-width: 190px; }
 @media (min-width: 961px) { .tm-grid { grid-template-columns: 390px minmax(0, 1fr); } }
+
+/* ===== Quick BOQ ===== */
+.qbx .card { padding: 16px 18px; }
+.qbx h3 { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; margin: 0 0 12px; }
+.qb-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
+.qb-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.qb-seg { margin: 0; width: auto; }
+.qb-seg button { padding: 8px 14px; min-height: 38px; }
+.qb-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+.qb-lbl { display: block; color: var(--mut); font-size: 12px; margin-bottom: 6px; }
+.inp.num { font-variant-numeric: tabular-nums; }
+.qb-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 130px 120px 90px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.qb-row.off .qb-n, .qb-row.off .qb-amt, .qb-row.off .qb-rate { color: var(--mut); }
+.qb-row input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acc); }
+.qb-head { font-size: 11.5px; color: var(--mut); font-weight: 600; border-top: 0; padding-top: 0; }
+.qb-q { display: flex; gap: 6px; align-items: center; }
+.qb-q .inp { width: 76px; min-height: 36px; padding: 4px 8px; }
+.qb-q .inp.ov { border-color: #b45309; }
+.qb-q small { color: var(--mut); font-size: 11.5px; }
+.qb-rate { color: var(--mut); font-size: 12.5px; text-align: right; }
+.qb-amt { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.qb-erow { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.3fr) repeat(3, minmax(0, .8fr)) 44px; gap: 6px; align-items: center; padding: 4px 0; }
+.qb-erow .inp { width: 100%; min-width: 0; box-sizing: border-box; min-height: 38px; }
+.qb-erow.qb-head { padding-bottom: 2px; }
+.qb-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.qb-result { position: sticky; top: 16px; }
+.qb-big { font-size: 28px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.qb-result > p { margin: 6px 0; }
+.qb-tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0 8px; }
+.qb-tiers div { background: var(--chip); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; border: 1px solid transparent; }
+.qb-tiers div.on { background: var(--soft); border-color: var(--acc); }
+.qb-tiers small { color: var(--mut); font-size: 11.5px; }
+.qb-tiers b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.qb-acts { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.qb-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.qb-2 .inp { width: 100%; min-width: 0; box-sizing: border-box; }
+.qb-lead { display: flex; gap: 8px; }
+.qb-lead .inp { flex: 1; min-width: 0; }
+.btn.wa { background: #25D366; border-color: #25D366; color: #fff; }
+@media (max-width: 1100px) { .qb-grid { grid-template-columns: 1fr; } .qb-result { position: static; } }
+@media (max-width: 640px) {
+  .qb-row { grid-template-columns: 22px minmax(0, 1fr) auto; row-gap: 4px; }
+  .qb-row .qb-q { grid-column: 2; } .qb-row .qb-rate { grid-column: 2; text-align: left; grid-row: 3; } .qb-row .qb-amt { grid-column: 3; grid-row: 1; }
+  .qb-head { display: none; }
+  .qb-erow { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 10px 0; border-top: 1px solid var(--line); }
+  .qb-erow > .inp:first-child, .qb-erow > select { grid-column: span 3; }
+  .qb-erow > .btn { grid-column: 3; justify-self: end; }
+  .qb-fields { grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+}
+.qb-seg button { white-space: nowrap; flex: none; }
+.qb-fields { align-items: end; }
+.qb-r { display: block; min-width: 0; }
+.qb-r small { display: none; color: var(--mut); font-size: 11px; }
+@media (max-width: 640px) { .qb-r small { display: block; margin-bottom: 2px; } }
