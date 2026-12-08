@@ -16,6 +16,7 @@ import Catalog from './Catalog';
 import MatCalc from './MatCalc';
 import Portfolio from './Portfolio';
 import Backup from './Backup';
+import { cloudEnabled, connectDrive, startCloud, syncNow, useCloud } from './lib/cloud';
 import Boq from './Boq';
 import { type ToastMsg } from './lib/save';
 
@@ -150,6 +151,7 @@ function Shell({ state, staff }: { state: any; staff: any }) {
           <span className="logo mlogo">IDZ</span>
           <h2 className="top-t">{labelOf(route)}</h2>
           <span className="sp" />
+          <DriveChip />
           <button type="button" className="btn icon g" onClick={toggleTheme} aria-pressed={dark} aria-label={dark ? 'Light mode' : 'Dark mode'} title={dark ? 'Light mode' : 'Dark mode'}>
             <Icon name={dark ? 'sun' : 'moon'} size={18} />
           </button>
@@ -192,6 +194,16 @@ function Shell({ state, staff }: { state: any; staff: any }) {
       )}
     </div>
   );
+}
+
+const DRIVE_LABELS: Record<string, string> = { signin: 'Tap to reconnect Drive', pending: 'Saving…', syncing: 'Syncing…', synced: 'Saved to Drive', offline: 'Offline', error: 'Sync problem' };
+function DriveChip() {
+  const c = useCloud();
+  useEffect(() => { startCloud(); }, []);
+  if (c.status === 'off' && !cloudEnabled()) return null;
+  const label = DRIVE_LABELS[c.status] || 'Connect Drive';
+  const title = c.status === 'synced' && c.lastSync ? `Saved to Google Drive at ${new Date(c.lastSync).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : (c.lastError || label);
+  return <button type="button" className="drive-chip" data-state={c.status} title={title} aria-label={label} onClick={() => (c.status === 'signin' || c.status === 'off' ? connectDrive() : syncNow())}><span className="dot" aria-hidden="true" /><span className="lbl">{label}</span></button>;
 }
 
 function NotMovedYet({ id }: { id: string }) {

@@ -1,5 +1,7 @@
 # Interior Dezign Studio OS — Design system
 
+> The new design at `/v2/` (Pastel Bento Frame) has its own guide: [`v2-src/DESIGN.md`](v2-src/DESIGN.md).
+
 The studio's working app: leads, estimates, bills, site work. Used all day by the
 owner and staff on phones, iPads and laptops, sometimes shown to clients.
 **Feeling:** warm, calm, premium, like a well-lit finished interior. Speed and

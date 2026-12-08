@@ -4,6 +4,7 @@ import { Field } from './QuickBoq';
 import { toast } from './lib/save';
 import { tierCfg } from './lib/portfolio';
 import { tierPct } from './lib/catalog';
+import { DRIVE_DATA_NAME, DRIVE_FOLDER_NAME, cloudCfg, connectDrive, disconnectDrive, httpOk, relayOn, signedIn, syncNow, useCloud } from './lib/cloud';
 import { BANK_FIELDS, DEFAULT_FOOTER, bannerView, brandView, downloadFullBackup, lastBackup, removeBanner, restoreDefaultBanner, setBrand, setFooter, uploadBanner } from './lib/backup';
 
 const BANK_INPUTS: [string, string, string][] = [['accName', 'Account name', 'e.g. Interior Dezign Studio'], ['bankName', 'Bank name', 'e.g. HDFC Bank'], ['accNo', 'Account number', 'e.g. 50200048192831'], ['ifsc', 'IFSC code', 'e.g. HDFC0000148'], ['branch', 'Branch', 'e.g. Baner, Pune'], ['upi', 'UPI ID', 'e.g. studio@hdfcbank']];
@@ -37,6 +38,8 @@ export default function Backup({ state }: { state: any; staff: any }) {
         </div>
         <p className="mut sm">{last ? 'Last full backup from this device: ' + new Date(last).toLocaleString('en-IN') : 'No full backup downloaded from this device yet.'}</p>
       </section>
+
+      <DriveCard />
 
       <section className="card bk-card">
         <div className="bk-head">
@@ -90,10 +93,38 @@ export default function Backup({ state }: { state: any; staff: any }) {
       </section>
 
       <section className="card bk-card">
-        <h3>Sync &amp; connections</h3>
-        <p className="mut">Google Drive sync, Meta (Facebook / Instagram) leads, purchased lead sheets, alerts, iPhone reminders, online MOU signing, staff-phone sync and restoring a backup need a sign-in or replace saved data, so they stay in the studio app for now.</p>
-        <div className="bk-acts"><a className="btn" href={`${STUDIO}?backup=sync`}>Open sync settings in the studio app</a></div>
+        <h3>More connections</h3>
+        <p className="mut">Meta (Facebook / Instagram) leads, purchased lead sheets, alerts, Google Calendar, iPhone reminders, online MOU signing, linking staff phones, the Google Client ID and restoring a backup are set up in the studio app.</p>
+        <div className="bk-acts"><a className="btn" href={`${STUDIO}?backup=sync`}>Open these in the studio app</a></div>
       </section>
     </div>
+  );
+}
+
+const STATUS_TEXT: Record<string, string> = { off: 'Not connected', signin: 'Paused — Google sign-in expired. Tap “Reconnect” to carry on. Your changes are kept and will sync.', pending: 'Saving…', syncing: 'Syncing…', offline: 'Offline — changes will sync when you are back online' };
+function DriveCard() {
+  const c = useCloud();
+  const cfg = cloudCfg(); const relay = relayOn();
+  const connected = Boolean(cfg.connected) && (relay || signedIn() || c.status === 'synced');
+  const text = c.status === 'synced' ? `Up to date${c.lastSync ? ' · ' + new Date(c.lastSync).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : ''}` : c.status === 'error' ? `Problem: ${c.lastError}` : (STATUS_TEXT[c.status] || '');
+  return (
+    <section className="card bk-card">
+      <h3>Google Drive sync</h3>
+      {!httpOk() && <p className="mc-note">Google Drive sync works when the app is opened from its web address (your GitHub Pages link). Right now it is opened as a file, so data stays on this device only.</p>}
+      <div className="bk-drive">
+        <div>
+          <div className="st"><span className="drive-chip-dot" data-state={c.status} aria-hidden="true" />Status: {cfg.connected && c.status === 'off' ? 'Connected — checking…' : text}</div>
+          <p className="mut sm">{relay ? <>This device is linked to the studio{cfg.relay && cfg.relay.name ? <> as <b>{cfg.relay.name}</b></> : null} and syncs through the studio’s helper — no Google sign-in needed here.</>
+            : cfg.fileId ? <>Data file: {DRIVE_FOLDER_NAME} / {DRIVE_DATA_NAME} · <a href={`https://drive.google.com/file/d/${encodeURIComponent(cfg.fileId)}/view`} target="_blank" rel="noopener">Open in Drive ↗</a></>
+            : 'All studio data (leads, clients, estimates, bills, catalog, team) is saved to one file in your Google Drive, so every device of the studio sees the same data.'}</p>
+        </div>
+        <div className="bk-acts">
+          {connected || relay ? <>
+            <button type="button" className="btn sm" onClick={syncNow} disabled={c.status === 'syncing'}>Sync now</button>
+            <button type="button" className="btn sm" onClick={disconnectDrive}>{relay ? 'Unlink' : 'Disconnect'}</button>
+          </> : <button type="button" className="btn pri sm" onClick={connectDrive} disabled={!httpOk() || c.status === 'syncing'}>{cfg.connected ? 'Reconnect Google Drive' : 'Connect Google Drive'}</button>}
+        </div>
+      </div>
+    </section>
   );
 }

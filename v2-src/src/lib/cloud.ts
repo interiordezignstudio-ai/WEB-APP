@@ -1,0 +1,285 @@
+// Google Drive sync from the new app. The same steps as the studio app's cloudSync (index.html), using the
+// shared merge in ../engine/ids-engine.js, the same Drive file, and the same saved settings, sync base and
+// sign-in keys — so both apps (and every device) stay one studio.
+// Extra care here: the settings and base are re-read from the device before every sync, and if anything
+// was saved on this device while talking to Drive, the result is thrown away and the sync starts again.
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { useSyncExternalStore } from 'react';
+import { engine } from './studio';
+import { SAVED_EVENT, toast } from './save';
+
+declare global { interface Window { google?: any } }
+
+const DEFAULT_GOOGLE_CLIENT_ID = '495686524184-58th2bf0q81idafj5p6th4hv5cnk1b9e.apps.googleusercontent.com';
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const SHEETS_RO_SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+const GTASKS_SCOPE = 'https://www.googleapis.com/auth/tasks';
+const CAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+export const DRIVE_FOLDER_NAME = 'Interior Dezign Studio OS';
+export const DRIVE_DATA_NAME = 'interior-dezign-studio-data.json';
+const DRIVE = 'https://www.googleapis.com/drive/v3';
+const DRIVE_UP = 'https://www.googleapis.com/upload/drive/v3';
+const POLL_MS = 15000;
+
+export type CloudStatus = 'off' | 'signin' | 'pending' | 'syncing' | 'synced' | 'offline' | 'error';
+let status: CloudStatus = 'off';
+let lastSync = 0;
+let lastError = '';
+let busy = false, queued = false;
+let syncTimer: number | undefined;
+const subs = new Set<() => void>();
+let snap: { status: CloudStatus; lastSync: number; lastError: string } = { status, lastSync, lastError };
+function setStatus(s: CloudStatus) { status = s; snap = { status, lastSync, lastError }; subs.forEach(f => f()); }
+export function useCloud() { return useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, () => snap); }
+
+// ---- saved settings (same keys as the studio app) ----
+const E = () => engine();
+function readJson(k: string, fallback: any) { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fallback; } catch { return fallback; } }
+export function cloudCfg(): any { return readJson(E().CLOUD_CFG_KEY, {}) || {}; }
+/** Change some settings, keeping whatever else the studio app saved there meanwhile. */
+function patchCfg(p: Record<string, any>) { const c = Object.assign(cloudCfg(), p); try { localStorage.setItem(E().CLOUD_CFG_KEY, JSON.stringify(c)); } catch { /* ignore */ } }
+function readToken(): { token: string; exp: number; scopes: string } | null {
+  const t = readJson(E().CLOUD_TOKEN_KEY, null) || (() => { try { return JSON.parse(sessionStorage.getItem(E().CLOUD_TOKEN_KEY) || 'null'); } catch { return null; } })();
+  return t && t.token && t.exp > Date.now() + 60000 ? { token: t.token, exp: t.exp, scopes: t.scopes || DRIVE_SCOPE } : null;
+}
+const clientId = () => String(cloudCfg().clientId || DEFAULT_GOOGLE_CLIENT_ID || '').trim();
+export const relayOn = () => { const r = cloudCfg().relay; return Boolean(r && r.s && r.d); };
+export const httpOk = () => /^https?:$/.test(location.protocol);
+export const cloudEnabled = () => (Boolean(clientId()) || relayOn()) && cloudCfg().connected === true;
+function wantedScopes() {
+  const c = cloudCfg(); const l = [DRIVE_SCOPE];
+  if (c.sheetsRead) l.push(SHEETS_RO_SCOPE); if (c.calendar) l.push(CAL_SCOPE); if (c.gtasks) l.push(GTASKS_SCOPE);
+  return l.join(' ');
+}
+const hasScopes = (granted: string) => wantedScopes().split(' ').every(s => granted.includes(s));
+export function signedIn() { const t = readToken(); return Boolean(t && hasScopes(t.scopes)); }
+
+// ---- Google sign-in ----
+function loadGsi(): Promise<void> {
+  const src = 'https://accounts.google.com/gsi/client';
+  return new Promise((resolve, reject) => {
+    if (window.google && window.google.accounts) return resolve();
+    let sc = document.querySelector<HTMLScriptElement>(`script[src="${src}"]`);
+    if (!sc) { sc = document.createElement('script'); sc.src = src; sc.async = true; document.head.appendChild(sc); }
+    sc.addEventListener('load', () => resolve());
+    sc.addEventListener('error', () => reject(new Error('Could not reach Google sign-in. Check your internet connection.')));
+    setTimeout(() => (window.google && window.google.accounts ? resolve() : reject(new Error('Google sign-in did not load'))), 15000);
+  });
+}
+async function getToken(interactive: boolean): Promise<string | null> {
+  const t = readToken(); if (t && hasScopes(t.scopes)) return t.token;
+  if (!interactive) return null;
+  if (!httpOk()) throw new Error('Google Drive works when the app is opened from its web address (GitHub Pages), not from a file on this device.');
+  const id = clientId(); if (!id) throw new Error('Add your Google Client ID first (in the studio app: Sync & backup → Google Drive).');
+  await loadGsi();
+  const cfg = cloudCfg();
+  return new Promise((resolve, reject) => {
+    try {
+      const tc = window.google.accounts.oauth2.initTokenClient({
+        client_id: id, scope: wantedScopes(), include_granted_scopes: true,
+        callback: (resp: any) => {
+          if (!resp || resp.error || !resp.access_token) { reject(new Error(resp && resp.error ? `Google sign-in: ${resp.error}` : 'Google sign-in was cancelled')); return; }
+          const granted = resp.scope || wantedScopes(); const c = cloudCfg();
+          if (c.calendar && !granted.includes(CAL_SCOPE)) { reject(new Error('Permission to add events to Google Calendar was not given — tick the Calendar box and try again')); return; }
+          if (c.gtasks && !granted.includes(GTASKS_SCOPE)) { patchCfg({ gtasks: false }); reject(new Error('Permission to add to Google Tasks was not given — tap the button again and allow it')); return; }
+          if (c.sheetsRead && !granted.includes(SHEETS_RO_SCOPE)) { reject(new Error('Permission to read your Google Sheets was not given — tick the box for Google Sheets and try again')); return; }
+          const exp = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
+          try { localStorage.setItem(E().CLOUD_TOKEN_KEY, JSON.stringify({ token: resp.access_token, exp, scopes: granted })); } catch { /* ignore */ }
+          resolve(resp.access_token);
+        },
+        error_callback: (err: any) => reject(new Error(err && err.type === 'popup_closed' ? 'Google sign-in window was closed' : 'Google sign-in failed — allow pop-ups for this site')),
+      });
+      const t2 = readJson(E().CLOUD_TOKEN_KEY, null);
+      const needsNew = !wantedScopes().split(' ').every(s => String((t2 && t2.scopes) || '').includes(s));
+      tc.requestAccessToken({ prompt: cfg.connected && !needsNew ? '' : 'consent', login_hint: cfg.email || undefined });
+    } catch (e) { reject(e); }
+  });
+}
+function dropToken() { try { localStorage.removeItem(E().CLOUD_TOKEN_KEY); sessionStorage.removeItem(E().CLOUD_TOKEN_KEY); } catch { /* ignore */ } }
+
+async function gApi(url: string, opts: RequestInit = {}) {
+  const t = readToken();
+  const res = await fetch(url, Object.assign({}, opts, { headers: Object.assign({ Authorization: `Bearer ${t ? t.token : ''}` }, opts.headers || {}) }));
+  if (res.status === 401) { dropToken(); const er: any = new Error('Google sign-in expired'); er.code = 401; throw er; }
+  if (!res.ok) { let msg = `Google returned ${res.status}`; try { const j = await res.json(); if (j.error && j.error.message) msg = j.error.message; } catch { /* ignore */ } const er: any = new Error(msg); er.code = res.status; throw er; }
+  return (res.headers.get('content-type') || '').includes('json') ? res.json() : res.text();
+}
+async function ensureFolder() {
+  const c = cloudCfg();
+  if (c.folderId) { try { const f = await gApi(`${DRIVE}/files/${c.folderId}?fields=id,trashed`); if (!f.trashed) return f.id; } catch (e: any) { if (e.code !== 404) throw e; } }
+  const q = encodeURIComponent(`mimeType='application/vnd.google-apps.folder' and name='${DRIVE_FOLDER_NAME}' and trashed=false`);
+  const found = await gApi(`${DRIVE}/files?q=${q}&fields=files(id)&spaces=drive`);
+  if (found.files && found.files.length) { patchCfg({ folderId: found.files[0].id }); return found.files[0].id; }
+  const made = await gApi(`${DRIVE}/files?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: DRIVE_FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' }) });
+  patchCfg({ folderId: made.id }); return made.id;
+}
+async function findFile(folderId: string) {
+  const c = cloudCfg();
+  if (c.fileId) { try { const f = await gApi(`${DRIVE}/files/${c.fileId}?fields=id,version,modifiedTime,trashed`); if (!f.trashed) return f; } catch (e: any) { if (e.code !== 404) throw e; } }
+  const q = encodeURIComponent(`name='${DRIVE_DATA_NAME}' and '${folderId}' in parents and trashed=false`);
+  const found = await gApi(`${DRIVE}/files?q=${q}&fields=files(id,version,modifiedTime)&orderBy=modifiedTime desc&spaces=drive`);
+  if (found.files && found.files.length) { patchCfg({ fileId: found.files[0].id }); return found.files[0]; }
+  return null;
+}
+async function createFile(folderId: string, json: string) {
+  const bd = 'ids' + Date.now();
+  const body = `--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` + JSON.stringify({ name: DRIVE_DATA_NAME, parents: [folderId], mimeType: 'application/json' }) + `\r\n--${bd}\r\nContent-Type: application/json\r\n\r\n${json}\r\n--${bd}--`;
+  const f = await gApi(`${DRIVE_UP}/files?uploadType=multipart&fields=id,version,modifiedTime`, { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${bd}` }, body });
+  patchCfg({ fileId: f.id }); return f;
+}
+const uploadFile = (json: string) => gApi(`${DRIVE_UP}/files/${cloudCfg().fileId}?uploadType=media&fields=id,version,modifiedTime`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: json });
+
+// staff phones linked with a code sync through the studio's helper script
+async function relayCall(body: any) {
+  const r = cloudCfg().relay; let res: Response;
+  try { res = await fetch(`https://script.google.com/macros/s/${r.s}/exec`, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ d: r.d }, body)) }); }
+  catch { throw new Error(navigator.onLine === false ? 'Offline' : 'The studio sync helper didn’t answer — try again in a minute'); }
+  let j: any = null; try { j = await res.json(); } catch { /* not JSON */ }
+  if (!j) throw new Error('The studio sync helper didn’t answer properly — ask the admin to check it is deployed with access “Anyone”');
+  if (!j.ok && !j.conflict) { const er: any = new Error(j.error || 'Sync helper problem'); if (j.unlinked) er.code = 'unlinked'; throw er; }
+  return j;
+}
+
+// ---- the data that is shared between devices: what the studio app holds in memory ----
+function localRaw() { const e = E(); try { return [localStorage.getItem(e.STORAGE_KEY), localStorage.getItem(e.BANNER_KEY) || '', localStorage.getItem(e.UNIVERSAL_CATALOG_KEY)]; } catch { return [null, '', null]; } }
+function payloadFrom(raw: (string | null)[]) {
+  const data = JSON.parse(raw[0] as string);
+  if (data.studioProfile && !data.studioProfile.bannerDataUrl && raw[1]) data.studioProfile.bannerDataUrl = raw[1]; // banner kept in its own key
+  try { const u = JSON.parse(raw[2] || 'null'); if (Array.isArray(u) && u.length) data.catalog = u; } catch { /* keep */ }
+  E().LOCAL_UI_KEYS.forEach((k: string) => { delete data[k]; });
+  return data;
+}
+/** Save what came from Drive, keeping this device's screen settings — as the studio app's applyCloudData. */
+function applyMerged(merged: any) {
+  const e = E();
+  const cur = JSON.parse(localStorage.getItem(e.STORAGE_KEY) || '{}');
+  const next = JSON.parse(JSON.stringify(merged));
+  e.LOCAL_UI_KEYS.forEach((k: string) => { if (cur[k] !== undefined) next[k] = cur[k]; });
+  if (next.studioProfile === undefined) next.studioProfile = {};
+  const banner = next.studioProfile.bannerDataUrl || '';
+  next.studioProfile = Object.assign({}, next.studioProfile, { bannerDataUrl: '' });
+  if (Array.isArray(next.catalog)) localStorage.setItem(e.UNIVERSAL_CATALOG_KEY, JSON.stringify(next.catalog));
+  localStorage.setItem(e.STORAGE_KEY, JSON.stringify(next));
+  try { if (banner) localStorage.setItem(e.BANNER_KEY, banner); else localStorage.removeItem(e.BANNER_KEY); } catch { /* banner too big: the rest is saved */ }
+  window.dispatchEvent(new Event(SAVED_EVENT));
+}
+const setBase = (json: string) => { try { localStorage.setItem(E().CLOUD_BASE_KEY, E().baseForStorage(json)); } catch { /* storage full — merge falls back safely */ } };
+
+class Changed extends Error {}
+
+export async function cloudSync(interactive = false): Promise<boolean> {
+  const e = E(); if (!e) return false;
+  if (!clientId() && !relayOn()) return false;
+  if (!interactive && !cloudEnabled()) return false;
+  if (busy) { queued = true; return false; }
+  if (!navigator.onLine) { setStatus('offline'); return false; }
+  busy = true; setStatus('syncing');
+  let ok = false;
+  try {
+    const relay = relayOn();
+    let meta: any, readRemote: () => Promise<any>, writeRemote: (j: string) => Promise<any>, createRemote: (j: string) => Promise<any>;
+    if (relay) {
+      const m = await relayCall({ a: 'meta' });
+      meta = m.exists ? { id: 'relay', version: m.version, modifiedTime: m.modifiedTime } : null;
+      if (!meta) throw new Error('The studio data isn’t in Google Drive yet — connect Google Drive on the admin’s device first');
+      readRemote = async () => { const g = await relayCall({ a: 'get' }); meta.version = g.version; return g.data; };
+      writeRemote = async j => { const r = await relayCall({ a: 'put', data: j, ifVersion: meta.version }); if (r.conflict) { const er: any = new Error('Another device saved at the same moment — syncing again'); er.code = 'conflict'; throw er; } return r; };
+      createRemote = writeRemote;
+    } else {
+      const token = await getToken(interactive);
+      if (!token) { setStatus('signin'); return false; }
+      const folderId = await ensureFolder();
+      meta = await findFile(folderId);
+      readRemote = () => gApi(`${DRIVE}/files/${meta.id}?alt=media`);
+      writeRemote = uploadFile;
+      createRemote = j => createFile(folderId, j);
+    }
+    const raw = localRaw();
+    if (!raw[0]) throw new Error('Nothing saved on this device yet');
+    const localJson = JSON.stringify(payloadFrom(raw));
+    const same = () => { const now = localRaw(); return now[0] === raw[0] && now[1] === raw[1] && now[2] === raw[2]; };
+    const base = localStorage.getItem(e.CLOUD_BASE_KEY);
+    const remoteVersion = cloudCfg().remoteVersion ?? null;
+    let newVersion = remoteVersion;
+
+    if (!meta) {
+      // first device to connect: this device's data becomes the studio's data in Drive
+      const f = await createRemote(localJson); newVersion = f.version; setBase(localJson);
+    } else if (String(meta.version) !== String(remoteVersion) || !base) {
+      const remote = await readRemote();
+      const remoteData = typeof remote === 'string' ? JSON.parse(remote) : remote;
+      let merged: any;
+      if (!base) {
+        try { localStorage.setItem('interior_dezign_pre_cloud_copy', localJson.length < 2500000 ? localJson : ''); } catch { /* ignore */ }
+        merged = remoteData;
+      } else {
+        let lastEdit = 0; try { lastEdit = Number(localStorage.getItem('ids_last_edit')) || 0; } catch { /* ignore */ }
+        const remoteTime = Date.parse(meta.modifiedTime || '') || 0;
+        merged = e.mergeCloudData(base, JSON.parse(localJson), remoteData, remoteTime > lastEdit);
+      }
+      const mergedJson = JSON.stringify(merged);
+      if (!same()) throw new Changed();
+      if (mergedJson !== localJson) applyMerged(merged);
+      if (mergedJson !== JSON.stringify(remoteData)) { const f = await writeRemote(mergedJson); newVersion = f.version; }
+      else newVersion = meta.version;
+      setBase(mergedJson);
+    } else if (e.baseForStorage(localJson) !== base) {
+      const f = await writeRemote(localJson); newVersion = f.version; setBase(localJson);
+    }
+    lastSync = Date.now(); lastError = '';
+    patchCfg({ connected: true, remoteVersion: newVersion });
+    setStatus('synced'); ok = true;
+    if (!relay) rememberAccount();
+  } catch (err: any) {
+    if (err instanceof Changed) { queued = true; setStatus('pending'); }
+    else if (err.code === 'conflict') { queued = true; setStatus('pending'); }
+    else {
+      lastError = err.code === 'unlinked' ? 'This device was unlinked by the studio admin — open the studio app' : (err.message || String(err));
+      if (err.code === 401 || /sign-in/i.test(lastError)) setStatus('signin');
+      else if (!navigator.onLine) setStatus('offline');
+      else setStatus('error');
+      if (interactive) toast(lastError);
+    }
+  } finally {
+    busy = false;
+    if (queued) { queued = false; setTimeout(() => cloudSync(), 300); }
+  }
+  return ok;
+}
+
+async function rememberAccount() {
+  if (cloudCfg().email || !readToken()) return;
+  try { const r = await gApi(`${DRIVE}/about?fields=user(emailAddress)`); if (r && r.user && r.user.emailAddress) patchCfg({ email: r.user.emailAddress }); } catch { /* ignore */ }
+}
+
+export async function connectDrive() { if (await cloudSync(true)) toast('Connected — your studio data now saves to Google Drive'); }
+export async function syncNow() { await cloudSync(true); }
+export function disconnectDrive() {
+  if (!window.confirm('Stop syncing this device with Google Drive? Your data stays in Drive and on this device.')) return;
+  const t = readToken();
+  try { if (t && window.google && window.google.accounts) window.google.accounts.oauth2.revoke(t.token, () => {}); } catch { /* ignore */ }
+  dropToken();
+  const c = cloudCfg(); c.connected = false; delete c.relay;
+  try { localStorage.setItem(E().CLOUD_CFG_KEY, JSON.stringify(c)); } catch { /* ignore */ }
+  setStatus('off'); toast('Disconnected from Google Drive');
+}
+
+/** Start syncing in the background: after each save here, and a quick check of Drive every 15 seconds. */
+let started = false;
+export function startCloud() {
+  if (started || !E()) return; started = true;
+  const initial = () => { if (!cloudEnabled()) { setStatus('off'); return; } if (!relayOn() && !signedIn()) { setStatus('signin'); return; } cloudSync(); };
+  initial();
+  window.addEventListener(SAVED_EVENT, () => {
+    if (!cloudEnabled() || busy) return;
+    window.clearTimeout(syncTimer);
+    if (status !== 'signin') setStatus('pending');
+    syncTimer = window.setTimeout(() => cloudSync(), 2500);
+  });
+  window.addEventListener('online', () => cloudSync());
+  window.setInterval(() => {
+    if (!cloudEnabled() || document.visibilityState !== 'visible') return;
+    if (Date.now() - lastSync >= POLL_MS - 1000) { if (relayOn() || signedIn()) cloudSync(); else if (status !== 'signin') setStatus('signin'); }
+  }, POLL_MS);
+  window.addEventListener('storage', ev => { if (ev.key === E().CLOUD_CFG_KEY || ev.key === E().CLOUD_TOKEN_KEY) { if (!cloudEnabled()) setStatus('off'); else if (status === 'off' || status === 'signin') initial(); } });
+}

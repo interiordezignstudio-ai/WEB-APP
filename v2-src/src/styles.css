@@ -1097,3 +1097,22 @@ button.att-r { cursor: pointer; } button.att-r:hover { background: var(--chip); 
 .bk-tiers small { color: var(--mut); font-size: 11.5px; }
 .bk-tiers span { color: var(--mut); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 640px) { .bkx .fgrid, .bk-tiers { grid-template-columns: minmax(0, 1fr); } }
+
+/* Google Drive status chip (top bar) */
+.drive-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--surf); color: var(--mut); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.drive-chip:hover { color: var(--ink); }
+.drive-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mut); }
+.drive-chip[data-state="synced"] .dot { background: var(--ok); }
+.drive-chip[data-state="syncing"] .dot, .drive-chip[data-state="pending"] .dot { background: #d97706; animation: drivePulse 1s ease-in-out infinite alternate; }
+.drive-chip[data-state="signin"], .drive-chip[data-state="error"] { color: var(--late); border-color: color-mix(in srgb, var(--late) 35%, transparent); }
+.drive-chip[data-state="signin"] .dot, .drive-chip[data-state="error"] .dot { background: var(--late); }
+@keyframes drivePulse { to { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .drive-chip .dot { animation: none !important; } }
+@media (max-width: 640px) { .drive-chip .lbl { display: none; } .drive-chip { padding: 0; width: 36px; justify-content: center; } }
+.bk-drive { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bk-drive .st { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.bk-drive a { color: var(--acc); }
+.drive-chip-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--mut); flex: none; }
+.drive-chip-dot[data-state="synced"] { background: var(--ok); }
+.drive-chip-dot[data-state="syncing"], .drive-chip-dot[data-state="pending"] { background: #d97706; }
+.drive-chip-dot[data-state="signin"], .drive-chip-dot[data-state="error"] { background: var(--late); }
