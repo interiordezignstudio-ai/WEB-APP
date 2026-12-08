@@ -5,7 +5,7 @@ import { scoped, staffPerms } from './lib/access';
 import { formatLakhs } from './lib/home';
 import {
   CLIENT_STATUSES, EXEC_STAGES, HUB_TABS, NOTE_TYPES, OWNERS, STAGE_SHORT, addClientTask, addNote, clientFinance, clientInitials,
-  deleteNote, getDateOffset, normalizeClient, safeHttpUrl, setField, setStage, setStatus, whatsappLink,
+  deleteNote, getDateOffset, normalizeClient, safeHttpUrl, setField, setStage, setStatus, takeClientHint, whatsappLink,
 } from './lib/clients';
 import { deleteTask, editTask, linkedToGoogle, setDone } from './lib/tasks';
 import { toast } from './lib/save';
@@ -23,9 +23,10 @@ export default function Clients({ state, staff }: { state: any; staff: any }) {
   const all: any[] = scoped(state, staff).clients.map((c: any) => normalizeClient(JSON.parse(JSON.stringify(c))));
   const [filter, setFilter] = useState<string>(() => (['Active', 'On Hold', 'Completed', 'All'].includes(state.hubFilter) ? state.hubFilter : 'Active'));
   const [q, setQ] = useState('');
-  const [sel, setSel] = useState<string | null>(() => (all.some(c => c.id === state.activeClientId) ? state.activeClientId : null));
-  const [tab, setTab] = useState('overview');
-  const [openOnPhone, setOpenOnPhone] = useState(false);
+  const [hint] = useState(() => { const h = takeClientHint(); return h && all.some(c => c.id === h.id) ? h : null; });
+  const [sel, setSel] = useState<string | null>(() => (hint ? hint.id : all.some(c => c.id === state.activeClientId) ? state.activeClientId : null));
+  const [tab, setTab] = useState(() => (hint ? hint.tab : 'overview'));
+  const [openOnPhone, setOpenOnPhone] = useState(Boolean(hint));
 
   const counts: Record<string, number> = { All: all.length };
   CLIENT_STATUSES.forEach(s => { counts[s] = all.filter(c => c.status === s).length; });

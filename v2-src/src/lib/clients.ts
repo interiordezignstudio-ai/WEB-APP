@@ -194,3 +194,8 @@ export function setFinalStatus(clientId: string, st: 'Draft' | 'Shared' | 'Appro
   if (!ok) { toast('Could not save. Please try again.'); return; }
   toast(st === 'Approved' ? 'Final estimate approved — payment milestones now follow it' : `Final estimate: ${st === 'Shared' ? 'Shared with client' : 'Draft'}`);
 }
+
+// one-shot hand-off from another screen ("open this client on this tab")
+let hint: { id: string; tab: string } | null = null;
+export function openClientHint(id: string, tab: string) { hint = { id, tab }; }
+export function takeClientHint() { const h = hint; hint = null; return h; }

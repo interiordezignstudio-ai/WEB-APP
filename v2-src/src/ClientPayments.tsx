@@ -91,16 +91,23 @@ export default function ClientPayments({ c, state, staff, perms }: { c: any; sta
   );
 }
 
-export function PayForm({ state, staff, c, id, start, close }: { state: any; staff: any; c: any; id: string | null; start: PayDraft; close: () => void }) {
+/** `pick`: no fixed client — shows a Client / Project picker (the main Payments screen). */
+export function PayForm({ state, staff, c: fixed, id, start, close, pick }: { state: any; staff: any; c: any; id: string | null; start: PayDraft; close: () => void; pick?: boolean }) {
   const [d, setD] = useState<PayDraft>(start);
   const set = (k: keyof PayDraft) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setD(x => ({ ...x, [k]: e.target.value }));
   const isIn = d.dir === 'in';
-  const fin = clientFinance(state, c);
-  const msl = msList(state, c);
-  const fee = isIn && isFeePay(state, { dir: 'in', kind: d.kind, clientId: c.id });
+  const clients = state.clients || [];
+  const c = pick ? clients.find((x: any) => x.id === d.clientId) || null : fixed;
+  const fin = c ? clientFinance(state, c) : null;
+  const msl = c ? msList(state, c) : [];
+  const fee = isIn && Boolean(c) && isFeePay(state, { dir: 'in', kind: d.kind, clientId: c.id });
+  const pickClient = (cid: string) => setD(x => (x.dir === 'in' && !id ? { ...newDraft(state, 'in', clients.find((y: any) => y.id === cid) || null), amount: x.amount, date: x.date, mode: x.mode, ref: x.ref, note: x.note } : { ...x, clientId: cid }));
+  const picker = pick ? <label className="fl wide"><small>{isIn ? 'Client *' : 'Project'}</small><select className="inp full" value={d.clientId} onChange={e => pickClient(e.target.value)}>
+    <option value="">{isIn ? '— choose client —' : 'Office / general (no project)'}</option>{clients.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}
+  </select></label> : null;
   const vendors = (state.vendors || []).slice().sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
   const msIdx = msl.findIndex((x: any) => d.milestone && msName(x.label) === msName(d.milestone));
-  const msNow = msIdx >= 0 ? milestoneStatus(state, c, fin, msIdx) : null;
+  const msNow = msIdx >= 0 && fin ? milestoneStatus(state, c, fin, msIdx) : null;
   const save = () => { const err = savePayment(state, id, fee ? { ...d, milestone: '' } : d, staff); if (err) { toast(err); return; } close(); };
   const switchDir = (dir: 'in' | 'out') => setD(x => ({ ...newDraft(state, dir, c), amount: x.amount, date: x.date, mode: x.mode }));
   return (
@@ -113,11 +120,12 @@ export function PayForm({ state, staff, c, id, start, close }: { state: any; sta
           <label className="fl"><small>Amount (₹) *</small><input className="inp full" type="number" inputMode="decimal" min={0} value={d.amount} onChange={set('amount')} placeholder="e.g. 50000" autoFocus /></label>
           <label className="fl"><small>Date *</small><input className="inp full" type="date" value={d.date} onChange={set('date')} /></label>
           {isIn ? <>
+            {picker}
             <label className="fl"><small>Payment for</small><select className="inp full" value={d.kind} onChange={set('kind')}>{IN_KINDS.map(k => <option key={k}>{k}</option>)}</select></label>
             {fee ? <p className="fl wide mut sm">{d.kind === 'Token' ? 'The token is counted in the design fee' : d.kind + ' is recorded separately'} — it is not counted against the payment milestones.</p>
               : <label className="fl wide"><small>Against milestone</small><select className="inp full" value={msIdx >= 0 ? msl[msIdx].label : ''} onChange={set('milestone')}>
                 <option value="">— not linked to a milestone —</option>
-                {msl.map((x: any, i: number) => { const s = milestoneStatus(state, c, fin, i); return <option key={x.label} value={x.label}>{x.label}{s.expected ? ` — ${s.status === 'paid' ? 'paid' : 'balance ' + formatINR(s.balance)}` : ''}</option>; })}
+                {msl.map((x: any, i: number) => { const s = milestoneStatus(state, c, fin!, i); return <option key={x.label} value={x.label}>{x.label}{s.expected ? ` — ${s.status === 'paid' ? 'paid' : 'balance ' + formatINR(s.balance)}` : ''}</option>; })}
               </select>{msNow && msNow.balance > 0 && !id ? <button type="button" className="linkbtn" onClick={() => setD(x => ({ ...x, amount: String(msNow.balance) }))}>Fill balance {formatINR(msNow.balance)}</button> : null}</label>}
           </> : <>
             <label className="fl wide"><small>Paid to *</small><select className="inp full" value={d.vendorId} onChange={e => { const v = vendorById(state, e.target.value); setD(x => ({ ...x, vendorId: e.target.value, category: v ? (v.type === 'Vendor / supplier' ? 'Material' : v.type === 'Contractor' ? 'Contractor' : 'Labour') : x.category })); }}>
@@ -129,6 +137,7 @@ export function PayForm({ state, staff, c, id, start, close }: { state: any; sta
               <label className="fl"><small>Type</small><select className="inp full" value={d.nvType} onChange={set('nvType')}>{VENDOR_TYPES.map(t => <option key={t}>{t}</option>)}</select></label>
               <label className="fl"><small>Trade / work</small><input className="inp full" value={d.nvTrade} onChange={set('nvTrade')} placeholder="Carpenter, Electrician…" /></label>
             </div>}
+            {picker}
             <label className="fl"><small>Category</small><select className="inp full" value={d.category} onChange={set('category')}>{OUT_CATS.map(k => <option key={k}>{k}</option>)}</select></label>
             <label className="fl"><small>Work / what for</small><input className="inp full" value={d.work} onChange={set('work')} placeholder="e.g. Kitchen carcass labour" /></label>
           </>}

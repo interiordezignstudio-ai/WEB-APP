@@ -93,7 +93,7 @@ export function saveSelection(id: string | null, draft: any, me: any): string {
 export function setSelectionStatus(id: string, status: string) {
   return saveStudio(data => { const s = (data.selections || []).find((x: any) => x.id === id); if (!s || s.status === status) return false; s.status = status; });
 }
-function trashArr(data: any, key: string, idx: number, item: any, label: string, icon: string, where: string, me: any) {
+export function trashArr(data: any, key: string, idx: number, item: any, label: string, icon: string, where: string, me: any) {
   const id = uid('tr');
   const keep = (Array.isArray(data.trash) ? data.trash : []).filter((e: any) => Date.now() - new Date(e.at).getTime() <= 30 * 86400000);
   data.trash = [{ id, at: new Date().toISOString(), by: me.email || '', label, icon, extra: 0, where, parts: [{ t: 'arr', key, idx, item }] }, ...keep];
