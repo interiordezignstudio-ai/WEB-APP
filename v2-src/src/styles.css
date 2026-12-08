@@ -1116,3 +1116,14 @@ button.att-r { cursor: pointer; } button.att-r:hover { background: var(--chip); 
 .drive-chip-dot[data-state="synced"] { background: var(--ok); }
 .drive-chip-dot[data-state="syncing"], .drive-chip-dot[data-state="pending"] { background: #d97706; }
 .drive-chip-dot[data-state="signin"], .drive-chip-dot[data-state="error"] { background: var(--late); }
+
+/* lead origin tags (as in the studio app) */
+.tag.src-ig { background: linear-gradient(90deg, #fde7f1, #fcebdd); color: #b4235e; }
+.tag.src-fb { background: #e3edfb; color: #1f57b5; }
+.tag.src-list { background: #f2eee9; color: #4a423c; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.tag.src-list::before { content: "≡ "; font-weight: 700; }
+:root[data-theme="dark"] .tag.src-ig { background: rgba(244, 114, 182, .16); color: #f9a8d4; }
+:root[data-theme="dark"] .tag.src-fb { background: rgba(96, 165, 250, .16); color: #93c5fd; }
+:root[data-theme="dark"] .tag.src-list { background: rgba(255, 255, 255, .08); color: #d6d3d1; }
+.leads .filters { grid-template-columns: 2fr repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .leads .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

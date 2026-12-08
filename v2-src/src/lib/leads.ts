@@ -260,3 +260,64 @@ export function addLead(f: Record<string, string>, me: any) {
   if (ok) { try { const k = 'interior_dezign_notified_leads_v1'; const s = JSON.parse(localStorage.getItem(k) || '[]'); s.push(id); localStorage.setItem(k, JSON.stringify(s.slice(-3000))); } catch { /* ignore */ } }
   return ok ? id : '';
 }
+
+// ---- Where a lead came from (the studio app's leadPlatform / leadSheetPage / leadMatchesSource / syncLeadSourceFilter) ----
+export function leadPlatform(l: any): string {
+  if (l.platform) return l.platform;
+  if (l.source !== 'Meta Ads') return '';
+  const m = String(l.notes || '').match(/Via (Instagram|Facebook|Messenger|WhatsApp)/i);
+  return m ? m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() : '';
+}
+export function leadSheetPage(state: any, l: any): { title: string; tab: string } | null {
+  if (l.feedId) { const f = (state.leadFeeds || []).find((x: any) => x.id === l.feedId); if (f) return { title: f.title, tab: f.tab || '' }; }
+  if (l.sheetTitle) return { title: l.sheetTitle, tab: l.sheetTab || '' };
+  if (l.source === 'Meta Ads' && state.metaSheetId) return { title: state.metaSheetTitle || 'Meta leads sheet', tab: state.metaSheetTab || '' };
+  return null;
+}
+const sheetPageKey = (sp: { title: string; tab: string }) => `${sp.title}¦${sp.tab}`;
+export const sheetPageLabel = (sp: { title: string; tab: string }) => (sp.tab ? `${sp.title} › ${sp.tab}` : sp.title);
+export function leadMatchesSource(state: any, l: any, f: string) {
+  if (!f || f === 'ALL') return true;
+  const [kind, ...rest] = f.split(':'); const val = rest.join(':');
+  if (kind === 'meta') return l.source === 'Meta Ads';
+  if (kind === 'plat') return leadPlatform(l) === val;
+  if (kind === 'uploaded') return Boolean(l.importBatch);
+  if (kind === 'batch') return l.importBatch === val;
+  if (kind === 'sheet') { const sp = leadSheetPage(state, l); return !!sp && sheetPageKey(sp) === val; }
+  if (kind === 'src') return (l.source || '') === val && !l.importBatch;
+  return true;
+}
+/** The "Source" choices with counts, grouped like the studio app's filter. */
+export function sourceOptions(state: any, leads: any[]): { label: string; opts: [string, string][] }[] {
+  const count = (fn: (l: any) => boolean) => leads.filter(fn).length;
+  const groups: { label: string; opts: [string, string][] }[] = [];
+  const meta = count(l => l.source === 'Meta Ads');
+  if (meta) {
+    const ig = count(l => leadPlatform(l) === 'Instagram'), fb = count(l => leadPlatform(l) === 'Facebook');
+    const o: [string, string][] = [['meta:', `All Meta leads (${meta})`]];
+    if (ig) o.push(['plat:Instagram', `Instagram (${ig})`]); if (fb) o.push(['plat:Facebook', `Facebook (${fb})`]);
+    groups.push({ label: 'Meta ads', opts: o });
+  }
+  const pages: Record<string, { sp: any; n: number }> = {};
+  leads.forEach(l => { const sp = leadSheetPage(state, l); if (!sp) return; const k = sheetPageKey(sp); (pages[k] = pages[k] || { sp, n: 0 }).n++; });
+  const pKeys = Object.keys(pages).sort((a, b) => sheetPageLabel(pages[a].sp).localeCompare(sheetPageLabel(pages[b].sp)));
+  if (pKeys.length) groups.push({ label: 'Google Sheets (sheet › page)', opts: pKeys.map(k => [`sheet:${k}`, `${sheetPageLabel(pages[k].sp)} (${pages[k].n})`]) });
+  const batches: Record<string, number> = {};
+  leads.forEach(l => { if (l.importBatch) batches[l.importBatch] = (batches[l.importBatch] || 0) + 1; });
+  const bNames = Object.keys(batches).sort((a, b) => a.localeCompare(b));
+  if (bNames.length) groups.push({ label: 'Uploaded lists', opts: [['uploaded:', `All uploaded lists (${bNames.reduce((s, n) => s + batches[n], 0)})`] as [string, string]].concat(bNames.map(n => [`batch:${n}`, `${n} (${batches[n]})`])) });
+  const srcs: Record<string, number> = {};
+  leads.forEach(l => { if (l.source && l.source !== 'Meta Ads' && !l.importBatch) srcs[l.source] = (srcs[l.source] || 0) + 1; });
+  const sNames = Object.keys(srcs).sort((a, b) => a.localeCompare(b));
+  if (sNames.length) groups.push({ label: 'Other sources', opts: sNames.map(n => [`src:${n}`, `${n} (${srcs[n]})`]) });
+  return groups;
+}
+/** Small origin tag on a lead row, like the studio app's leadOriginTag. */
+export function leadOrigin(state: any, l: any): { text: string; tone: string; title?: string } | null {
+  const plat = leadPlatform(l);
+  if (plat === 'Instagram') return { text: 'Instagram', tone: 'ig' };
+  if (plat === 'Facebook') return { text: 'Facebook', tone: 'fb' };
+  if (l.source === 'Meta Ads') return { text: 'Meta', tone: 'fb' };
+  if (l.importBatch) { const sp = leadSheetPage(state, l); return { text: l.importBatch + (sp && sp.tab ? ` · ${sp.tab}` : ''), tone: 'list', title: sp ? 'Google Sheet: ' + sheetPageLabel(sp) : 'Uploaded list' }; }
+  return null;
+}

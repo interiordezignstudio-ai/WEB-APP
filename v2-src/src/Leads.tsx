@@ -5,7 +5,7 @@ import { scoped, staffPerms } from './lib/access';
 import { formatINR, formatLakhs, whenLabel, type Due } from './lib/home';
 import {
   CALL_TEXT, CLOSED, LEAD_STAGES, MEETING_KINDS, NEXT_PRESETS, NOT_INTERESTED_REASONS, POSSESSION_OPTIONS, PROPERTY_OPTIONS, SCOPE_OPTIONS, SOURCES, STYLE_OPTIONS,
-  activityText, addLead, atTime, calendarLink, changeLead, editLeadDetails, getDateOffset, lastCall, leadInfoRows, leadNext, leadToCall, localDT, missedInARow, normalizeLead,
+  activityText, addLead, leadMatchesSource, leadOrigin, sourceOptions, atTime, calendarLink, changeLead, editLeadDetails, getDateOffset, lastCall, leadInfoRows, leadNext, leadToCall, localDT, missedInARow, normalizeLead,
   ordinal, phoneDigits, quickTimes, saveFlow, suggestNoAnswerTime, type Flow,
 } from './lib/leads';
 import { toast } from './lib/save';
@@ -19,6 +19,7 @@ export default function Leads({ state, staff }: { state: any; staff: any }) {
   const perms = staffPerms(state, staff);
   const [q, setQ] = useState('');
   const [stage, setStage] = useState('ALL');
+  const [src, setSrc] = useState<string>(() => String(state.leadSourceFilter || 'ALL'));
   const [mine, setMine] = useState(false);
   const [sort, setSort] = useState<'new' | 'due'>(state.leadSort === 'due' ? 'due' : 'new');
   const [view, setView] = useState<'todo' | 'called' | 'all'>(['todo', 'called', 'all'].includes(state.leadCallView) ? state.leadCallView : 'todo');
@@ -30,12 +31,15 @@ export default function Leads({ state, staff }: { state: any; staff: any }) {
   const name = (email: string) => (team.find(s => s.email === email) || {}).name || email || 'Unassigned';
   const all: any[] = useMemo(() => scoped(state, staff).leads.map((l: any) => normalizeLead(JSON.parse(JSON.stringify(l)))), [state, staff]);
 
+  const srcGroups = sourceOptions(state, all);
+  const srcOk = src === 'ALL' || srcGroups.some(g => g.opts.some(o => o[0] === src));
+  const source = srcOk ? src : 'ALL';
   const search = q.toLowerCase(); const searching = !!search.trim();
   const filtered = all.filter(l => {
     const text = [l.name, l.location, l.ownerEmail, l.importBatch, l.possession, l.city, l.area, l.propertyType, l.startPlan, l.email, l.metaLeadId, l.property].join(' ').toLowerCase().includes(search) || String(l.phone || '').includes(search);
     const st = stage === 'ALL' ? l.stage !== 'Not Interested' : stage === 'DUE' ? (() => { const n = leadNext(l); return !!(n && n.at && new Date(n.at) <= new Date()); })() : l.stage === stage;
     const ow = !mine || String(l.ownerEmail || '').toLowerCase() === String(staff.email).toLowerCase();
-    return text && st && ow;
+    return text && st && ow && leadMatchesSource(state, l, source);
   });
   const counts = { todo: 0, called: 0, all: filtered.length };
   const bucket = new Map(filtered.map(l => { const b = leadToCall(l) ? 'todo' : 'called'; counts[b]++; return [l.id, b]; }));
@@ -61,10 +65,14 @@ export default function Leads({ state, staff }: { state: any; staff: any }) {
       </div>
 
       <div className="card filters">
-        <input className="inp" type="search" aria-label="Search leads" placeholder="Search name, area, phone…" value={q} onChange={e => setQ(e.target.value)} />
+        <input className="inp" type="search" aria-label="Search leads" placeholder="Search name, phone…" value={q} onChange={e => setQ(e.target.value)} />
         <select className="inp" aria-label="Stage" value={stage} onChange={e => setStage(e.target.value)}>
           <option value="ALL">All open leads</option><option value="DUE">Calls due now</option>
           {LEAD_STAGES.map(s => <option key={s} value={s}>{s === 'Not Interested' ? 'Not Interested (hidden)' : s}</option>)}
+        </select>
+        <select className="inp" aria-label="Source" value={source} onChange={e => setSrc(e.target.value)}>
+          <option value="ALL">All sources</option>
+          {srcGroups.map(g => <optgroup key={g.label} label={g.label}>{g.opts.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</optgroup>)}
         </select>
         <select className="inp" aria-label="Owner" value={mine ? 'MINE' : 'ALL'} onChange={e => setMine(e.target.value === 'MINE')}><option value="ALL">Everyone's leads</option><option value="MINE">Only my leads</option></select>
         <select className="inp" aria-label="Sort" value={sort} onChange={e => setSort(e.target.value as any)}><option value="new">Newest first</option><option value="due">Next call due first</option></select>
@@ -81,6 +89,7 @@ export default function Leads({ state, staff }: { state: any; staff: any }) {
       <section className="card list" aria-label="Leads">
         {shown.length ? shown.map(l => {
           const closed = CLOSED.includes(l.stage); const nx = leadNext(l);
+          const org = leadOrigin(state, l);
           const due: Due | null = !closed && nx && nx.at ? whenLabel(nx.at) : (!closed ? { text: 'Call now', tone: 'today' } : null);
           return (
             <div className="lrow" key={l.id}>
@@ -89,6 +98,7 @@ export default function Leads({ state, staff }: { state: any; staff: any }) {
                 <b>{l.name}</b><small>{[l.property, l.location].filter(Boolean).join(' · ') || l.phone || ''}</small>
               </button>
               <span className="lmeta">
+                {org && <span className={'tag src-' + org.tone} title={org.title}>{org.text}</span>}
                 <span className="tag">{l.stage === 'Closed Won' ? 'Won' : l.stage}</span>
                 {due && <DueTag d={due} />}
                 {perms.canSeeMoney && l.budget ? <span className="tag amt">{formatLakhs(l.budget)}</span> : null}
