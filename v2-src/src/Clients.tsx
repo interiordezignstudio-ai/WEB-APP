@@ -130,7 +130,7 @@ function Workspace({ c, state, staff, perms, tab, setTab, back, go }: { c: any; 
           <button type="button" className="btn sm" onClick={() => setTab('notes')}>+ Site note</button>
           {drive && <a className="btn sm" href={drive} target="_blank" rel="noopener">Drive folder <Icon name="out" size={14} /></a>}
           <MouButton c={c} state={state} staff={staff} perms={perms} goBackup={() => { if (go) { go('backup'); setTimeout(() => document.getElementById('esign-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 250); } }} />
-          <a className="btn sm" href={CLASSIC}>Estimate, bills… <Icon name="out" size={14} /></a>
+          <button type="button" className="btn sm" onClick={() => setTab('estimate')}>Estimate</button>
           {perms.canEditClients && <button type="button" className="btn sm danger hub-del" onClick={() => { if (window.confirm(deleteClientQuestion(state, c)) && deleteClient(c.id, staff)) back(); }}>Delete client</button>}
         </div>
         <KeepBanner c={c} can={Boolean(perms.canEditClients)} />
