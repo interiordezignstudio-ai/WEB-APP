@@ -18742,7 +18742,7 @@ This MOU is subject to Pune jurisdiction.`
           body: JSON.stringify({ properties: { title: META_SHEET_TITLE }, sheets: [{ properties: { title: META_SHEET_TAB } }] })
         });
         const id = sheet.spreadsheetId;
-        await gApi(`${SHEETS}/${id}/values/${encodeURIComponent(META_SHEET_TAB + '!A1:L1')}?valueInputOption=RAW`, {
+        await gApi(`${SHEETS}/${id}/values/${encodeURIComponent(META_SHEET_TAB + '!A1:M1')}?valueInputOption=RAW`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ values: [META_HEADERS] })
