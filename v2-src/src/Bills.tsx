@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
+import { takeHint, takeHintFor } from './lib/hints';
 import Dialog from './ui/Dialog';
 import DocPreview from './DocPreview';
 import { scoped, staffPerms } from './lib/access';
@@ -17,7 +18,7 @@ export default function Bills({ state, staff, go }: { state: any; staff: any; go
   const clients = scoped(state, staff).clients;
   const all = billsOf(state, staff, clients);
   const [filter, setFilter] = useState<string>(() => (FILTERS.includes(state.billFilter) ? state.billFilter : 'All'));
-  const [form, setForm] = useState(false);
+  const [form, setForm] = useState(() => Boolean(takeHint('newBill')) && Boolean(perms.canEditBilling));
   const by = (st: string) => all.filter((i: any) => i.status === st);
   const sum = (l: any[]) => l.reduce((s, i) => s + invGross(i), 0);
   const billed = [...by('Sent'), ...by('Paid')];
@@ -51,7 +52,7 @@ function BillCard({ state, staff, inv, edit, open }: { state: any; staff: any; i
   const taxable = Number(inv.taxableAmount) || 0; const gst = invGst(inv);
   const client = inv.clientId && (state.clients || []).find((c: any) => c.id === inv.clientId);
   const cName = String(inv.clientName || '').replace(/\s*\(.*\)$/, '');
-  const [view, setView] = useState(false);
+  const [view, setView] = useState(() => takeHintFor('bill', inv.id));
   const tone = inv.status === 'Paid' ? 'ok' : inv.status === 'Sent' ? 'warn' : '';
   return (
     <section className="card bill">

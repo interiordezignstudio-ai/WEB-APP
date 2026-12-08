@@ -83,7 +83,7 @@ Legend: [x] done in the new design · [ ] still in the classic app
 - [x] Material calculator: from estimate (use / add / replace), PDF
 - [x] Restore from a backup file
 - [ ] Google Client ID setting, Google Calendar setting
-- [ ] Search everything (command palette)
+- [x] Search everything (command palette) — search button in the top bar, Ctrl/⌘ K or /
 - [x] Home-screen shortcuts (`?quick=lead`, `?quick=pay`) — handled by the new design; they reach it when `/index.html` switches
 
 ## 8. Removing the classic app (last)

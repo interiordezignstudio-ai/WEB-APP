@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
+import { takeHint } from './lib/hints';
 import Dialog from './ui/Dialog';
 import { staffPerms } from './lib/access';
 import { formatINR } from './lib/home';
@@ -15,7 +16,7 @@ export default function Catalog({ state, staff }: { state: any; staff: any }) {
   const [seg, setSeg] = useState<string>(state.catalogSegment === 'commercial' ? 'commercial' : 'residential');
   const [cat, setCat] = useState<string>(CATALOG_CATEGORIES.includes(state.catalogCategoryFilter) ? state.catalogCategoryFilter : 'ALL');
   const [tv, setTv] = useState<string>(['A', 'B', 'C'].includes(state.catalogTierView) ? state.catalogTierView : 'ALL');
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState<string>(() => takeHint('catalogSearch') || '');
   const [form, setForm] = useState<CatDraft | null>(null);
   const all = catalog(state);
   const segItems = all.filter(it => catInSeg(it, seg));

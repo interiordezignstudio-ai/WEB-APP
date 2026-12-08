@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { takeHint } from './lib/hints';
 import { Icon } from './icons';
 import { toast } from './lib/save';
 import { REPEATS, WHEN, addTask, deleteTask, dueAt, editTask, fmtDay, getDateOffset, groupTasks, isAdmin, isMine, linkedToGoogle, newTask, setDone, whenText, whenValue } from './lib/tasks';
@@ -15,6 +16,7 @@ export default function Tasks({ state, staff }: { state: any; staff: any }) {
   const [editId, setEditId] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (takeHint('newTask')) titleRef.current?.focus(); }, []); // "New task" from search
 
   const tasks: any[] = Array.isArray(state.tasks) ? state.tasks : [];
   const all = tasks.filter(t => (scope === 'all' && admin) || isMine(t, staff));

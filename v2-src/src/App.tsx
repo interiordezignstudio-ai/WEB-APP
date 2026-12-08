@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './icons';
 import { hasPw, readSession, signedInStaff, staffPerms, trackSession } from './lib/access';
 import { lockNow, signOut, unlockAs } from './lib/auth';
@@ -11,6 +11,7 @@ import Alerts from './Alerts';
 import Clients from './Clients';
 import Payments from './Payments';
 import QuickPay from './QuickPay';
+import Search from './Search';
 import { openNewLeadHint } from './Leads';
 import Bills from './Bills';
 import Attendance from './Attendance';
@@ -121,6 +122,18 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route, perms.tabs.join()]);
 
+  // search everything: Ctrl/⌘ K anywhere, or / when not typing (as the studio app)
+  const [find, setFind] = useState(false);
+  const [visit, setVisit] = useState(0); // a search pick re-opens the screen even when it is already showing
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null;
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName || '') || Boolean(el?.isContentEditable);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setFind(f => !f); return; }
+      if (e.key === '/' && !typing && !document.querySelector('.dlg-wrap')) { e.preventDefault(); setFind(true); }
+    };
+    document.addEventListener('keydown', on); return () => document.removeEventListener('keydown', on);
+  }, []);
   // opened from a Shortcut / home-screen icon: ?quick=pay (&dir=in|out &amount=5000), ?quick=pay-in, ?quick=pay-out, ?quick=lead (as the studio app)
   const [qp, setQp] = useState<{ dir: string; amount: number } | null>(null);
   useEffect(() => {
@@ -198,6 +211,7 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
           <h2 className="top-t">{labelOf(route)}</h2>
           <span className="sp" />
           <DriveChip />
+          <button type="button" className="btn icon g" onClick={() => setFind(true)} aria-label="Search everything" title={`Search everything (${/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘' : 'Ctrl'} K)`}><Icon name="search" size={18} /></button>
           <button type="button" className="btn icon g" onClick={toggleTheme} aria-pressed={dark} aria-label={dark ? 'Light mode' : 'Dark mode'} title={dark ? 'Light mode' : 'Dark mode'}>
             <Icon name={dark ? 'sun' : 'moon'} size={18} />
           </button>
@@ -211,9 +225,10 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
             setSwitchTo(email);
           }} />
         </header>
-        <main className="page" id="page" ref={pageRef} tabIndex={-1}>
+        <main className="page" id="page" ref={pageRef} tabIndex={-1}><Fragment key={visit}>
           {route === 'dashboard' ? <Home state={state} staff={staff} go={go} /> : route === 'tasks' ? <Tasks state={state} staff={staff} /> : route === 'leads' ? <Leads state={state} staff={staff} go={go} /> : route === 'clients' ? <Clients state={state} staff={staff} go={go} /> : route === 'payments' ? <Payments state={state} staff={staff} go={go} /> : route === 'billing' ? <Bills state={state} staff={staff} go={go} /> : route === 'attendance' ? <Attendance state={state} staff={staff} /> : route === 'social' ? <Social state={state} staff={staff} /> : route === 'team' ? <Team state={state} staff={staff} /> : route === 'quickboq' ? <QuickBoq state={state} staff={staff} /> : route === 'catalog' ? <Catalog state={state} staff={staff} /> : route === 'matcalc' ? <MatCalc state={state} staff={staff} /> : route === 'portfolio' ? <Portfolio state={state} staff={staff} /> : route === 'boq' ? <Boq state={state} staff={staff} /> : route === 'backup' ? <Backup state={state} staff={staff} /> : route === 'trash' ? <Trash state={state} staff={staff} /> : <NotMovedYet id={route} />}
-        </main>
+        </Fragment></main>
+        {find && <Search state={state} staff={staff} screens={ALL.filter(i => allowed(i.id))} go={id => { setVisit(v => v + 1); go(id); }} close={() => setFind(false)} />}
         {qp && <QuickPay state={state} staff={staff} dir={qp.dir} amount={qp.amount} close={() => setQp(null)} />}
         <nav className="tabbar" aria-label="Main">
           {tabs.map(id => (
