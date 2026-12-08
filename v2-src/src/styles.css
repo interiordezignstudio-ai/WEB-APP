@@ -641,3 +641,23 @@ button.pr { cursor: pointer; } button.pr:hover { background: var(--chip); } butt
   .pr > span[data-l]::before { content: attr(data-l); display: block; color: var(--mut); font-size: 11.5px; }
 }
 @media (max-width: 640px) { .filters.pf2 { grid-template-columns: minmax(0, 1fr); } .paym .ph .h-acts { width: 100%; } }
+
+/* ---- GST bills ---- */
+.billx { display: grid; gap: 14px; }
+.billx > * { min-width: 0; }
+.billx .kpis { margin: 0; }
+button.kpi { font: inherit; color: inherit; text-align: left; border: 0; cursor: pointer; display: flex; flex-direction: column; align-items: stretch; width: 100%; }
+button.kpi:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+button.kpi.on { box-shadow: inset 0 0 0 2px var(--ink); }
+.billx .chips { margin: 0; }
+.bills { display: grid; gap: 10px; }
+.bill { display: flex; gap: 14px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+.bill-m { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 260px; }
+.bill-m > small { color: var(--mut); font-size: 12px; overflow-wrap: anywhere; }
+.bill-t { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .bill-t b { font-size: 15px; } .bill-t small { color: var(--mut); font-size: 12px; }
+.bill-c { font-weight: 600; font-size: 14px; color: var(--ink); margin: 0; padding: 2px 0; overflow-wrap: anywhere; text-align: left; }
+button.bill-c:hover { color: var(--acc); }
+.bill-s { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.bill-a { text-align: right; display: flex; flex-direction: column; font-variant-numeric: tabular-nums; } .bill-a small { color: var(--mut); font-size: 11.5px; } .bill-a b { font-size: 18px; }
+.bill .acts { display: flex; gap: 6px; align-items: center; } .bill .acts select { width: auto; }
+@media (max-width: 640px) { .bill-s { width: 100%; justify-content: space-between; } .bill-a { text-align: left; } .bill .acts { width: 100%; } .bill .acts select { flex: 1; min-width: 0; } }

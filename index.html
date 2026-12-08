@@ -15227,6 +15227,21 @@ This MOU is subject to Pune jurisdiction.`
         }), 1200);
       })();
 
+      // opened from the new design: ?bill=<invoiceId> → that GST bill's invoice preview
+      (function () {
+        let qs; try { qs = new URLSearchParams(location.search); } catch (e) { return; }
+        const id = qs.get('bill'); if (!id) return;
+        try { history.replaceState(history.state, '', location.pathname); } catch (e) { /* ignore */ }
+        setTimeout(() => afterUnlock(() => {
+          try {
+            if (!getCurrentPermissions().tabs.includes('billing') || !(state.invoices || []).some(i => i.id === id)) return;
+            switchTab('billing');
+            const b = document.createElement('button'); b.type = 'button'; b.hidden = true; b.dataset.previewInvoice = id;
+            document.body.appendChild(b); b.click(); b.remove();
+          } catch (err) { /* ignore */ }
+        }), 1200);
+      })();
+
       // ===== Our work: public portfolio on the GitHub site =====
       const GH_TOKEN_KEY = 'ids_github_key';
       const PF_CATS = ['Living room', 'Kitchen', 'Bedroom', 'Wardrobe', 'Kids room', 'Dining', 'TV unit', 'Pooja unit', 'Bathroom', 'False ceiling', 'Balcony', 'Office', 'Commercial', '3D design'];

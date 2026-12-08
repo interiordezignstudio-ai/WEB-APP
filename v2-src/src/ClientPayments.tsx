@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
 import Dialog from './ui/Dialog';
+import { Icon } from './icons';
+import { BillForm, billView } from './Bills';
 import { formatINR } from './lib/home';
 import { clientFinance } from './lib/clients';
 import { toast } from './lib/save';
@@ -16,6 +18,7 @@ export default function ClientPayments({ c, state, staff, perms }: { c: any; sta
   const fin = clientFinance(state, c);
   const [open, setOpen] = useState<number | null>(null);
   const [form, setForm] = useState<{ id: string | null; d: PayDraft } | null>(null);
+  const [billFor, setBillFor] = useState<number | null>(null);
   const ins = moneyList(state, { dir: 'in', clientId: c.id });
   const outs = moneyList(state, { dir: 'out', clientId: c.id });
   const ms = msList(state, c).map((_: any, i: number) => milestoneStatus(state, c, fin, i));
@@ -68,7 +71,7 @@ export default function ClientPayments({ c, state, staff, perms }: { c: any; sta
                     {m.status !== 'paid' && m.expected > 0 && <button type="button" className="btn sm pri" onClick={() => markMilestonePaid(state, c, fin, i, staff)}>Mark fully paid · {formatINR(m.balance)}</button>}
                     {m.status !== 'paid' && <button type="button" className="btn sm" onClick={() => setForm({ id: null, d: newDraft(state, 'in', c, i) })}>+ Part payment</button>}
                     {m.payments.length > 0 && <button type="button" className="btn sm" onClick={() => markMilestoneDue(state, c, fin, i)}>Mark as due</button>}
-                    {bill ? <span className="mut sm">Bill {bill.invoiceNo} · {bill.status}</span> : null}
+                    {bill ? <a className="btn sm" href={billView(bill.id)}>Bill {bill.invoiceNo} · {bill.status} <Icon name="out" size={14} /></a> : <button type="button" className="btn sm" onClick={() => setBillFor(i)}>Create GST bill</button>}
                   </div>}
                 </div>}
               </div>
@@ -87,6 +90,7 @@ export default function ClientPayments({ c, state, staff, perms }: { c: any; sta
         {loose.length > 0 && <p className="mut sm">{loose.length} received payment{loose.length === 1 ? ' is' : 's are'} not linked to a milestone.</p>}
       </section>
       {form && <PayForm state={state} staff={staff} c={c} id={form.id} start={form.d} close={() => setForm(null)} />}
+      {billFor !== null && <BillForm state={state} staff={staff} clientId={c.id} msIdx={billFor} close={() => setBillFor(null)} />}
     </div>
   );
 }
