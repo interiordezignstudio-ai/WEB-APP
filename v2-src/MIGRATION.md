@@ -50,7 +50,7 @@ Legend: [x] done in the new design · [ ] still in the classic app
 - [x] Site bills: PDF, WhatsApp, photos
 - [x] Client payment statement PDF + the Money in & out filters (in/out, fees, vendor, category/trade, search) on the client Payments tab
 - [ ] Partner sheet (share figures with a partner in Google Sheets, automatic updates)
-- [ ] Photo viewer
+- [x] Photo viewer (payment receipts: add, remove, view; PO item photos; lead images)
 
 ## 4. Estimates (BOQ builder)
 - [x] Rooms, items, quantities, rates, options A/B/C
