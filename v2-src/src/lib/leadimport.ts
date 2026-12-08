@@ -71,7 +71,7 @@ export function resolveMetaColumns(headerRow: any[], mapping: any) {
   return { headers, idx };
 }
 
-function budgetColumns(headers: string[], idx: Record<string, number>, useMetaCols: boolean) {
+export function budgetColumns(headers: string[], idx: Record<string, number>, useMetaCols: boolean) {
   const taken = new Set(Object.entries(idx).filter(([k, i]) => k !== 'budget' && i >= 0 && !BUDGET_HEADER_RE.test(headers[i] || '')).map(([, i]) => i));
   const cols: number[] = [];
   if (idx.budget >= 0) cols.push(idx.budget);
@@ -91,7 +91,7 @@ function parseBudget(v: any) {
   if (/k\b|thousand/.test(s)) return Math.round(n * 1000);
   return n < 1000 ? Math.round(n * 100000) : Math.round(n); // "15" on an interiors form usually means 15 lakh
 }
-function budgetFromRow(r: any[], cols: number[]) {
+export function budgetFromRow(r: any[], cols: number[]) {
   for (const i of cols) {
     const raw = String((r && r[i]) || '').trim().replace(/^p:\s*/i, '');
     if (!raw) continue;

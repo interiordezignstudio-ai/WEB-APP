@@ -36,7 +36,7 @@ Legend: [x] done in the new design · [ ] still in the classic app
 - [x] Files on a lead (photos, PDFs, plans; Drive upload when connected; photo viewer)
 - [x] Convert to client (lead window, “Ready to book” call step, Payments “Move to clients”) with its 3-option estimate; onboarding card and window (token → welcome email → WhatsApp welcome, save as standard email)
 - [x] Lead alerts settings (pop-up, sound, phone notifications, test alert) — Sync & backup screen; same per-device setting as the studio app
-- [ ] Meta sheet setup, purchased-sheet linking (settings screens)
+- [x] Meta sheet setup (paste link, tab, match columns, only new / also old, check now, load old leads, change, create a new sheet) and purchased lead sheets (check now, pause, resume, unlink, link a sheet) — Sync & backup screen
 
 ## 3. Clients
 - [x] List, add client, overview, notes, tasks, payments, site bills, site & timeline, selections, files, estimate links

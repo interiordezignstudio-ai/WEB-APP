@@ -98,6 +98,8 @@ async function getToken(interactive: boolean): Promise<string | null> {
   });
 }
 /** Ask Google for access to read Google Sheets too (leads import), as the studio app does. */
+/** Make sure this device has a Google sign-in (asks when needed). */
+export async function askGoogle() { await getToken(true); }
 export async function askSheetsAccess() { if (!cloudCfg().sheetsRead) patchCfg({ sheetsRead: true }); await getToken(true); }
 export const sheetsRead = () => Boolean(cloudCfg().sheetsRead);
 export function setSheetsRead() { if (!cloudCfg().sheetsRead) patchCfg({ sheetsRead: true }); }
@@ -116,7 +118,7 @@ export async function gApi(url: string, opts: RequestInit = {}) {
   if (!res.ok) { let msg = `Google returned ${res.status}`; try { const j = await res.json(); if (j.error && j.error.message) msg = j.error.message; } catch { /* ignore */ } const er: any = new Error(msg); er.code = res.status; throw er; }
   return (res.headers.get('content-type') || '').includes('json') ? res.json() : res.text();
 }
-async function ensureFolder() {
+export async function ensureFolder() {
   const c = cloudCfg();
   if (c.folderId) { try { const f = await gApi(`${DRIVE}/files/${c.folderId}?fields=id,trashed`); if (!f.trashed) return f.id; } catch (e: any) { if (e.code !== 404) throw e; } }
   const q = encodeURIComponent(`mimeType='application/vnd.google-apps.folder' and name='${DRIVE_FOLDER_NAME}' and trashed=false`);

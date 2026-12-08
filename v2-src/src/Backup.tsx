@@ -5,6 +5,7 @@ import { toast } from './lib/save';
 import { tierCfg } from './lib/portfolio';
 import { tierPct } from './lib/catalog';
 import { DRIVE_DATA_NAME, DRIVE_FOLDER_NAME, cloudCfg, connectDrive, disconnectDrive, httpOk, relayOn, signedIn, syncNow, useCloud } from './lib/cloud';
+import { FeedsCard, MetaSheetCard } from './LeadSheets';
 import { type AlertPrefs, alertPrefs, enableSystemNotifications, notifStatus, playChime, saveAlertPrefs, testAlert } from './lib/alerts';
 import { BANK_FIELDS, DEFAULT_FOOTER, bannerView, brandView, downloadFullBackup, lastBackup, removeBanner, restoreDefaultBanner, setBrand, setFooter, uploadBanner } from './lib/backup';
 
@@ -12,7 +13,7 @@ const BANK_INPUTS: [string, string, string][] = [['accName', 'Account name', 'e.
 const SHOW_ON: [string, string, string][] = [['estimate', 'Estimates & 3-option comparison', 'estimates'], ['invoice', 'GST bills', 'GST bills'], ['sitebill', 'Site bills (client copy)', 'site bills']];
 const STUDIO = '../';
 
-export default function Backup({ state }: { state: any; staff: any }) {
+export default function Backup({ state, staff }: { state: any; staff: any }) {
   const b = brandView(state);
   const ban = bannerView(state);
   const [last, setLast] = useState(lastBackup);
@@ -93,11 +94,13 @@ export default function Backup({ state }: { state: any; staff: any }) {
         <div className="bk-tiers">{['A', 'B', 'C'].map(k => { const t = tierCfg(state, k); return <div key={k}><small>Option {k} · {k === 'A' ? 'base rates' : '+' + tierPct(state, k) + '%'}</small><strong>{t.name}</strong><span title={t.title}>{t.title}</span></div>; })}</div>
       </section>
 
+      <MetaSheetCard state={state} staff={staff} />
+      <FeedsCard state={state} staff={staff} />
       <AlertSettings />
 
       <section className="card bk-card">
         <h3>More connections</h3>
-        <p className="mut">Meta (Facebook / Instagram) leads, purchased lead sheets, Google Calendar, iPhone reminders, online MOU signing, linking staff phones, the Google Client ID and restoring a backup are set up in the studio app.</p>
+        <p className="mut">Google Calendar, iPhone reminders, online MOU signing, linking staff phones, the Google Client ID and restoring a backup are set up in the studio app.</p>
         <div className="bk-acts"><a className="btn" href={`${STUDIO}?backup=sync`}>Open these in the studio app</a></div>
       </section>
     </div>
