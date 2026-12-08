@@ -1,16 +1,15 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
 import Dialog from './ui/Dialog';
-import { Icon } from './icons';
+import DocPreview from './DocPreview';
 import { scoped, staffPerms } from './lib/access';
 import { formatINR, formatLakhs } from './lib/home';
 import { openClientHint } from './lib/clients';
 import { msList } from './lib/payments';
 import { toast } from './lib/save';
-import { BILL_STATUSES, type BillDraft, TAX_TYPES, billAmount, billRecords, billsOf, deleteBill, invGross, invGst, saveBill, setBillStatus, statusLabel } from './lib/bills';
+import { BILL_STATUSES, type BillDraft, TAX_TYPES, billAmount, billRecords, billsOf, deleteBill, invGross, invGst, invoiceSpec, saveBill, setBillStatus, statusLabel } from './lib/bills';
 
 const FILTERS = ['All', 'Draft', 'Sent', 'Paid'];
-export const billView = (id: string) => `../?bill=${encodeURIComponent(id)}`;
 
 export default function Bills({ state, staff, go }: { state: any; staff: any; go: (id: string) => void }) {
   const perms = staffPerms(state, staff);
@@ -52,6 +51,7 @@ function BillCard({ state, staff, inv, edit, open }: { state: any; staff: any; i
   const taxable = Number(inv.taxableAmount) || 0; const gst = invGst(inv);
   const client = inv.clientId && (state.clients || []).find((c: any) => c.id === inv.clientId);
   const cName = String(inv.clientName || '').replace(/\s*\(.*\)$/, '');
+  const [view, setView] = useState(false);
   const tone = inv.status === 'Paid' ? 'ok' : inv.status === 'Sent' ? 'warn' : '';
   return (
     <section className="card bill">
@@ -64,10 +64,11 @@ function BillCard({ state, staff, inv, edit, open }: { state: any; staff: any; i
         <div className="bill-a"><small>Taxable {formatINR(taxable)} + GST {formatINR(gst)}</small><b>{formatINR(taxable + gst)}</b></div>
         <div className="acts">
           <select className="inp" aria-label={`Status of bill ${inv.invoiceNo}`} value={inv.status} disabled={!edit} onChange={e => setBillStatus(inv.id, e.target.value, staff)}>{BILL_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}</select>
-          <a className="btn sm pri" href={billView(inv.id)}>View invoice <Icon name="out" size={14} /></a>
+          <button type="button" className="btn sm pri" onClick={() => setView(true)}>View invoice</button>
           {edit && <button type="button" className="btn sm g" aria-label={`Delete bill ${inv.invoiceNo}`} title="Delete bill" onClick={() => deleteBill(inv.id, staff)}>✕</button>}
         </div>
       </div>
+      {view && <DocPreview state={state} spec={invoiceSpec(state, inv)} close={() => setView(false)} />}
     </section>
   );
 }

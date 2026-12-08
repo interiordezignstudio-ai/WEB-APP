@@ -3,7 +3,7 @@ import { Icon } from './icons';
 import { hasPw, readSession, signedInStaff, staffPerms, trackSession } from './lib/access';
 import { lockNow, signOut, unlockAs } from './lib/auth';
 import SignIn, { signInMode } from './SignIn';
-import { getMenuOpen, getTheme, setMenuOpen, setTheme, useStudio } from './lib/studio';
+import { getMenuOpen, getTheme, setMenuOpen, setTheme, useStudio, readStudio } from './lib/studio';
 import Home from './Home';
 import Tasks from './Tasks';
 import Leads from './Leads';
@@ -21,6 +21,9 @@ import Portfolio from './Portfolio';
 import Backup from './Backup';
 import { cloudEnabled, connectDrive, startCloud, syncNow, useCloud } from './lib/cloud';
 import Boq from './Boq';
+import { esCheck } from './lib/mou';
+import { purgeExpired, sweepArchived } from './lib/trash';
+import Trash from './Trash';
 import { toast, type ToastMsg } from './lib/save';
 
 const CLASSIC = '../?classic=1';
@@ -31,7 +34,7 @@ type Item = { id: string; label: string };
 const NAV: [string, Item[]][] = [
   ['Studio', [{ id: 'dashboard', label: 'Home' }, { id: 'tasks', label: 'Tasks & reminders' }, { id: 'leads', label: 'Leads' }, { id: 'clients', label: 'Clients' }, { id: 'portfolio', label: 'Our work' }, { id: 'social', label: 'Social calendar' }, { id: 'attendance', label: 'Attendance & work' }]],
   ['Estimates & money', [{ id: 'quickboq', label: 'Quick BOQ' }, { id: 'matcalc', label: 'Material calculator' }, { id: 'catalog', label: 'Item catalog' }, { id: 'boq', label: 'BOQ builder' }, { id: 'billing', label: 'GST bills' }, { id: 'payments', label: 'Payments' }]],
-  ['Admin', [{ id: 'team', label: 'Team & roles' }, { id: 'backup', label: 'Sync & backup' }]],
+  ['Admin', [{ id: 'team', label: 'Team & roles' }, { id: 'backup', label: 'Sync & backup' }, { id: 'trash', label: 'Trash' }]],
 ];
 const ALL = NAV.flatMap(g => g[1]);
 const labelOf = (id: string) => (ALL.find(i => i.id === id) || ALL[0]).label;
@@ -79,7 +82,16 @@ function Gate({ title, text, action }: { title: string; text: string; action: Re
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitched: () => void }) {
   const perms = staffPerms(state, staff);
-  const allowed = (id: string) => perms.tabs.includes(id);
+  const allowed = (id: string) => id === 'trash' || perms.tabs.includes(id); // everyone sees Trash (their own deletes; admins see all)
+  // online MOU signing: look for new signatures 8 s after opening, then every 5 minutes (as in the studio app)
+  useEffect(() => {
+    const run = () => { const s = readStudio(); if (s) esCheck(s, true); };
+    const a = setTimeout(run, 8000), b = setInterval(run, 5 * 60000);
+    // archived projects whose 30 days are over go to Trash; Trash older than 30 days is cleared
+    const sweep = () => { try { sweepArchived(staff); } catch { /* ignore */ } };
+    const c = setTimeout(sweep, 6000), d = setInterval(sweep, 3600000), e = setTimeout(() => { try { purgeExpired(); } catch { /* ignore */ } }, 3000);
+    return () => { clearTimeout(a); clearInterval(b); clearTimeout(c); clearInterval(d); clearTimeout(e); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [route, setRoute] = useState(() => { const r = routeFromHash(); return allowed(r) ? r : 'dashboard'; });
   // on tablets (768–1199px) the open menu covers the page, so it starts closed there and closes after you pick a screen
   const [open, setOpen] = useState(() => getMenuOpen() && !isDrawer());
@@ -187,7 +199,7 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
           }} />
         </header>
         <main className="page" id="page" ref={pageRef} tabIndex={-1}>
-          {route === 'dashboard' ? <Home state={state} staff={staff} go={go} /> : route === 'tasks' ? <Tasks state={state} staff={staff} /> : route === 'leads' ? <Leads state={state} staff={staff} go={go} /> : route === 'clients' ? <Clients state={state} staff={staff} /> : route === 'payments' ? <Payments state={state} staff={staff} go={go} /> : route === 'billing' ? <Bills state={state} staff={staff} go={go} /> : route === 'attendance' ? <Attendance state={state} staff={staff} /> : route === 'social' ? <Social state={state} staff={staff} /> : route === 'team' ? <Team state={state} staff={staff} /> : route === 'quickboq' ? <QuickBoq state={state} staff={staff} /> : route === 'catalog' ? <Catalog state={state} staff={staff} /> : route === 'matcalc' ? <MatCalc state={state} staff={staff} /> : route === 'portfolio' ? <Portfolio state={state} staff={staff} /> : route === 'boq' ? <Boq state={state} staff={staff} /> : route === 'backup' ? <Backup state={state} staff={staff} /> : <NotMovedYet id={route} />}
+          {route === 'dashboard' ? <Home state={state} staff={staff} go={go} /> : route === 'tasks' ? <Tasks state={state} staff={staff} /> : route === 'leads' ? <Leads state={state} staff={staff} go={go} /> : route === 'clients' ? <Clients state={state} staff={staff} go={go} /> : route === 'payments' ? <Payments state={state} staff={staff} go={go} /> : route === 'billing' ? <Bills state={state} staff={staff} go={go} /> : route === 'attendance' ? <Attendance state={state} staff={staff} /> : route === 'social' ? <Social state={state} staff={staff} /> : route === 'team' ? <Team state={state} staff={staff} /> : route === 'quickboq' ? <QuickBoq state={state} staff={staff} /> : route === 'catalog' ? <Catalog state={state} staff={staff} /> : route === 'matcalc' ? <MatCalc state={state} staff={staff} /> : route === 'portfolio' ? <Portfolio state={state} staff={staff} /> : route === 'boq' ? <Boq state={state} staff={staff} /> : route === 'backup' ? <Backup state={state} staff={staff} /> : route === 'trash' ? <Trash state={state} staff={staff} /> : <NotMovedYet id={route} />}
         </main>
         <nav className="tabbar" aria-label="Main">
           {tabs.map(id => (

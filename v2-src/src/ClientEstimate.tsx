@@ -1,10 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Icon } from './icons';
 import { formatINR } from './lib/home';
 import { setFinalStatus, versionSummary } from './lib/clients';
-
-// the BOQ builder is still in the studio app; these links open the right estimate there
-const est = (cid: string, opt: string) => `../?est=${encodeURIComponent(cid)}&opt=${opt}`;
+import { createClientEstimate, createFinal, openFinal, openOption } from './lib/estflow';
 const FINAL_ST: [string, string][] = [['Draft', 'Draft'], ['Shared', 'Shared with client'], ['Approved', 'Approved by client']];
 
 export default function ClientEstimate({ c, state, perms }: { c: any; state: any; perms: any }) {
@@ -16,7 +13,7 @@ export default function ClientEstimate({ c, state, perms }: { c: any; state: any
       <section className="card empty">
         <h3>No estimate yet</h3>
         <p>Create the 3-option estimate (A, B &amp; C) for this client.</p>
-        {perms.canEditBoq && canBoq && <a className="btn pri" href={est(c.id, 'new')}>Create estimate <Icon name="out" size={16} /></a>}
+        {perms.canEditBoq && canBoq && <button type="button" className="btn pri" onClick={() => createClientEstimate(c.id)}>Create estimate</button>}
       </section>
     );
   }
@@ -25,7 +22,7 @@ export default function ClientEstimate({ c, state, perms }: { c: any; state: any
       <FinalCard c={c} boqs={boqs} perms={perms} canBoq={canBoq} />
       <section className="card">
         <h3><span>{boq.estimateNo || 'Estimate'} <span className="pmut0">· options shown to the client before booking</span></span>
-          {canBoq && <span className="h-acts"><a className="btn sm pri" href={est(c.id, '')}>Open BOQ builder <Icon name="out" size={14} /></a></span>}
+          {canBoq && <span className="h-acts"><button type="button" className="btn sm pri" onClick={() => openOption(c.id, '')}>Open BOQ builder</button></span>}
         </h3>
         <p className="pmut0">Dated {boq.estimateDate || '—'} · valid until {boq.validUntil || '—'}</p>
         {!boq.approvedVersion && <p className="pnote">No option approved yet. Open the estimate and use <b>Approve Active Option for Billing</b> once the client confirms.</p>}
@@ -39,7 +36,7 @@ export default function ClientEstimate({ c, state, perms }: { c: any; state: any
                 <b className="opt-t">{ver.title}</b>
                 {perms.canSeeMoney && <><div className="opt-v">{formatINR(sum.grandTotal)}</div><small>Taxable {formatINR(sum.taxableTotal)}{ver.includeGst ? ' + GST' : ''}</small></>}
                 {ver.scopeOfWork && <p>{ver.scopeOfWork}</p>}
-                {canBoq && <a className="btn sm" href={est(c.id, k)}>Open Option {k} <Icon name="out" size={14} /></a>}
+                {canBoq && <button type="button" className="btn sm" onClick={() => openOption(c.id, k)}>Open Option {k}</button>}
               </div>
             );
           })}
@@ -57,7 +54,7 @@ function FinalCard({ c, boqs, perms, canBoq }: { c: any; boqs: any; perms: any; 
       <section className="card">
         <h3>Final estimate</h3>
         <p className="pmut0">After the design is approved, make the final estimate here. It starts as a copy of {src && src.approvedVersion ? `the approved Option ${src.approvedVersion}` : 'the current option'}; change rooms, items and rates to match the approved design. The client's payment milestones follow it once the client approves it.</p>
-        {perms.canEditBoq && canBoq ? <a className="btn sm pri" href={est(c.id, 'newfinal')}>Create final estimate <Icon name="out" size={14} /></a> : <p className="pmut0">Ask the designer or admin to create it.</p>}
+        {perms.canEditBoq && canBoq ? <button type="button" className="btn sm pri" onClick={() => createFinal(c.id)}>Create final estimate</button> : <p className="pmut0">Ask the designer or admin to create it.</p>}
       </section>
     );
   }
@@ -68,7 +65,7 @@ function FinalCard({ c, boqs, perms, canBoq }: { c: any; boqs: any; perms: any; 
   return (
     <section className={'card fin' + (st === 'Approved' ? ' on' : '')}>
       <h3><span>Final estimate <span className={'tag' + (st === 'Approved' ? ' ok' : st === 'Shared' ? ' info' : '')}>{st === 'Approved' ? '✓ Approved by client' : st === 'Shared' ? 'Shared with client' : 'Draft'}</span></span>
-        {canBoq && <span className="h-acts"><a className="btn sm pri" href={est(c.id, 'final')}>Open final estimate <Icon name="out" size={14} /></a></span>}
+        {canBoq && <span className="h-acts"><button type="button" className="btn sm pri" onClick={() => openFinal(c.id)}>Open final estimate</button></span>}
       </h3>
       <p className="pmut0">{fb.estimateNo} · {fb.estimateDate || ''} · from Option {from}</p>
       {perms.canSeeMoney && <div className="fin-nums">

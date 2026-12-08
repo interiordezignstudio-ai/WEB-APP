@@ -21,6 +21,14 @@ function bankOf(sp: any) {
   return { accName: sp.name || '', bankName: /A\/?C|IFSC/i.test(first) ? '' : first, accNo: ac.trim(), ifsc: ifsc.toUpperCase(), branch: '', upi: '' };
 }
 
+/** Bank lines printed on a document kind ('estimate' | 'invoice' | 'sitebill') — the studio app's bankRowsFor. */
+export function bankRowsFor(state: any, kind: string): [string, string][] {
+  const sp = state.studioProfile || {};
+  if ((sp.bankShow || {})[kind] === false) return [];
+  const b = bankOf(sp);
+  return BANK_FIELDS.map(([k, l]) => [l, String(b[k] || '').trim()] as [string, string]).filter(([, v]) => v);
+}
+
 /** What the form shows. Opening the screen writes nothing. */
 export function brandView(state: any) {
   const sp = state.studioProfile || {};
@@ -97,7 +105,7 @@ export function restoreDefaultBanner() { if (putBanner('', false)) toast('Studio
 // ---- full backup (same file as the studio app's "Download full backup") ----
 export function lastBackup(): string { try { return localStorage.getItem(LAST_BACKUP_KEY) || ''; } catch { return ''; } }
 
-export function downloadFullBackup(): boolean {
+export function downloadFullBackup(label = 'full-backup'): boolean {
   const E = engine(); if (!E) return false;
   const keys = E.backupKeys();
   if (!keys[E.STORAGE_KEY]) { toast('Nothing saved on this device yet'); return false; }
@@ -106,10 +114,39 @@ export function downloadFullBackup(): boolean {
   const p = (n: number) => String(n).padStart(2, '0');
   const stamp = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}_${p(now.getHours())}${p(now.getMinutes())}`;
   const url = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: 'application/json' }));
-  const a = document.createElement('a'); a.href = url; a.download = `IDS_full-backup_${stamp}.json`; a.rel = 'noopener';
+  const a = document.createElement('a'); a.href = url; a.download = `IDS_${label}_${stamp}.json`; a.rel = 'noopener';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
   try { localStorage.setItem(LAST_BACKUP_KEY, now.toISOString()); } catch { /* ignore */ }
-  toast('Full backup downloaded');
+  if (label === 'full-backup') toast('Full backup downloaded');
   return true;
+}
+
+/** Restore a full backup file — same checks and steps as the studio app's restoreFullBackup:
+ *  only a full backup from this app is accepted, a backup of what is on this device downloads first,
+ *  and only the app's own keys are written (sign-in keys are never touched). */
+export async function restoreFullBackup(fileObj: File) {
+  const E = engine(); if (!E) return;
+  let file: any;
+  try { file = JSON.parse(await fileObj.text()); } catch { alert('This file could not be read. Please choose a backup file downloaded from this app.'); return; }
+  if (!file || file.format !== E.FULL_BACKUP_FORMAT || !file.keys || typeof file.keys[E.STORAGE_KEY] !== 'string') { alert('This is not a full backup from this app, so nothing was changed.'); return; }
+  try { JSON.parse(file.keys[E.STORAGE_KEY]); } catch { alert('This backup file is damaged, so nothing was changed.'); return; }
+  const s = file.summary || E.backupSummary(file.keys[E.STORAGE_KEY]);
+  const when = file.createdAt ? new Date(file.createdAt).toLocaleString('en-IN') : 'unknown date';
+  const msg = `Restore this backup from ${when}?\n\n${s.leads} leads · ${s.clients} clients · ${s.estimates} estimates · ${s.bills} bills · ${s.tasks} tasks · ${s.vendors} vendors\n\nFirst, a backup of what is on this device now will download, so you can go back. If Google Drive sync is on, newer changes saved in Drive will be merged back in after restoring.`;
+  if (!window.confirm(msg)) return;
+  downloadFullBackup('before-restore');
+  (window as any).__idsRestoring = true;
+  try {
+    Object.keys(file.keys).forEach(k => {
+      if (E.FULL_BACKUP_SKIP.has(k) || !(k.startsWith('interior_dezign') || k.startsWith('ids_'))) return;
+      if (typeof file.keys[k] === 'string') localStorage.setItem(k, file.keys[k]);
+    });
+  } catch {
+    (window as any).__idsRestoring = false;
+    alert('Restoring stopped because this device ran out of storage space. Your previous data was downloaded as a file just now; nothing else was deleted.');
+    return;
+  }
+  toast('Backup restored, reopening the app…');
+  setTimeout(() => location.reload(), 1500);
 }

@@ -46,7 +46,7 @@ export function loadImg(url: string): Promise<HTMLImageElement | null> {
   return new Promise(res => { if (!url) { res(null); return; } const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = url; });
 }
 /** PDF text: the built-in PDF fonts only know Western letters, so swap the rest. */
-export const pdfTxt = (v: any) => String(v == null ? '' : v).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/₹/g, 'Rs.').replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g, '');
+export const pdfTxt = (v: any) => String(v == null ? '' : v).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[•●]/g, '\u00B7').replace(/₹/g, 'Rs.').replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g, '');
 export const fileSafe = (n: any) => String(n || '').replace(/[\\/:*?"<>|#%]+/g, '-').replace(/\s+/g, '_').replace(/_+/g, '_').slice(0, 80) || 'file';
 
 export const isTouchDevice = () => (navigator.maxTouchPoints || 0) > 1 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);

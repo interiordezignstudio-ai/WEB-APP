@@ -1,19 +1,21 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
 import Dialog from './ui/Dialog';
-import { Icon } from './icons';
+import DocPreview from './DocPreview';
+import PhotoViewer from './ui/PhotoViewer';
+import type { Spec } from './lib/docspec';
 import { formatINR } from './lib/home';
-import { toast } from './lib/save';
+import { toast, uid } from './lib/save';
 import { safeHttpUrl, whatsappLink } from './lib/clients';
 import { fmtDay } from './lib/site';
 import { type PayDraft, poDraft, vendorById } from './lib/payments';
 import {
   GST_RATES, PO_STATUSES, SEL_STATUSES, SEL_UNITS, blankPoItem, compressImageFile, deletePO, deleteSelection, markPOSent, newPO, newSelection,
   poTotals, poWaText, savePO, saveSelection, selAmt, selCatNames, selRights, selToItem, setPOStatus, setSelectionStatus,
+  nameFromFile, newSelBulk, poSpec, saveSelBulk, saveSelCats, selCatRows, selCatUsed, selbBlankRow, selectionSpec, setSelShowRates, starterSelCats,
 } from './lib/selections';
 import { PayForm } from './ClientPayments';
 
-const CLASSIC = '../?classic=1';
 
 export default function ClientSelections({ c, state, staff, perms }: { c: any; state: any; staff: any; perms: any }) {
   const r = selRights(perms);
@@ -36,9 +38,12 @@ export default function ClientSelections({ c, state, staff, perms }: { c: any; s
 
 function SelList({ c, state, staff, r, all, makePO }: { c: any; state: any; staff: any; r: any; all: any[]; makePO: (ids: string[]) => void }) {
   const [f, setF] = useState({ cat: '', status: '', q: '' });
-  const [rates, setRates] = useState(state.selShowRates !== false);
+  const rates = state.selShowRates !== false;
   const [picked, setPicked] = useState<string[]>([]);
   const [form, setForm] = useState<{ id: string | null; d: any } | null>(null);
+  const [doc, setDoc] = useState<Spec | null>(null);
+  const [bulk, setBulk] = useState(false);
+  const [catsOpen, setCatsOpen] = useState(false);
   const showRates = r.money && rates;
   const q = f.q.toLowerCase();
   const shown = all.filter(s => (!f.cat || s.category === f.cat) && (!f.status || s.status === f.status) && (!q || [s.name, s.brand, s.code, s.description, s.room, s.category].join(' ').toLowerCase().includes(q)));
@@ -49,8 +54,9 @@ function SelList({ c, state, staff, r, all, makePO }: { c: any; state: any; staf
   return (
     <section className="card"><h3>Selections
       <span className="h-acts">
-        {all.length > 0 && <a className="btn sm g" href={CLASSIC}>PDF <Icon name="out" size={14} /></a>}
-        {r.editSel && <a className="btn sm g" href={CLASSIC}>Add many with photos <Icon name="out" size={14} /></a>}
+        {all.length > 0 && <button type="button" className="btn sm" onClick={() => setDoc(selectionSpec(state, c, f, showRates))}>PDF{r.money ? (showRates ? ' (with rates)' : ' (no rates)') : ''}</button>}
+        {r.editSel && <button type="button" className="btn sm" onClick={() => setCatsOpen(true)}>Categories</button>}
+        {r.editSel && <button type="button" className="btn sm" onClick={() => setBulk(true)}>📷 Add many items</button>}
         {r.editSel && <button type="button" className="btn sm pri" onClick={() => setForm({ id: null, d: newSelection(state, c.id) })}>+ Add selection</button>}
       </span>
     </h3>
@@ -58,7 +64,7 @@ function SelList({ c, state, staff, r, all, makePO }: { c: any; state: any; staf
         <select className="inp" aria-label="Category" value={f.cat} onChange={e => setF({ ...f, cat: e.target.value })}><option value="">All categories ({all.length})</option>{cats.filter(x => all.some(s => s.category === x)).map(x => <option key={x} value={x}>{x} ({all.filter(s => s.category === x).length})</option>)}</select>
         <select className="inp" aria-label="Status" value={f.status} onChange={e => setF({ ...f, status: e.target.value })}><option value="">Any status</option>{SEL_STATUSES.map(x => <option key={x}>{x}</option>)}</select>
         <input className="inp" type="search" aria-label="Search selections" placeholder="Search name, brand, room…" value={f.q} onChange={e => setF({ ...f, q: e.target.value })} />
-        {r.money && <label className="chk-row sm"><input type="checkbox" checked={rates} onChange={e => setRates(e.target.checked)} /> Show rates</label>}
+        {r.money && <label className="chk-row sm"><input type="checkbox" checked={rates} onChange={e => setSelShowRates(e.target.checked)} /> Show rates</label>}
       </div> : <p className="mut sm">Record what the client chooses: lights, tiles, fittings, laminates, fabrics… with a photo, product name, description and rate. Turn selections into purchase orders.</p>}
       {pk.length > 0 && r.po && <div className="pickbar"><span>{pk.length} selected</span><button type="button" className="btn sm pri" onClick={() => { makePO(pk); setPicked([]); }}>Create purchase order</button><button type="button" className="linkbtn" onClick={() => setPicked([])}>Clear</button></div>}
       {groups.map(([cat, list]) => (
@@ -88,6 +94,9 @@ function SelList({ c, state, staff, r, all, makePO }: { c: any; state: any; staf
       {all.length > 0 && !groups.length && <p className="none">No selections match.</p>}
       {showRates && shown.length > 0 && <p className="sel-total">Total of {shown.length} item{shown.length === 1 ? '' : 's'}: <b>{formatINR(shown.reduce((a, s) => a + selAmt(s), 0))}</b></p>}
       {form && <SelForm c={c} state={state} staff={staff} r={r} id={form.id} start={form.d} close={() => setForm(null)} />}
+      {doc && <DocPreview state={state} spec={doc} close={() => setDoc(null)} />}
+      {bulk && <SelBulk c={c} state={state} staff={staff} r={r} start={newSelBulk(state, c.id, f.cat)} close={() => setBulk(false)} />}
+      {catsOpen && <SelCats state={state} close={() => setCatsOpen(false)} />}
     </section>
   );
 }
@@ -144,6 +153,7 @@ function SelForm({ c, state, staff, r, id, start, close }: { c: any; state: any;
 
 function POList({ c, state, staff, r, pos, open }: { c: any; state: any; staff: any; r: any; pos: any[]; open: (x: { id: string | null; d: any }) => void }) {
   const [pay, setPay] = useState<PayDraft | null>(null);
+  const [doc, setDoc] = useState<Spec | null>(null);
   const shown = pos.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const T = new Map(pos.map(p => [p.id, poTotals(state, p)]));
   const sum = (k: string) => shown.filter(p => p.status !== 'Cancelled').reduce((a, p) => a + (T.get(p.id) as any)[k], 0);
@@ -164,13 +174,14 @@ function POList({ c, state, staff, r, pos, open }: { c: any; state: any; staff: 
             {r.po ? <select className="inp" aria-label={`Status of ${p.poNo}`} value={p.status} onChange={e => setPOStatus(p.id, e.target.value)}>{PO_STATUSES.map(x => <option key={x}>{x}</option>)}</select> : <span className="tag">{p.status}</span>}
             {v && v.phone && <a className="btn sm" href={whatsappLink(v.phone) + '?text=' + encodeURIComponent(poWaText(state, p, staff))} target="_blank" rel="noopener" onClick={() => { if (p.status === 'Draft') markPOSent(p.id); }}>WhatsApp</a>}
             {r.po && t.due > 0 && p.status !== 'Cancelled' && <button type="button" className="btn sm pri" onClick={() => setPay(poDraft(state, c, p, t.due))}>Pay {formatINR(t.due)}</button>}
-            <a className="btn sm g" href={CLASSIC}>PDF <Icon name="out" size={14} /></a>
+            <button type="button" className="btn sm" onClick={() => setDoc(poSpec(state, p))}>PDF</button>
             {r.po && <button type="button" className="btn sm" onClick={() => open({ id: p.id, d: JSON.parse(JSON.stringify(p)) })}>Edit</button>}
             {r.po && <button type="button" className="btn sm g" aria-label={`Delete purchase order ${p.poNo}`} title="Delete PO" onClick={() => deletePO(p.id, staff)}>✕</button>}
           </div>
         </div>
       ); })}
       {pay && <PayForm state={state} staff={staff} c={c} id={null} start={pay} close={() => setPay(null)} />}
+      {doc && <DocPreview state={state} spec={doc} close={() => setDoc(null)} />}
     </section>
   );
 }
@@ -182,6 +193,7 @@ function POForm({ c, state, staff, id, start, close }: { c: any; state: any; sta
   const vendors = (state.vendors || []).slice().sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
   const t = poTotals(state, { ...d, id: id || '_new' });
   const avail = (state.selections || []).filter((s: any) => s.clientId === d.clientId && !d.items.some((it: any) => it.selId === s.id) && (!s.poId || s.poId === id));
+  const [view, setView] = useState<{ list: string[]; i: number } | null>(null);
   const photo = async (iid: string, file?: File) => { if (!file) return; try { setItem(iid, { photo: await compressImageFile(file, 700, 0.72) }); } catch { toast('Could not read that photo'); } };
   const save = () => { const err = savePO(id, d, staff); if (err) { toast(err); return; } close(true); };
   return (
@@ -199,7 +211,8 @@ function POForm({ c, state, staff, id, start, close }: { c: any; state: any; sta
             <fieldset key={it.id} className="sb-line">
               <legend>Item {i + 1}</legend>
               <div className="po-line">
-                <label className="po-ph" title={it.photo ? 'Change photo' : 'Add photo'}>{it.photo ? <img src={it.photo} alt="" /> : <span>+ Photo</span>}<input type="file" accept="image/*" hidden onChange={e => photo(it.id, e.target.files?.[0])} /></label>
+                {it.photo ? <span className="po-ph po-ph-on"><img src={it.photo} alt={`Item ${i + 1} photo`} title="View photo" onClick={() => { const l = d.items.filter((x: any) => x.photo); setView({ list: l.map((x: any) => x.photo), i: l.findIndex((x: any) => x.id === it.id) }); }} /><button type="button" aria-label="Remove photo" onClick={() => setItem(it.id, { photo: '' })}>✕</button></span>
+                  : <label className="po-ph" title="Add photo"><span>+ Photo</span><input type="file" accept="image/*" hidden onChange={e => photo(it.id, e.target.files?.[0])} /></label>}
                 <div className="sb-grid po">
                   <label className="fl w2"><small>Item</small><input className="inp full" value={it.name} onChange={e => setItem(it.id, { name: e.target.value })} placeholder="Item name" /></label>
                   <label className="fl w2"><small>Description</small><input className="inp full" value={it.desc || ''} onChange={e => setItem(it.id, { desc: e.target.value })} placeholder="Size, colour, code…" /></label>
@@ -210,7 +223,6 @@ function POForm({ c, state, staff, id, start, close }: { c: any; state: any; sta
               </div>
               <div className="sb-line-f">
                 <span>Amount <b>{formatINR((Number(it.qty) || 0) * (Number(it.rate) || 0))}</b></span>
-                {it.photo && <button type="button" className="linkbtn" onClick={() => setItem(it.id, { photo: '' })}>Remove photo</button>}
                 <button type="button" className="btn sm g" disabled={d.items.length === 1} aria-label={`Remove item ${i + 1}`} onClick={() => setD((x: any) => ({ ...x, items: x.items.filter((y: any) => y.id !== it.id) }))}>✕ Remove</button>
               </div>
             </fieldset>
@@ -230,6 +242,92 @@ function POForm({ c, state, staff, id, start, close }: { c: any; state: any; sta
         <div className="dlg-acts"><button type="button" className="btn" onClick={() => close()}>Cancel</button><button type="submit" className="btn pri">{id ? 'Save changes' : 'Save purchase order'}</button></div>
         <datalist id="dl-selcats3">{selCatNames(state).map(n => <option key={n} value={n} />)}</datalist>
       </form>
+      {view && <PhotoViewer list={view.list} start={view.i} close={() => setView(null)} />}
+    </Dialog>
+  );
+}
+
+/** Category list for selections and purchase orders — same as the studio app's category editor. */
+function SelCats({ state, close }: { state: any; close: () => void }) {
+  const [rows, setRows] = useState<{ id: string; name: string; orig: string }[]>(() => selCatRows(state));
+  const [focusId, setFocusId] = useState('');
+  const add = () => { const r = { id: uid('sc'), name: '', orig: '' }; setRows(x => [...x, r]); setFocusId(r.id); };
+  return (
+    <Dialog title="Selection categories" onClose={close}>
+      <p className="mut sm">Used in Selections and Purchase orders. Renaming a category also renames it on the items and POs that use it. Deleting only removes it from this list — items keep their category.</p>
+      <div className="trade-list">
+        {rows.length ? rows.map(r => { const u = selCatUsed(state, r.orig); return (
+          <div className="trade-row" key={r.id}>
+            <input autoFocus={r.id === focusId} className="inp full" value={r.name} placeholder="e.g. Curtains & blinds" aria-label="Category"
+              onChange={e => setRows(x => x.map(y => (y.id === r.id ? { ...y, name: e.target.value } : y)))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
+            <span className="mut sm">{u ? `${u} in use` : ''}</span>
+            <button type="button" className="btn sm g" aria-label={'Delete ' + r.name} onClick={() => setRows(x => x.filter(y => y.id !== r.id))}>✕</button>
+          </div>
+        ); }) : <p className="mut">No categories. Add one below.</p>}
+      </div>
+      <div className="h-acts trade-more">
+        <button type="button" className="btn sm" onClick={add}>+ Add category</button>
+        <button type="button" className="btn sm" onClick={() => { if (window.confirm('Restore the starter category list?\n\nYour own categories in the list are replaced. Items keep their category.')) setRows(starterSelCats()); }}>Restore starter list</button>
+      </div>
+      <div className="dlg-acts"><button type="button" className="btn" onClick={close}>Cancel</button><button type="button" className="btn pri" onClick={() => { if (saveSelCats(rows)) close(); }}>Save list</button></div>
+    </Dialog>
+  );
+}
+
+/** Add many selections at once — one item per photo (the studio app's "Add many items"). */
+function SelBulk({ c, state, staff, r, start, close }: { c: any; state: any; staff: any; r: any; start: any; close: () => void }) {
+  const [cm, setCm] = useState<any>(start);
+  const [rows, setRows] = useState<any[]>([]);
+  const [busy, setBusy] = useState(false);
+  const vendors = (state.vendors || []).slice().sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
+  const setC = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setCm((x: any) => ({ ...x, [k]: e.target.value }));
+  const setRow = (id: string, patch: any) => setRows(x => x.map(y => (y.id === id ? { ...y, ...patch } : y)));
+  const addFiles = async (list: File[]) => {
+    const files = list.filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|gif)$/i.test(f.name)); if (!files.length) return;
+    setBusy(true); let bad = 0; const got: any[] = [];
+    for (const f of files) { try { got.push(selbBlankRow(await compressImageFile(f), nameFromFile(f.name))); } catch { bad++; } }
+    setRows(x => [...x, ...got]); setBusy(false);
+    toast(`${files.length - bad} photo${files.length - bad === 1 ? '' : 's'} added${bad ? ` · ${bad} could not be read` : ''} — now type the names`);
+  };
+  const changePhoto = async (id: string, f?: File) => { if (!f) return; try { const ph = await compressImageFile(f); setRows(x => x.map(y => (y.id === id ? { ...y, photo: ph, name: y.name || nameFromFile(f.name) } : y))); } catch { toast('Could not read that photo'); } };
+  const save = () => { const res = saveSelBulk(c.id, cm, rows, staff); if (res.err) { toast(res.err); if (res.focus) document.getElementById('selb-' + res.focus)?.focus(); return; } close(); };
+  const n = rows.length;
+  return (
+    <Dialog title="Add many items" onClose={close} wide>
+      <p className="mut sm">{c.name} · these details apply to every item below</p>
+      <div className="fgrid">
+        <label className="fl"><small>Category</small><input className="inp full" list="dl-selcats4" value={cm.category} onChange={setC('category')} /></label>
+        <label className="fl"><small>Room / area</small><input className="inp full" value={cm.room} onChange={setC('room')} placeholder="e.g. Master bedroom" /></label>
+        <label className="fl"><small>Vendor / shop</small><select className="inp full" value={cm.vendorId} onChange={setC('vendorId')}><option value="">— not decided —</option>{vendors.map((v: any) => <option key={v.id} value={v.id}>{v.name}{v.trade ? ' · ' + v.trade : ''}</option>)}<option value="__new">+ New vendor / shop name…</option></select></label>
+        <label className="fl"><small>Status</small><select className="inp full" value={cm.status} onChange={setC('status')}>{SEL_STATUSES.map(x => <option key={x}>{x}</option>)}</select></label>
+        {cm.vendorId === '__new' && <>
+          <label className="fl"><small>Vendor / shop name *</small><input className="inp full" value={cm.nvName} onChange={setC('nvName')} /></label>
+          <label className="fl"><small>Phone (optional)</small><input className="inp full" type="tel" inputMode="tel" value={cm.nvPhone} onChange={setC('nvPhone')} /></label>
+        </>}
+      </div>
+      <div className="h-acts selb-add">
+        <label className={'btn pri' + (busy ? ' dis' : '')}>📷 Choose photos (pick many)<input type="file" accept="image/*" multiple hidden disabled={busy} onChange={e => { addFiles([...(e.target.files || [])]); e.target.value = ''; }} /></label>
+        <button type="button" className="btn" onClick={() => { const row = selbBlankRow(); setRows(x => [...x, row]); setTimeout(() => document.getElementById('selb-' + row.id)?.focus(), 30); }}>+ Item without photo</button>
+        <span className="mut sm">Each photo becomes one item. Tap a photo to change it.</span>
+      </div>
+      <div className="selb-list">
+        {rows.length ? rows.map((row, i) => (
+          <div className="selb-row" key={row.id}>
+            <label className="po-ph selb-ph" title="Change photo">{row.photo ? <img src={row.photo} alt="" /> : <span>📷 Add photo</span>}<input type="file" accept="image/*" hidden onChange={e => { changePhoto(row.id, e.target.files?.[0]); e.target.value = ''; }} /></label>
+            <div className="selb-f">
+              <input id={'selb-' + row.id} className="inp full" aria-label={`Item ${i + 1} name`} value={row.name} placeholder={`Item ${i + 1} name *`} onChange={e => setRow(row.id, { name: e.target.value })} />
+              <input className="inp full" aria-label="Brand / code" value={row.brand} placeholder="Brand / code" onChange={e => setRow(row.id, { brand: e.target.value })} />
+              <input className="inp full" type="number" inputMode="decimal" min={0} step="0.01" aria-label="Qty" value={row.qty} placeholder="Qty" onChange={e => setRow(row.id, { qty: e.target.value })} />
+              <select className="inp full" aria-label="Unit" value={row.unit} onChange={e => setRow(row.id, { unit: e.target.value })}>{SEL_UNITS.map(u => <option key={u}>{u}</option>)}</select>
+              {r.money ? <input className="inp full" type="number" inputMode="decimal" min={0} aria-label="Rate" value={row.rate} placeholder="Rate ₹" onChange={e => setRow(row.id, { rate: e.target.value })} /> : <span />}
+              <input className="inp full selb-desc" aria-label="Description" value={row.description} placeholder="Description: colour, size, finish… (optional)" onChange={e => setRow(row.id, { description: e.target.value })} />
+            </div>
+            <button type="button" className="btn sm g" aria-label="Remove item" onClick={() => setRows(x => x.filter(y => y.id !== row.id))}>✕</button>
+          </div>
+        )) : <p className="none">No items yet. Choose photos above. You can select many photos at once from your phone or computer.</p>}
+      </div>
+      <div className="dlg-acts"><button type="button" className="btn" onClick={close}>Cancel</button><button type="button" className="btn pri" disabled={!n} onClick={save}>Save {n} item{n === 1 ? '' : 's'}</button></div>
+      <datalist id="dl-selcats4">{selCatNames(state).map(x => <option key={x} value={x} />)}</datalist>
     </Dialog>
   );
 }

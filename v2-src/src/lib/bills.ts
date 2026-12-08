@@ -5,6 +5,8 @@ import { saveStudio, toast, uid } from './save';
 import { getDateOffset, versionSummary } from './clients';
 import { msList } from './payments';
 import { trashArr } from './selections';
+import { bankRowsFor } from './backup';
+import type { Spec } from './docspec';
 
 export const BILL_STATUSES = ['Draft', 'Sent', 'Paid'];
 export const TAX_TYPES: [string, string][] = [['CGST_SGST', 'Maharashtra Intra-State (9% CGST + 9% SGST)'], ['IGST', 'Inter-State Supply (18% IGST)']];
@@ -114,4 +116,21 @@ export function saveBill(state: any, d: BillDraft): string {
   if (!ok) return 'Could not save. Please try again.';
   toast(`GST bill ${no} created · ${formatINR(amt)} + GST`);
   return '';
+}
+
+/** The GST tax invoice (preview + PDF) — the studio app's buildInvoicePreviewHtml / invoice PDF. */
+export function invoiceSpec(state: any, inv: any): Spec {
+  const taxable = Number(inv.taxableAmount) || 0; const gst = invGst(inv); const total = taxable + gst;
+  const tag = inv.gstBasis === 'material' ? ` on material value ${formatINR(inv.gstBase || 0)}` : '';
+  const tax: [string, string][] = inv.taxType === 'IGST' ? [[`IGST @ 18%${tag}`, formatINR(gst)]] : [[`CGST @ 9%${tag}`, formatINR(gst / 2)], [`SGST @ 9%${tag}`, formatINR(gst / 2)]];
+  return {
+    title: 'GST TAX INVOICE', docTitle: `Tax Invoice — ${inv.invoiceNo}`, filename: String(inv.invoiceNo || 'Invoice').replace(/\//g, '_'),
+    info: { leftLabel: 'Billed To', leftName: inv.clientName || '', rightLabel: 'Invoice Details', rightLines: [`Invoice No: ${inv.invoiceNo}`, `Date: ${inv.date} • Status: ${inv.status}`] },
+    blocks: [
+      { type: 'table', cols: [{ label: 'SAC', w: 22 }, { label: 'Milestone Description', w: 119 }, { label: 'Taxable Value (₹)', w: 45, align: 'right' }], rows: [{ cells: ['998391', `${inv.milestone} — Interior Design & Turnkey Execution Services`, formatINR(taxable)] }] },
+      { type: 'totals', rows: [...tax, ['Total Invoice Amount', formatINR(total), { bold: true, fill: '#F8E9DF', color: '#A44A22' }]] },
+      { type: 'bank', rows: bankRowsFor(state, 'invoice') },
+    ],
+    footer: true,
+  };
 }

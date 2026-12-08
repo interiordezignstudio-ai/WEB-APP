@@ -3,6 +3,8 @@
 import { formatINR } from './home';
 import { saveStudio, toast, uid } from './save';
 import { getDateOffset } from './clients';
+import { fmtDay } from './site';
+import type { Spec } from './docspec';
 
 export const ATT_STATUSES: [string, string, string][] = [['present', 'Present', '#0F7457'], ['site', 'On site', '#1D6A96'], ['wfh', 'Work from home', '#6D28D9'], ['half', 'Half day', '#B45309'], ['leave', 'Leave', '#B4233F'], ['absent', 'Absent', '#78716C'], ['holiday', 'Holiday / week off', '#57534E']];
 export const attStatus = (k: string) => ATT_STATUSES.find(x => x[0] === k) || ATT_STATUSES[0];
@@ -107,4 +109,27 @@ export function salCsv(s: any, month: string) {
   const lines = [['Staff', 'Email', 'Monthly salary', 'Present', 'Half days', 'Leave', 'Absent', 'Loss-of-pay days', 'Loss of pay', 'Bonus', 'Deductions', 'Net pay', 'Paid on', 'Mode', 'Reference'].map(q).join(',')];
   (s.staff || []).forEach((st: any) => { const k: any = salCalc(s, st.email, month); lines.push([st.name, st.email, k.monthly, k.present, k.half, k.leave, k.absent, k.lop, k.lopAmt, k.bonus, k.deduct, k.net, k.paid ? k.run.paidOn : '', k.paid ? k.run.mode : '', k.paid ? k.run.ref : ''].map(q).join(',')); });
   download('﻿' + lines.join('\r\n'), `Salary_${month}.csv`);
+}
+
+/** Salary slip (preview + PDF) — the studio app's salSlipSpec. */
+export function salSlipSpec(s: any, email: string, month: string): Spec {
+  const e = String(email).toLowerCase();
+  const st = (s.staff || []).find((x: any) => String(x.email).toLowerCase() === e) || { name: e, email: e };
+  const k: any = salCalc(s, e, month);
+  const rows: any[] = [
+    { cells: ['Monthly salary', formatINR(k.monthly)] },
+    { cells: [{ main: 'Loss of pay', sub: `${k.lop} day(s) × ${formatINR(k.perDay)} per day` }, `− ${formatINR(k.lopAmt)}`] },
+  ];
+  if (k.bonus) rows.push({ cells: ['Bonus / incentive', formatINR(k.bonus)] });
+  if (k.deduct) rows.push({ cells: ['Deductions / advance', `− ${formatINR(k.deduct)}`] });
+  return {
+    title: 'SALARY SLIP', docTitle: `Salary slip — ${st.name} — ${monthTitle(month)}`, filename: `Salary_${String(st.name).replace(/[^\w]+/g, '_')}_${month}`,
+    info: { leftLabel: 'Employee', leftName: st.name, leftSub: [st.role, st.email].filter(Boolean).join(' · '), rightLabel: 'Salary for', rightLines: [monthTitle(month), k.paid ? `Paid on ${fmtDay(k.run.paidOn)}${k.run.mode ? ' · ' + k.run.mode : ''}` : 'Not paid yet', k.paid && k.run.ref ? `Ref: ${k.run.ref}` : ''].filter(Boolean) },
+    blocks: [
+      { type: 'table', cols: [{ label: 'Description', w: 130 }, { label: 'Amount', w: 56, align: 'right' }], rows },
+      { type: 'totals', rows: [['Net pay', formatINR(k.net), { bold: true, fill: '#F8E9DF', color: '#A44A22' }]] },
+      { type: 'text', text: `Attendance: ${k.present} present, ${k.half} half day(s), ${k.leave} leave, ${k.absent} absent. Working days basis: ${k.basis}.${k.note ? ' Note: ' + k.note : ''}` },
+    ],
+    signatures: ['Employee signature', `For ${(s.studioProfile || {}).name || 'Studio'}`],
+  };
 }

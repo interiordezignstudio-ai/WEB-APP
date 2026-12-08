@@ -1,0 +1,265 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// Estimate documents — port of the studio app's buildBoqPreviewHtml (one option), buildThreeVersionComparisonHtml
+// (3 options) and buildEstimateAppendixHtml (specifications & terms), drawn by the shared document maker.
+import { formatINR } from './home';
+import { bankRowsFor } from './backup';
+import { pfData, refLink } from './portfolio';
+import { tierPct } from './catalog';
+import { getDateOffset } from './tasks';
+import { boqChange, ensureBoq, syncAll, combinedFeeLabel, feesCombinedOn, roomAmt, summary, tierCfg, KEYS } from './boq';
+import { saveStudio, toast } from './save';
+import { DEFAULT_TIER_SPECS, DEFAULT_TIER_TERMS, processFromText, processSteps, processSvg, processToText } from './estdefaults';
+export { processSteps, processSvg, processToText, processFromText };
+import type { Spec, SpecBlock } from './docspec';
+
+type Kind = 'specs' | 'terms';
+type Row = { type: 'heading'; text: string } | { type: 'row'; label: string; text: string };
+
+// ---- specifications & terms ----
+export function parseAppendixText(text: string): Row[] {
+  return String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(line => {
+    if (/^#{1,3}\s+/.test(line)) return { type: 'heading', text: line.replace(/^#{1,3}\s+/, '') } as Row;
+    const clean = line.replace(/^(\d+[.)]|[-•*])\s+/, '');
+    const i = clean.indexOf(':');
+    if (i > 0 && i <= 48) return { type: 'row', label: clean.slice(0, i).trim(), text: clean.slice(i + 1).trim() } as Row;
+    return { type: 'row', label: '', text: clean } as Row;
+  });
+}
+export function studioTierTemplate(state: any, kind: Kind, tier: string): string {
+  const prof = state.studioProfile || {};
+  const saved = prof[`${kind}Templates`];
+  if (saved && typeof saved[tier] === 'string') return saved[tier];
+  if (tier === 'A' && typeof prof[`${kind}Template`] === 'string') return prof[`${kind}Template`];
+  return ((kind === 'specs' ? DEFAULT_TIER_SPECS : DEFAULT_TIER_TERMS) as any)[tier] || '';
+}
+export function tierAppendixText(state: any, boq: any, kind: Kind, tier: string) {
+  const ver = boq && boq.versions ? boq.versions[tier] : null;
+  if (ver && typeof ver[`${kind}Text`] === 'string') return { text: ver[`${kind}Text`] as string, custom: true };
+  if (tier === 'A' && boq && typeof boq[`${kind}Text`] === 'string') return { text: boq[`${kind}Text`] as string, custom: true };
+  return { text: studioTierTemplate(state, kind, tier), custom: false };
+}
+function mergeTierRows(state: any, boq: any, kind: Kind) {
+  const order: string[] = []; const map = new Map<string, any>();
+  KEYS.forEach(t => {
+    let lastHeading = '';
+    parseAppendixText(tierAppendixText(state, boq, kind, t).text).forEach((r, idx) => {
+      if (r.type === 'heading') { lastHeading = r.text; const key = 'h:' + r.text.toLowerCase(); if (!map.has(key)) { map.set(key, { type: 'heading', text: r.text }); order.push(key); } return; }
+      const key = r.label ? 'r:' + lastHeading.toLowerCase() + '|' + r.label.toLowerCase() : 'n:' + t + idx;
+      if (!map.has(key)) { map.set(key, { type: 'row', label: r.label, byTier: {} }); order.push(key); }
+      map.get(key).byTier[t] = r.text;
+    });
+  });
+  return order.map(k => { const e = map.get(k); if (e.type === 'row') { const vals = KEYS.map(t => e.byTier[t] || ''); e.same = vals.every(v => v === vals[0]); } return e; });
+}
+function appendixBlocks(state: any, boq: any, mode: string): SpecBlock[] {
+  const cmp = mode === 'compare'; const tier = cmp ? 'A' : mode;
+  const showSpecs = boq.showSpecs !== false, showTerms = boq.showTerms !== false, showSign = boq.showSign !== false;
+  const tierTitle = (t: string) => (boq.versions && boq.versions[t] && boq.versions[t].title) || `Option ${t}`;
+  const note = cmp ? undefined : tierTitle(tier);
+  const out: SpecBlock[] = [];
+  if (showSpecs) {
+    const title = 'Material Specifications & Craftsmanship Benchmark';
+    if (cmp) {
+      const rows = mergeTierRows(state, boq, 'specs');
+      if (rows.length) out.push({ type: 'kv', title, heads: KEYS.map(tierTitle), rows: rows.map((r: any) => r.type === 'heading' ? { h: r.text } : { l: r.label, cells: r.same ? [r.byTier.A || ''] : KEYS.map(t => r.byTier[t] || '') }) });
+    } else {
+      const rows = parseAppendixText(tierAppendixText(state, boq, 'specs', tier).text);
+      if (rows.length) out.push({ type: 'kv', title, note, rows: rows.map(r => r.type === 'heading' ? { h: r.text } : { l: r.label, cells: [r.text] }) });
+    }
+  }
+  if (showTerms) {
+    const title = 'Notes & Terms of Agreement';
+    if (cmp) {
+      const rows = mergeTierRows(state, boq, 'terms');
+      if (rows.length) out.push({ type: 'terms', title, rows: rows.map((r: any) => r.type === 'heading' ? { h: r.text } : r.same ? { l: r.label, t: r.byTier.A || '' } : { l: r.label, by: KEYS.filter(t => r.byTier[t]).map(t => [t, r.byTier[t]] as [string, string]) }) });
+    } else {
+      const rows = parseAppendixText(tierAppendixText(state, boq, 'terms', tier).text);
+      if (rows.length) out.push({ type: 'terms', title, note, rows: rows.map(r => r.type === 'heading' ? { h: r.text } : { l: r.label, t: r.text }) });
+    }
+  }
+  if (showSign && (showSpecs || showTerms)) {
+    const studio = (state.studioProfile && state.studioProfile.name) || 'Interior Dezign Studio';
+    out.push({ type: 'signs', boxes: [['For the Studio', `${studio} — Authorised Signatory`], ['Accepted by the Client', boq.clientName || 'Client']], note: `By signing, the client confirms they have read and agree to the specifications, notes and terms above${cmp ? ' for the option they select' : ''}.` });
+  }
+  return out;
+}
+
+// ---- what the PDF shows (labour-only lines marked, a hidden discount folded into the rates) ----
+function pdfVersionDiscount(v: any) {
+  const sm = summary(v);
+  if (!(sm.discount > 0) || v.discountShow !== false) return v;
+  const f = sm.discountFactor; const c = JSON.parse(JSON.stringify(v));
+  (c.rooms || []).forEach((r: any) => (r.items || []).forEach((it: any) => {
+    it.rate = Math.round((Number(it.rate) || 0) * f * 100) / 100;
+    ['materialRate', 'labourRate'].forEach(k => { if (Number(it[k])) it[k] = Math.round(Number(it[k]) * f * 100) / 100; });
+  }));
+  const ff = sm.discountOn === 'work' ? 1 : f;
+  if (sm.designFee > 0) { c.designFeeType = 'fixed'; c.designFeeVal = Math.round(sm.designFee * ff * 100) / 100; }
+  if (sm.execFee > 0) { c.execFeeType = 'fixed'; c.execFeeVal = Math.round(sm.execFee * ff * 100) / 100; }
+  c.discountVal = 0;
+  return c;
+}
+export function pdfVersion(v: any) {
+  if (!v) return v;
+  if ((v.rooms || []).some((r: any) => (r.items || []).some((it: any) => it.labourOnly))) {
+    const m = JSON.parse(JSON.stringify(v));
+    m.rooms.forEach((r: any) => (r.items || []).forEach((it: any) => { if (it.labourOnly && !/labour only/i.test(it.desc || '')) it.desc = `${it.desc || ''} (Labour only)`.trim(); }));
+    return pdfVersionDiscount(m);
+  }
+  return pdfVersionDiscount(v);
+}
+const displayBoq = (boq: any) => { const vs: any = {}; Object.keys(boq.versions || {}).forEach(k => { vs[k] = pdfVersion(boq.versions[k]); }); return { ...boq, versions: vs }; };
+const n2 = (v: any) => Number((Number(v) || 0).toFixed(2));
+const pctOf = (t: any) => (t || 'pct') !== 'fixed';
+function feeLines(ver: any, sm: any): [string, number][] {
+  if (feesCombinedOn(ver)) {
+    const tot = (sm.designFee || 0) + (sm.execFee || 0); if (!(tot > 0)) return [];
+    const tag = pctOf(ver.designFeeType) && pctOf(ver.execFeeType) ? ` (${n2(n2(ver.designFeeVal) + n2(ver.execFeeVal))}%)` : '';
+    return [[combinedFeeLabel(ver) + tag, tot]];
+  }
+  const out: [string, number][] = [];
+  if (sm.designFee > 0) out.push([`Design Fee${pctOf(ver.designFeeType) ? ` (${n2(ver.designFeeVal)}%)` : ''}`, sm.designFee]);
+  if (sm.execFee > 0) out.push([`Site Execution Fee${pctOf(ver.execFeeType) ? ` (${n2(ver.execFeeVal)}%)` : ''}`, sm.execFee]);
+  return out;
+}
+const refTiers = (state: any) => { const have = new Set(pfData(state).items.filter((x: any) => x.tier).map((x: any) => x.tier)); return KEYS.filter(k => have.has(k)); };
+function refBlock(state: any, keys: string[]): SpecBlock[] {
+  const ks = keys.filter(k => (refTiers(state) as string[]).includes(k)); if (!ks.length) return [];
+  return [{ type: 'links', items: ks.map(k => { const t = tierCfg(state, k); return { kicker: `SEE HOW OPTION ${k} LOOKS`, title: t.name, sub: ks.length === 1 ? t.scope : undefined, url: refLink(k) }; }) }];
+}
+const processBlock = (state: any, boq: any): SpecBlock[] => { if (boq.showProcess === false) return []; const st = processSteps(state); return st.length ? [{ type: 'svg', svg: processSvg(st) }] : []; };
+const clientOf = (state: any, id: string) => (state.clients || []).find((c: any) => c.id === id);
+export const boqDocTitle = (boq: any) => (boq && boq.isFinal ? 'FINAL ESTIMATE & BOQ' : 'INTERIOR ESTIMATE & BOQ');
+
+/** One option of an estimate (the studio app's "Preview this option" / "Export PDF"). */
+export function estimateSpec(state: any, id: string, boq: any): Spec {
+  const client = clientOf(state, id); const k = boq.activeVersion || 'A';
+  const v = pdfVersion(boq.versions[k]); const sm = summary(v);
+  const name = boq.clientName || (client && client.name) || 'Valued Client';
+  const contact = boq.clientContact || (client && client.phone) || '';
+  const estNo = `${boq.estimateNo || 'EST-2026-041'} (Option ${k})`;
+  const blocks: SpecBlock[] = [];
+  const groups = (v.groups || []).length > 0;
+  v.rooms.forEach((r: any, i: number) => {
+    if (groups && r.group && (i === 0 || (v.rooms[i - 1].group || '') !== r.group)) blocks.push({ type: 'heading', band: true, text: r.group, right: `Section Total: ${formatINR(v.rooms.filter((x: any) => (x.group || '') === r.group).reduce((s: number, x: any) => s + roomAmt(x), 0))}` });
+    blocks.push({ type: 'heading', text: r.name, right: `Room Sub-Total: ${formatINR(roomAmt(r))}` });
+    blocks.push({ type: 'table', cols: [{ label: '#', w: 8 }, { label: 'Scope Description & Specifications', w: 76 }, { label: 'Dim (ft)', w: 19, align: 'right' }, { label: 'Qty', w: 15, align: 'right' }, { label: 'Unit', w: 16 }, { label: 'Rate (₹)', w: 25, align: 'right' }, { label: 'Amount (₹)', w: 27, align: 'right' }],
+      rows: (r.items || []).map((it: any, j: number) => ({ cells: [String(j + 1), { main: it.desc || '', sub: it.specs ? `Specifications: ${it.specs}` : '' }, it.len && it.ht ? `${it.len} × ${it.ht}` : '—', String(it.qty ?? ''), it.unit || '', formatINR(it.rate) + (it.labourOnly ? '\nLABOUR ONLY' : ''), formatINR((Number(it.qty) || 0) * (Number(it.rate) || 0))] })) });
+  });
+  const tot: [string, string, any?][] = [['BOQ Work Sub-Total', formatINR(sm.subtotal)]];
+  feeLines(v, sm).forEach(([l, a]) => tot.push([l, formatINR(a)]));
+  if (sm.discountShown) tot.push([sm.discountLabel, `− ${formatINR(sm.discount)}`, { color: '#0F7457' }]);
+  if (sm.designFee > 0 || sm.execFee > 0 || sm.discountShown) tot.push(['Total Before GST', formatINR(sm.taxableTotal)]);
+  if (v.includeGst && sm.gstBasis === 'material') tot.push(['GST charged on material value', formatINR(sm.gstBase)]);
+  if (v.includeGst) { tot.push(['CGST (9%)', formatINR(sm.cgst)]); tot.push(['SGST (9%)', formatINR(sm.sgst)]); }
+  tot.push(['Grand Total', formatINR(sm.grandTotal), { bold: true, fill: '#F8E9DF', color: '#A44A22' }]);
+  blocks.push({ type: 'totals', rows: tot });
+  if (v.rooms.some((r: any) => (r.items || []).some((x: any) => x.labourOnly))) blocks.push({ type: 'text', color: '#1D6A96', text: 'Lines marked LABOUR ONLY: the rate is for labour only — the material is supplied by the client.' });
+  blocks.push(...refBlock(state, [k]), { type: 'bank', rows: bankRowsFor(state, 'estimate') }, ...processBlock(state, boq), ...appendixBlocks(state, boq, k));
+  return {
+    title: boqDocTitle(boq), docTitle: `${boq.estimateNo} (Option ${k}) — ${name}`,
+    filename: `${boq.estimateNo || 'EST'}_Option_${k}_${name.replace(/\s+/g, '_')}`,
+    info: { leftLabel: 'Prepared For (Client)', leftName: name, leftSub: contact ? `Contact: ${contact}` : '', rightLabel: 'Estimate & Option Details',
+      rightLines: [v.title || `Option ${k}`, `Estimate No: ${estNo}`, `Date: ${boq.estimateDate || getDateOffset(0)}${boq.validUntil ? ` · Valid Until: ${boq.validUntil}` : ''}`],
+      rows: [['Project / Site Address', boq.siteAddress || (client && client.address) || 'Pune, Maharashtra'], [`Scope of Work (${v.title || 'Option ' + k})`, v.scopeOfWork || 'Turnkey Interior Works']] },
+    blocks, footer: true,
+  };
+}
+
+/** All three options side by side (the studio app's "3-option comparison"). */
+export function comparisonSpec(state: any, id: string, boq0: any): Spec {
+  const boq = displayBoq(boq0); const client = clientOf(state, id);
+  const name = boq.clientName || (client && client.name) || 'Valued Client';
+  const addr = boq.siteAddress || (client && client.address) || 'Pune, Maharashtra';
+  const rooms: string[] = []; KEYS.forEach(k => (boq.versions[k].rooms || []).forEach((r: any) => { if (!rooms.includes(r.name)) rooms.push(r.name); }));
+  const sums: any = { A: summary(boq.versions.A), B: summary(boq.versions.B), C: summary(boq.versions.C) };
+  const v = boq.versions.A; const any = (f: (s: any) => number) => KEYS.some(k => f(sums[k]) > 0);
+  const fees: [string, (k: string) => number][] = feesCombinedOn(v) ? (any(x => x.designFee + x.execFee) ? [[combinedFeeLabel(v), k => sums[k].designFee + sums[k].execFee]] : [])
+    : [any(x => x.designFee) ? ['Design Fee', (k: string) => sums[k].designFee] : null, any(x => x.execFee) ? ['Site Execution Fee', (k: string) => sums[k].execFee] : null].filter(Boolean) as any;
+  const row = (l: string, f: (k: string) => any, o: any = {}) => ({ ...o, cells: [{ main: l }, ...KEYS.map(f)] });
+  const rows: any[] = [
+    row('Finish Tier', k => boq.versions[k].title || `Option ${k}`, { bold: true }),
+    row('Scope & Finish Tier', k => boq.versions[k].scopeOfWork || '—'),
+    ...rooms.map(rn => row(rn, k => { const rm = (boq.versions[k].rooms || []).find((r: any) => r.name === rn); return rm ? { main: formatINR(roomAmt(rm)), sub: `${rm.items.length} items` } : '—'; })),
+    row('BOQ Work Sub-Total', k => ({ main: formatINR(sums[k].subtotal) }), { fill: '#FAF9F6' }),
+    ...fees.map(([l, a]) => row(l, k => formatINR(a(k)))),
+    ...(KEYS.some(k => sums[k].discountShown) ? [row('Discount', k => (sums[k].discountShown ? '− ' + formatINR(sums[k].discount) : '—'))] : []),
+    row(sums.A.gstBasis === 'material' ? 'GST (18% on material)' : 'GST (18%)', k => formatINR(sums[k].gst)),
+    row('Grand Total (Incl. GST)', k => ({ main: formatINR(sums[k].grandTotal) }), { fill: '#F8E9DF' }),
+  ];
+  return {
+    title: '3-OPTION ESTIMATE COMPARISON PROPOSAL', docTitle: `3-Option Comparison — ${name}`,
+    filename: `${boq.estimateNo}_3_Option_Comparison_${name.replace(/\s+/g, '_')}`,
+    info: { leftLabel: 'Prepared For', leftName: name, leftSub: `Site: ${addr}`, rightLabel: 'Proposal Reference', rightLines: [`Estimate No: ${boq.estimateNo}`, `Date: ${boq.estimateDate}${boq.validUntil ? ` · Valid Until: ${boq.validUntil}` : ''}`] },
+    blocks: [
+      { type: 'table', cols: [{ label: 'Comparison Parameter', w: 45 }, { label: 'Option A', w: 46 }, { label: 'Option B', w: 47 }, { label: 'Option C', w: 48 }], rows },
+      ...refBlock(state, ['A', 'B', 'C']), { type: 'bank', rows: bankRowsFor(state, 'estimate') }, ...processBlock(state, boq), ...appendixBlocks(state, boq, 'compare'),
+    ],
+    footer: true,
+  };
+}
+
+// ---- the specifications & terms editor (studio app: boq-appendix-card) ----
+/** Typing in the box: this option of this estimate gets its own text. */
+export const setAppendixText = (id: string, kind: Kind, text: string) => boqChange(id, ({ boq, v }) => { v[`${kind}Text`] = text; if (boq.activeVersion === 'A') delete boq[`${kind}Text`]; }, false);
+export function saveAppendixDefault(id: string, kind: Kind, text: string) {
+  let tier = 'A';
+  boqChange(id, ({ boq, v, data }) => { tier = boq.activeVersion; if (!data.studioProfile) data.studioProfile = {}; const store = data.studioProfile[`${kind}Templates`] = data.studioProfile[`${kind}Templates`] || {}; store[tier] = text; delete v[`${kind}Text`]; if (tier === 'A') delete boq[`${kind}Text`]; }, false);
+  toast(`Saved as Option ${tier} studio default — used on every estimate's Option ${tier}`);
+}
+export function resetAppendix(state: any, id: string, boq: any, kind: Kind) {
+  const tier = boq.activeVersion || 'A';
+  if (tierAppendixText(state, boq, kind, tier).custom && !window.confirm(`Replace Option ${tier}'s text in this estimate with your Option ${tier} studio default?`)) return;
+  boqChange(id, ({ boq: b, v }) => { delete v[`${kind}Text`]; if (tier === 'A') delete b[`${kind}Text`]; }, false);
+  toast(`Reset to Option ${tier} default`);
+}
+export function setAppendixFlag(id: string, key: 'showSpecs' | 'showTerms' | 'showSign' | 'showProcess', on: boolean) {
+  boqChange(id, ({ boq }) => { boq[key] = on; }, false);
+  toast(on ? 'Will be printed on the estimate' : 'Hidden from the estimate');
+}
+/** "Save steps" — the same steps on every estimate. */
+export function saveProcess(text: string) {
+  const steps = processFromText(text);
+  if (steps.length < 3) { toast('Add at least 3 steps — one block per step, with an empty line between steps'); return false; }
+  saveStudio(d => { if (!d.studioProfile) d.studioProfile = {}; d.studioProfile.process = steps; });
+  toast(`Saved ${steps.length} steps — used on every estimate`); return true;
+}
+export function resetProcess() {
+  if (!window.confirm('Use the standard 6 steps instead of your own?')) return false;
+  saveStudio(d => { if (d.studioProfile) delete d.studioProfile.process; });
+  toast('Standard steps restored'); return true;
+}
+
+// ---- Option A / B / C settings (studio defaults for every estimate) ----
+export const TIER_START: Record<string, { name: string; title: string; scope: string; pct: number }> = {
+  A: { name: 'Essential', title: 'Option A: Essential Laminate', scope: 'Essential 1mm Matte Laminate & BWP Marine Ply Package', pct: 0 },
+  B: { name: 'Premium', title: 'Option B: Premium PU & Acrylic', scope: 'Premium High-Gloss Acrylic Kitchen & Matte PU Finish Package', pct: 20 },
+  C: { name: 'Luxury', title: 'Option C: Luxury Veneer & Custom', scope: 'Bespoke Natural Veneer, Brass Inlay & Architectural Lighting Package', pct: 45 },
+};
+export type TierDraft = { name: string; title: string; scope: string; pct: number | string; specs: string; terms: string };
+export function tierDrafts(state: any): Record<string, TierDraft> {
+  const d: Record<string, TierDraft> = {};
+  KEYS.forEach(k => { const t = tierCfg(state, k); d[k] = { name: t.name, title: t.title, scope: t.scope, pct: tierPct(state, k), specs: studioTierTemplate(state, 'specs', k), terms: studioTierTemplate(state, 'terms', k) }; });
+  return d;
+}
+export const tierStarter = (k: string): TierDraft => ({ ...TIER_START[k], specs: (DEFAULT_TIER_SPECS as any)[k], terms: (DEFAULT_TIER_TERMS as any)[k] });
+/** "Save defaults" / "Save & apply to <estimate>" (applyId). */
+export function saveTierSettings(state: any, d: Record<string, TierDraft>, applyId: string | null) {
+  const prevPct = { B: tierPct(state, 'B'), C: tierPct(state, 'C') }; let estNo = '';
+  saveStudio(data => {
+    const sp = data.studioProfile || (data.studioProfile = {});
+    sp.tiers = sp.tiers || {}; sp.specsTemplates = sp.specsTemplates || {}; sp.termsTemplates = sp.termsTemplates || {};
+    KEYS.forEach(k => {
+      const x = d[k];
+      sp.tiers[k] = { name: String(x.name || '').trim() || TIER_START[k].name, title: String(x.title || '').trim() || TIER_START[k].title, scope: String(x.scope || '').trim(), pct: k === 'A' ? 0 : Math.max(-90, Number(x.pct) || 0) };
+      sp.specsTemplates[k] = x.specs; sp.termsTemplates[k] = x.terms;
+    });
+    if (applyId) {
+      const boq = ensureBoq(data, applyId); estNo = boq.estimateNo || 'this estimate';
+      KEYS.forEach(k => { const v = boq.versions && boq.versions[k]; if (!v) return; const t = tierCfg(data, k); v.title = t.title; if (t.scope) v.scopeOfWork = t.scope; delete v.specsText; delete v.termsText; });
+      if (typeof boq.specsText === 'string' || typeof boq.termsText === 'string') { delete boq.specsText; delete boq.termsText; }
+      if (!boq.isFinal && (prevPct.B !== tierPct(data, 'B') || prevPct.C !== tierPct(data, 'C'))) syncAll(data, boq, 'A');
+    }
+  });
+  toast(applyId ? `Saved and applied to ${estNo}` : 'Option A, B & C defaults saved');
+}

@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
 import Dialog from './ui/Dialog';
-import { getRoles, hasPw, idleMinutes, isTeamManager, normPerm, staffPerms } from './lib/access';
+import { ACCESS_SCREENS, getRoles, hasPw, idleMinutes, isTeamManager, normPerm, staffPerms } from './lib/access';
 import { toast } from './lib/save';
-import { IDLE_OPTIONS, TEAM_AREAS, addMember, areaLevel, editMember, initials, presets, removeMember, removePassword, setArea, setFlag, setIdle, setPassword, setPreset, setScope, staffUser, teamLabel } from './lib/team';
+import { ACCESS_ABILITIES, IDLE_OPTIONS, TEAM_AREAS, deleteRole, rolePerm, saveRole, addMember, areaLevel, editMember, initials, presets, removeMember, removePassword, setArea, setFlag, setIdle, setPassword, setPreset, setScope, staffUser, teamLabel } from './lib/team';
 
 export default function Team({ state, staff }: { state: any; staff: any }) {
   const canManage = Boolean(staffPerms(state, staff).canManageTeam);
@@ -13,6 +13,7 @@ export default function Team({ state, staff }: { state: any; staff: any }) {
   const [add, setAdd] = useState({ name: '', email: '', role: 'Interior Designer' });
   const [edit, setEdit] = useState<{ name: string; email: string; username: string; pw?: string } | null>(null);
   const [pw, setPw] = useState(false);
+  const [roles, setRoles] = useState(false);
   const ps = presets(state);
   const pick = (id: string) => { setSelId(id); setEdit(null); if (window.innerWidth < 900) setTimeout(() => document.querySelector('.tm-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); };
   const submitAdd = (e: React.FormEvent) => { e.preventDefault(); const r = addMember(state, add.name, add.email, add.role); if (!r.startsWith('s_')) { toast(r); return; } setSelId(r); setAdd({ name: '', email: '', role: 'Interior Designer' }); };
@@ -21,7 +22,7 @@ export default function Team({ state, staff }: { state: any; staff: any }) {
   const first = sel ? String(sel.name).split(' ')[0] : '';
   return (
     <div className="wrap tmx">
-      <div className="ph"><div><h1 className="ttl">Team &amp; roles</h1><p className="pmut">Who is in the studio and what each person can open and change.</p></div></div>
+      <div className="ph"><div><h1 className="ttl">Team &amp; roles</h1><p className="pmut">Who is in the studio and what each person can open and change.</p></div>{canManage && <button type="button" className="btn" onClick={() => setRoles(true)}>Edit roles</button>}</div>
       {canManage && <form className="card tm-add" autoComplete="off" onSubmit={submitAdd}>
         <h3>Add a team member</h3>
         <div className="tm-add-row">
@@ -92,10 +93,11 @@ export default function Team({ state, staff }: { state: any; staff: any }) {
               </div>
             </div>
           </div>
-          <p className="mut sm">Changes save straight away. Home is always on.{canManage ? '' : ' Only someone with Team & access → Manage can change this.'} Custom roles are edited in the <a href="../">studio app</a>.</p>
+          <p className="mut sm">Changes save straight away. Home is always on.{canManage ? '' : ' Only someone with Team & access → Manage can change this.'} Roles (the starting access for each person) are changed with <b>Edit roles</b> at the top.</p>
         </section>}
       </div>
       {pw && sel && <PwForm state={state} st={sel} me={staff} close={() => setPw(false)} />}
+      {roles && <RolesEditor state={state} close={() => setRoles(false)} />}
     </div>
   );
 }
@@ -116,6 +118,42 @@ function PwForm({ state, st, me, close }: { state: any; st: any; me: any; close:
           <span><button type="button" className="btn" onClick={close}>Cancel</button><button type="submit" className="btn pri" disabled={busy}>{busy ? 'Saving…' : 'Save password'}</button></span>
         </div>
       </form>
+    </Dialog>
+  );
+}
+
+/** Edit roles — the studio app's role editor: screens and abilities for each role, new roles, rename, delete. */
+function RolesEditor({ state, close }: { state: any; close: () => void }) {
+  const R = getRoles(state); const names = Object.keys(R);
+  const load = (n: string | null) => { const pm: any = n && R[n] ? normPerm(R[n]) : normPerm({ tabs: ['dashboard'] }); return { name: n || '', tabs: pm.tabs as string[], ab: Object.fromEntries(ACCESS_ABILITIES.map(([k]) => [k, Boolean(pm[k])])) as Record<string, boolean> }; };
+  const [cur, setCur] = useState<string | null>(names[0]);
+  const [f, setF] = useState(() => load(names[0]));
+  const pick = (n: string | null) => { setCur(n); setF(load(n)); };
+  const isNew = cur === null; const admin = cur === 'Principal / Admin';
+  const users = isNew ? 0 : (state.staff || []).filter((x: any) => x.role === cur && !x.perms).length;
+  const save = () => { const err = saveRole(cur, f.name, rolePerm(f.tabs, f.ab)); if (err) { toast(err); return; } setCur(f.name.trim()); };
+  const del = () => { const err = deleteRole(state, cur as string); if (err === 'cancel') return; if (err) { toast(err); return; } const left = names.filter(n => n !== cur); pick(left[0] || null); };
+  return (
+    <Dialog title="Edit roles" onClose={close} wide>
+      <div className="seg sub role-tabs" role="tablist" aria-label="Roles">
+        {names.map(n => <button type="button" role="tab" key={n} aria-selected={n === cur} className={n === cur ? 'on' : ''} onClick={() => pick(n)}>{n}</button>)}
+        <button type="button" role="tab" aria-selected={isNew} className={isNew ? 'on' : ''} onClick={() => pick(null)}>+ New role</button>
+      </div>
+      <label className="fl wide"><small>Role name</small><input className="inp full" value={f.name} readOnly={admin} placeholder="e.g. Junior Designer" autoFocus={isNew} onChange={e => setF({ ...f, name: e.target.value })} /></label>
+      <p className="mut sm">{isNew ? 'A new role. Tick what people with this role can see and do.' : `${users} person${users === 1 ? '' : 's'} use${users === 1 ? 's' : ''} this role. Changes apply to all of them (people with custom access are not affected).`}</p>
+      <div className="acc-grid">
+        <div><b className="acc-h">Screens they can open</b>
+          {ACCESS_SCREENS.map(([k, l]) => <label key={k} className="chk-row"><input type="checkbox" checked={k === 'dashboard' || f.tabs.includes(k)} disabled={k === 'dashboard'} onChange={e => setF({ ...f, tabs: e.target.checked ? [...f.tabs, k] : f.tabs.filter(t => t !== k) })} /> {l}{k === 'dashboard' ? <small className="mut"> (always on)</small> : null}</label>)}
+        </div>
+        <div><b className="acc-h">What they can do</b>
+          {ACCESS_ABILITIES.map(([k, l, h]) => <label key={k} className="chk-row"><input type="checkbox" checked={f.ab[k]} onChange={e => setF({ ...f, ab: { ...f.ab, [k]: e.target.checked } })} /> <span>{l}<small className="mut sm acc-help">{h}</small></span></label>)}
+        </div>
+      </div>
+      <div className="dlg-acts">
+        {!isNew && !admin && <button type="button" className="btn danger role-del" onClick={del}>Delete role</button>}
+        <button type="button" className="btn" onClick={close}>Close</button>
+        <button type="button" className="btn pri" onClick={save}>{isNew ? 'Create role' : 'Save role'}</button>
+      </div>
     </Dialog>
   );
 }

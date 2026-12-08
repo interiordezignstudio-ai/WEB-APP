@@ -40,37 +40,39 @@ Legend: [x] done in the new design · [ ] still in the classic app
 
 ## 3. Clients
 - [x] List, add client, overview, notes, tasks, payments, site bills, site & timeline, selections, files, estimate links
-- [ ] MOU: format, preview, PDF, online signing (send link, status check every few minutes, signed PDF)
-- [ ] Archive / un-archive projects, automatic archive sweep, "keep 30 more days / never delete"
-- [ ] Trash (restore / delete for good)
-- [ ] Selections: PDF, add many with photos, categories, purchase orders (POs), vendors
-- [ ] Site: timeline PDF, trades, site rates, site vendors
-- [ ] Site bills: PDF, WhatsApp, photos
-- [ ] Client payment statement PDF
+- [x] MOU: format, preview, PDF, online signing (send link, status check every few minutes, signed PDF) — also the online-signing setup card on Sync & backup; shared document preview + PDF maker (`lib/docspec.ts`) for the other PDFs
+- [x] Archived projects: 30-day keep banner ("keep 30 more days / never remove / remove after 30 days"), automatic sweep to Trash, Delete client (with Undo)
+- [ ] Project archive ZIP (every PDF, Excel workbook, photos, master file) — after the estimate / bill / statement PDFs are moved
+- [x] Trash (restore / delete for good / empty) — new "Trash" screen in the menu for everyone (admins see all deletes)
+- [x] Selections: PDF, add many with photos, categories, purchase orders (POs), vendors
+- [x] Site: timeline PDF (with "Vendor names in PDF"), checklist PDF, site vendors
+- [x] Trades list editor ("Edit list" next to Trade) and the site-bill rate list
+- [x] Site bills: PDF, WhatsApp, photos
+- [x] Client payment statement PDF + the Money in & out filters (in/out, fees, vendor, category/trade, search) on the client Payments tab
 - [ ] Partner sheet (share figures with a partner in Google Sheets, automatic updates)
 - [ ] Photo viewer
 
 ## 4. Estimates (BOQ builder)
 - [x] Rooms, items, quantities, rates, options A/B/C
-- [ ] Preview and PDF (with brand banner and footer), print
-- [ ] 3-option comparison
-- [ ] Saved versions: save, view, history, compare
-- [ ] Specs & terms appendix, discounts, custom items
-- [ ] Option A/B/C tier settings
-- [ ] Delete estimate, final estimate, onboard as client from an estimate
+- [x] Preview and PDF (with brand banner and footer), print — also the "How we work" page, photo links per option and bank details
+- [x] 3-option comparison (preview + PDF; also replaces "Compare options side by side")
+- [x] Saved versions: save, view, history, compare (option tabs + totals in each saved version), restore, delete
+- [x] Specs & terms appendix (per option, studio defaults, reset), "How we work" process steps, signature boxes, discounts, custom items
+- [x] Option A/B/C tier settings (from the BOQ builder and from Sync & backup)
+- [x] Delete estimate, final estimate, onboard as client from an estimate — the client Estimate tab opens the new BOQ builder
 
 ## 5. Money
 - [x] Payments list, add payment, CSV; after a new payment: onboarding window for a token, else the thank-you / paid WhatsApp
 - [ ] Quick pay (also from a home-screen shortcut, `?quick=pay`)
-- [ ] Payment statement PDF
-- [ ] Salary payments
+- [x] Payment statement PDF (ledger "Statement PDF" and per-vendor "Statement PDF")
+- [x] Salary payments
 - [x] GST bills list, new milestone bill
-- [ ] GST bill preview / PDF / WhatsApp, milestone settings
+- [x] GST bill preview / PDF, milestone settings (payment schedule editor). The studio app has no WhatsApp button for bills.
 
 ## 6. Team, attendance, tasks
 - [x] Team & access, attendance, tasks list
-- [ ] Custom roles editor
-- [ ] Salary slips (PDF)
+- [x] Custom roles editor
+- [x] Salary slips (PDF)
 - [ ] Task reminders on the phone (iPhone Reminders, Google Tasks), Google Calendar events (auto-add / update / remove meetings when Calendar is switched on)
 - [ ] Morning summary (and its daily notification)
 - [ ] Linking staff phones with a code (sync helper)
@@ -78,8 +80,8 @@ Legend: [x] done in the new design · [ ] still in the classic app
 ## 7. Other screens
 - [ ] Look settings from the classic app (glass home, wallpaper, accent colour, motion) — replaced by the new design's light / dark; confirm nothing else depends on them
 - [x] Home, social calendar, Our work, Quick BOQ, item catalog, material calculator, sync & backup (Drive, full backup)
-- [ ] Material calculator: from estimate, PDF
-- [ ] Restore from a backup file
+- [x] Material calculator: from estimate (use / add / replace), PDF
+- [x] Restore from a backup file
 - [ ] Google Client ID setting, Google Calendar setting
 - [ ] Search everything (command palette)
 - [ ] Home-screen shortcuts (`?quick=lead`, `?quick=pay`)

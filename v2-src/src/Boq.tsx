@@ -5,6 +5,12 @@ import { staffPerms } from './lib/access';
 import { formatINR } from './lib/home';
 import { catalog } from './lib/catalog';
 import { Field } from './QuickBoq';
+import DocPreview from './DocPreview';
+import EstAppendix from './EstAppendix';
+import EstVersions from './EstVersions';
+import TierSettings from './TierSettings';
+import EstOnboard from './EstOnboard';
+import { comparisonSpec, estimateSpec } from './lib/estdoc';
 import {
   BOQ_UNITS, CATALOG_CATEGORIES, KEYS, SCOPE_TAGS, addCatalogItem, addInline, addRoom, addScopeTag, addSection, approve, blankInline, boqSeg, boqView, catInSeg, catSeg,
   clearAllRooms, combinedFeeLabel, deleteEstimate, deleteItem, deleteRoom, deleteSection, duplicateEstimate, feesCombinedOn, grpLayout, itemMatLab, lineAmt, moveItem, moveRoom,
@@ -13,7 +19,7 @@ import {
 } from './lib/boq';
 import { tierPct } from './lib/catalog';
 
-function Area({ value, onValue, ...rest }: { value: string; onValue: (v: string) => void } & Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'>) {
+export function Area({ value, onValue, ...rest }: { value: string; onValue: (v: string) => void } & Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'>) {
   const [v, setV] = useState<string | null>(null);
   return <textarea {...rest} value={v ?? value} onFocus={() => setV(value)} onChange={e => { setV(e.target.value); onValue(e.target.value); }} onBlur={() => setV(null)} />;
 }
@@ -26,6 +32,10 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
   const [pickQ, setPickQ] = useState(''); const [pickCat, setPickCat] = useState('ALL');
   const [rev, setRev] = useState<{ label: string; note: string } | null>(null);
   const [inl, setInl] = useState<Record<number, Inline>>({});
+  const [doc, setDoc] = useState<'' | 'one' | 'three'>('');
+  const [hist, setHist] = useState(false);
+  const [tiers, setTiers] = useState(false);
+  const [ob, setOb] = useState(false);
   const { records, matched, id, boq } = boqView(state, staff, search);
   const split = Boolean(state.boqSeparateRates && money);
   if (!boq || !id) return (
@@ -39,7 +49,6 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
   const revs = Array.isArray(boq.revisions) ? boq.revisions : [];
   const phone = (boq.clientContact || '').replace(/\D/g, '');
   const waMsg = encodeURIComponent(`Hello ${boq.clientName || ''}, sharing your Interior Estimate (${boq.estimateNo} - ${v.title}) from Interior Dezign Studio. Total: ${formatINR(sm.grandTotal)} (incl. GST).`);
-  const classic = `../?est=${encodeURIComponent(id)}&opt=${k}`;
   const metaBits = [boq.estimateNo, boq.siteAddress, boq.validUntil ? `valid until ${fmtShort(boq.validUntil)}` : ''].filter(Boolean).join(' · ');
   const tags: Record<string, string> = { A: `${tierCfg(state, 'A').name} • base rates`, B: `${tierCfg(state, 'B').name} • +${tierPct(state, 'B')}%`, C: `${tierCfg(state, 'C').name} • +${tierPct(state, 'C')}%` };
   const meta = (f: string, label: string, type = 'text', ph = '') => <label className="fl"><small>{label}</small><Field className="inp full" type={type} placeholder={ph} value={boq[f] || ''} onValue={x => setMeta(id, f, x)} /></label>;
@@ -128,13 +137,15 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
           <select className="inp" aria-label="Residential or commercial rates" value={seg} disabled={!canEdit} onChange={e => setSegment(state, id, e.target.value)}><option value="residential">🏠 Residential rates</option><option value="commercial">🏢 Commercial rates</option></select>
         </div>
         <div className="bq-acts">
-          <a className="btn sm pri" href={classic} title="Preview, PDF, 3-option comparison, past versions and specs & terms are in the studio app">PDF &amp; preview ↗</a>
+          <button type="button" className="btn sm pri" onClick={() => setDoc('one')}>PDF &amp; preview</button>
+          {!boq.isFinal && <button type="button" className="btn sm" onClick={() => setDoc('three')}>3-option comparison</button>}
           <a className="btn sm wa" href={phone ? `https://wa.me/91${phone}?text=${waMsg}` : `https://wa.me/?text=${waMsg}`} target="_blank" rel="noopener">WhatsApp</a>
+          <button type="button" className="btn sm" onClick={() => setHist(true)}>Past versions <span className="tag">{revs.length}</span></button>
           {canEdit && <>
             <button type="button" className="btn sm" onClick={() => newEstimate(state)}>New estimate</button>
             <button type="button" className="btn sm" onClick={() => setRev({ label: `V${revs.length + 1}`, note: '' })}>Save version <span className="tag">{boq.currentRevision || `V${revs.length + 1}`}</span></button>
-            <button type="button" className="btn sm" onClick={() => duplicateEstimate(id)}>Duplicate estimate</button>
-            <button type="button" className="btn sm" onClick={() => syncFromActive(id)}>Copy this option's rooms to all 3</button>
+            {!boq.isFinal && <><button type="button" className="btn sm" onClick={() => duplicateEstimate(id)}>Duplicate estimate</button>
+            <button type="button" className="btn sm" onClick={() => syncFromActive(id)}>Copy this option's rooms to all 3</button></>}
             <button type="button" className="btn sm danger" onClick={() => clearAllRooms(state, id)}>Clear all rooms</button>
             <button type="button" className="btn sm danger" onClick={() => deleteEstimate(state, staff, id)}>Delete estimate</button>
           </>}
@@ -155,8 +166,10 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
           {money && <button type="button" className={'btn sm' + (state.boqSeparateRates ? ' pri' : '')} onClick={() => toggleRateMode(state)}>{state.boqSeparateRates ? '⇄ Combined Rate' : '⇄ Mat + Lab Rates'}</button>}
           <span className="tag">{sm.itemCount} Line Item{sm.itemCount === 1 ? '' : 's'}</span>
           <button type="button" className={'btn sm' + (!boq.ratesSeparate ? ' on' : '')} role="switch" aria-checked={!boq.ratesSeparate} onClick={() => toggleRateSync(state, id)}>{!boq.ratesSeparate ? 'Sync rates A ⇄ B ⇄ C' : 'Rates separate per option'}</button>
+          <button type="button" className="btn sm" title="Names, titles, scope, price % and default specs & terms for Options A, B & C" onClick={() => setTiers(true)}>⚙ Option A/B/C settings</button>
           <span className="grow" />
-          {canEdit && <button type="button" className={'btn sm' + (boq.approvedVersion === k ? '' : ' ok')} onClick={() => approve(id)}>{boq.approvedVersion === k ? `✓ Option ${k} approved` : `Approve Option ${k} for billing`}</button>}
+          {canEdit && !boq.isFinal && <button type="button" className={'btn sm' + (boq.approvedVersion === k ? '' : ' ok')} onClick={() => approve(id)}>{boq.approvedVersion === k ? `✓ Option ${k} approved` : `Approve Option ${k} for billing`}</button>}
+          {canEdit && perms.canEditClients && (state.customEstimates || []).some((x: any) => x.id === id) && <button type="button" className="btn sm pri" title="Make this estimate a client project" onClick={() => setOb(true)}>Onboard as client</button>}
         </div>
         <section className="card bq-ver">
           <label className="fl"><small>Option {k} Tier Label</small><Field className="inp full b" placeholder="Option A: Essential Laminate" value={v.title || ''} onValue={x => setVerMeta(id, 'title', x)} /></label>
@@ -190,7 +203,12 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
           </div>
         </section>
       </fieldset>
-      <p className="foot">Preview, PDFs, the 3-option comparison, past versions, specs &amp; terms, brand banner and “Onboard as client” are in the <a href={classic}>studio app</a> for now.{!canEdit && ' You can view this estimate; your role cannot change it.'}</p>
+      <EstAppendix state={state} id={id} boq={boq} canEdit={canEdit} />
+      {!canEdit && <p className="foot">You can view this estimate; your role cannot change it.</p>}
+      {ob && <EstOnboard state={state} staff={staff} id={id} boq={boq} close={() => setOb(false)} />}
+      {tiers && <TierSettings state={state} boq={boq} boqId={canEdit ? id : undefined} close={() => setTiers(false)} />}
+      {hist && <EstVersions id={id} boq={boq} canEdit={canEdit} onNew={() => { setHist(false); setRev({ label: `V${revs.length + 1}`, note: '' }); }} close={() => setHist(false)} />}
+      {doc && <DocPreview state={state} spec={doc === 'one' ? estimateSpec(state, id, boq) : comparisonSpec(state, id, boq)} close={() => setDoc('')} />}
 
       {pick !== null && <Dialog title={`Add from catalog → ${(v.rooms[pick] || {}).name || ''}`} onClose={() => setPick(null)} wide>
         <p className="mut sm">Adding to: Option {k} (Auto-syncs all 3 options)</p>

@@ -141,3 +141,50 @@ export function removeMember(state: any, st: any, me: any) {
   toast('Staff access removed', { label: 'Undo', run: () => saveStudio(data => { if (!data.staff.some((s: any) => s.id === st.id)) data.staff.splice(Math.min(at, data.staff.length), 0, snap); data.trash = (data.trash || []).filter((x: any) => x.id !== tid); }) });
   return true;
 }
+
+// ---- custom roles editor (the studio app's openRoleEditor / data-role-save / data-role-del) ----
+export const ACCESS_ABILITIES: [string, string, string][] = [
+  ['canEditLeads', 'Add & edit leads', 'Create, import, call-log, delete leads'],
+  ['canEditClients', 'Edit clients', 'Client details, notes, selections, site'],
+  ['canManageCatalog', 'Edit item catalog', 'Add, change and delete catalog items'],
+  ['canEditBoq', 'Edit estimates', 'Change BOQ items, rates and options'],
+  ['canSeeMoney', 'See amounts', 'Estimate totals and rates'],
+  ['canSeeBaseCost', 'See base cost & margin', 'Internal cost and profit'],
+  ['canEditBilling', 'Bills & payments', 'GST bills, POs, site bills, payments'],
+  ['canManageTeam', 'Manage team & access', 'Add staff, change access, set PINs'],
+];
+/** What the role form saves: the ticked screens (Home always) and abilities, like readAccessForm. */
+export function rolePerm(tabs: string[], ab: Record<string, boolean>) {
+  const o: any = { tabs: ['dashboard', ...tabs.filter(t => t !== 'dashboard')] };
+  ACCESS_ABILITIES.forEach(([k]) => { o[k] = Boolean(ab[k]); });
+  return normPerm(o);
+}
+/** Create (oldName null) or save a role. Returns the message to show when it can't be saved, else ''. */
+export function saveRole(oldName: string | null, newName0: string, perm: any): string {
+  const newName = String(newName0 || '').trim();
+  if (!newName) return 'Give the role a name';
+  let err = '';
+  const ok = saveStudio(data => {
+    if (!data.roleRules || !Object.keys(data.roleRules).length) data.roleRules = JSON.parse(JSON.stringify(getRoles({})));
+    const R = data.roleRules;
+    if (newName !== oldName && R[newName]) { err = 'A role with this name already exists'; return false; }
+    if (oldName && oldName !== newName) { delete R[oldName]; (data.staff || []).forEach((x: any) => { if (x.role === oldName) x.role = newName; }); }
+    R[newName] = perm;
+    if (!(data.staff || []).some((x: any) => isTeamManager(data, x))) { err = 'At least one person must keep Team & Roles + “Manage team & access”'; return false; }
+  });
+  if (err) return err;
+  if (!ok) return 'Could not save. Please try again.';
+  toast(`Role “${newName}” saved`);
+  return '';
+}
+export function deleteRole(state: any, name: string): string {
+  const users = (state.staff || []).filter((x: any) => x.role === name && !x.perms);
+  if (users.length) return `${users.length} person${users.length === 1 ? ' uses' : 's use'} this role — give them another role first`;
+  if (!window.confirm(`Delete the role “${name}”?`)) return 'cancel';
+  const ok = saveStudio(data => {
+    if (!data.roleRules || !Object.keys(data.roleRules).length) data.roleRules = JSON.parse(JSON.stringify(getRoles({})));
+    delete data.roleRules[name];
+  });
+  if (ok) toast('Role deleted');
+  return ok ? '' : 'Could not save. Please try again.';
+}

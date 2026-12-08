@@ -86,8 +86,9 @@ export function summary(v: any) {
   const taxableTotal = preDiscount - discount;
   const f = discountOn === 'work' ? (subtotal > 0 ? (subtotal - discount) / subtotal : 1) : (preDiscount > 0 ? taxableTotal / preDiscount : 1);
   const gstBasis = v.gstBasis === 'material' ? 'material' : 'full';
-  const gst = v.includeGst ? (gstBasis === 'material' ? materialTotal * f : taxableTotal) * 0.18 : 0;
-  return { subtotal, designFee, execFee, taxableTotal, discount, discountOn,
+  const gstBase = gstBasis === 'material' ? materialTotal * f : taxableTotal;
+  const gst = v.includeGst ? gstBase * 0.18 : 0;
+  return { subtotal, designFee, execFee, taxableTotal, discount, discountOn, discountFactor: f, discountShown: discount > 0 && v.discountShow !== false, gstBase,
     discountLabel: `${String(v.discountLabel || '').trim() || 'Special discount'}${discount > 0 ? ` (${discountType === 'pct' ? discountVal + '% ' : ''}on ${discountOn === 'work' ? 'BOQ work' : 'estimate'})` : ''}`,
     materialTotal, labourTotal, cgst: gst / 2, sgst: gst / 2, gst, grandTotal: taxableTotal + gst, gstBasis, itemCount };
 }
@@ -118,7 +119,7 @@ export function grpLayout(v: any): ({ head: string } | { room: number })[] {
 }
 
 // ---- A ⇄ B ⇄ C ----
-function syncAll(data: any, boq: any, sourceKey?: string) {
+export function syncAll(data: any, boq: any, sourceKey?: string) {
   if (!boq || !boq.versions) return;
   const cat = catalog(data); const seg = boqSeg(boq);
   const srcKey = ['A', 'B', 'C'].includes(sourceKey || '') ? sourceKey as string : (boq.activeVersion || 'A');
@@ -346,3 +347,13 @@ export function saveRevision(id: string, labelIn: string, noteIn: string, staff:
   toast(`Saved snapshot ${label} (${no})`);
 }
 export { CATALOG_CATEGORIES, catInSeg, catSeg, tierRate, tierSpecs, catChange };
+/** "↩ Restore" a saved version (the studio app's data-restore-revision). */
+export function restoreRevision(id: string, revId: string) {
+  let rev: any = null;
+  boqChange(id, ({ boq }) => { rev = (boq.revisions || []).find((r: any) => r.id === revId); if (!rev || !rev.snapshot) return false; boq.versions = JSON.parse(JSON.stringify(rev.snapshot.versions)); boq.estimateNo = rev.snapshot.estimateNo || boq.estimateNo; boq.currentRevision = rev.label; }, false);
+  if (rev) toast(`Restored ${rev.label} (${rev.note})`);
+}
+export function deleteRevision(id: string, revId: string) {
+  boqChange(id, ({ boq }) => { boq.revisions = (boq.revisions || []).filter((r: any) => r.id !== revId); }, false);
+  toast('Revision snapshot deleted');
+}

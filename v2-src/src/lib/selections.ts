@@ -6,6 +6,7 @@ import { saveStudio, toast, uid } from './save';
 import { firstNameOf, getDateOffset } from './clients';
 import { moneySum } from './payments';
 import { fmtDay } from './site';
+import type { Spec } from './docspec';
 
 export const SEL_CATS = ['Lights', 'Tiles & flooring', 'Sanitaryware & CP fittings', 'Hardware & handles', 'Laminates & veneers', 'Paint shades & wallpaper', 'Fabric & upholstery', 'Countertops & stone', 'Appliances', 'Furniture & decor', 'Glass & mirrors', 'Other'];
 export const SEL_STATUSES = ['Proposed', 'Approved by client', 'Ordered', 'Delivered', 'Installed'];
@@ -187,4 +188,107 @@ export function deletePO(id: string, me: any) {
     snap.money.forEach(([mid, note]: any) => { const m = (data.money || []).find((x: any) => x.id === mid); if (m) { m.poId = snap.po.id; if (note === undefined) delete m.note; else m.note = note; } });
     data.trash = (data.trash || []).filter((x: any) => x.id !== tid);
   }) });
+}
+
+// ---- printable selection sheet and purchase order (the studio app's selectionSpec / poSpec) ----
+export type SelFilter = { cat: string; status: string; q: string };
+export function selectionSpec(state: any, c: any, f: SelFilter, showRates: boolean): Spec {
+  const q = (f.q || '').toLowerCase();
+  const list = (state.selections || []).filter((s: any) => s.clientId === c.id && (!f.cat || s.category === f.cat) && (!f.status || s.status === f.status) && (!q || [s.name, s.brand, s.code, s.description, s.room, s.category].join(' ').toLowerCase().includes(q)));
+  const cats = [...new Set([...selCatNames(state), ...list.map((s: any) => s.category)])].filter(x => list.some((s: any) => s.category === x));
+  const cols: any[] = [{ label: 'Photo', w: 28, type: 'img' }, { label: 'Item', w: showRates ? 66 : 92 }, { label: 'Room', w: 26, muted: true }, { label: 'Qty', w: showRates ? 20 : 40, align: 'right' }];
+  if (showRates) cols.push({ label: 'Rate', w: 22, align: 'right' }, { label: 'Amount', w: 24, align: 'right' });
+  const rows: any[] = [];
+  cats.forEach(cat => {
+    const l = list.filter((s: any) => s.category === cat);
+    rows.push({ group: `${cat}${showRates ? ' — ' + formatINR(l.reduce((a: number, s: any) => a + selAmt(s), 0)) : ''}` });
+    l.forEach((s: any) => {
+      const cells: any[] = [s.photo || '', { main: s.name, sub: [[s.brand, s.code].filter(Boolean).join(' · '), s.description].filter(Boolean).join('\n') }, s.room || '', `${s.qty || 0} ${s.unit || ''}`];
+      if (showRates) cells.push(formatINR(s.rate), formatINR(selAmt(s)));
+      rows.push({ cells });
+    });
+  });
+  const blocks: any[] = [{ type: 'table', cols, rows, imgH: 22 }];
+  if (showRates) blocks.push({ type: 'totals', rows: [['Total', formatINR(list.reduce((a: number, s: any) => a + selAmt(s), 0)), { bold: true, fill: '#F8E9DF', color: '#A44A22' }]] });
+  blocks.push({ type: 'text', text: showRates ? 'Rates are per unit and may change with brand availability. Final quantities are as measured on site.' : 'Please confirm your selections. Colours and finishes may vary slightly from photos.' });
+  return {
+    title: 'SELECTIONS', docTitle: `Selections — ${c.name}`, filename: `Selections_${String(c.name).replace(/[^\w]+/g, '_')}`,
+    info: { leftLabel: 'Prepared for', leftName: c.name, leftSub: c.address || '', rightLabel: 'Selection sheet', rightLines: [`${list.length} item${list.length === 1 ? '' : 's'}${f.cat ? ' · ' + f.cat : ''}`, `Date: ${fmtDay(getDateOffset(0))}`, showRates ? 'With rates' : 'Without rates'] },
+    blocks, signatures: ['Client approval', `For ${(state.studioProfile || {}).name || 'Studio'}`],
+  };
+}
+export function poSpec(state: any, p: any): Spec {
+  const c = (state.clients || []).find((x: any) => x.id === p.clientId) || {}; const v = (state.vendors || []).find((x: any) => x.id === p.vendorId) || {}; const t = poTotals(state, p);
+  const hasPh = (p.items || []).some((it: any) => it.photo);
+  const rows = (p.items || []).map((it: any, i: number) => ({ cells: [String(i + 1), ...(hasPh ? [it.photo || ''] : []), { main: it.name, sub: it.desc || '' }, String(it.qty), it.unit || '', formatINR(it.rate), formatINR((Number(it.qty) || 0) * (Number(it.rate) || 0))] }));
+  const tot: any[] = [['Sub-total', formatINR(t.sub)]];
+  if (t.gst) tot.push([`GST @ ${p.gstRate}%`, formatINR(t.gst)]);
+  tot.push(['PO total', formatINR(t.total), { bold: true, fill: '#F8E9DF', color: '#A44A22' }]);
+  if (t.paid) tot.push(['Paid so far', formatINR(t.paid)], ['Balance', formatINR(t.due), { bold: true }]);
+  return {
+    title: 'PURCHASE ORDER', docTitle: `Purchase order — ${p.poNo}`, filename: `${p.poNo}_${String(v.name || 'Vendor').replace(/[^\w]+/g, '_')}`,
+    info: { leftLabel: 'To (vendor)', leftName: v.name || '', leftSub: [v.trade, v.phone].filter(Boolean).join(' · '), rightLabel: 'PO details', rightLines: [`PO No: ${p.poNo} • ${fmtDay(p.date)}`, p.deliveryDate ? `Deliver by: ${fmtDay(p.deliveryDate)}` : '', `Project: ${c.name || ''}`].filter(Boolean) },
+    blocks: [
+      { type: 'text', text: `Deliver to: ${p.address || c.address || ''}${p.category ? '   •   Category: ' + p.category : ''}` },
+      { type: 'table', cols: [{ label: '#', w: 8 }, ...(hasPh ? [{ label: 'Photo', w: 24, type: 'img' as const }] : []), { label: 'Item & description', w: hasPh ? 62 : 86 }, { label: 'Qty', w: 16, align: 'right' }, { label: 'Unit', w: 16 }, { label: 'Rate', w: 28, align: 'right' }, { label: 'Amount', w: 32, align: 'right' }], rows, imgH: 20 },
+      { type: 'totals', rows: tot },
+      ...(p.terms ? [{ type: 'heading' as const, text: 'Terms' }, { type: 'text' as const, text: p.terms }] : []),
+      ...(p.note ? [{ type: 'text' as const, text: `Note: ${p.note}` }] : []),
+    ],
+    signatures: ['Vendor acceptance', `For ${(state.studioProfile || {}).name || 'Studio'} (authorised signatory)`],
+  };
+}
+/** "Show rates" on the selections list and PDF — saved like the studio app (state.selShowRates). */
+export const setSelShowRates = (on: boolean) => saveStudio(data => { if ((data.selShowRates !== false) === on) return false; data.selShowRates = on; });
+
+// ---- category list editor (the studio app's saveSelCats) ----
+export const selCatRows = (state: any) => (Array.isArray(state.selCats) ? state.selCats : defaultCats()).map((c: any) => ({ id: c.id, name: c.name, orig: c.name }));
+export const starterSelCats = () => defaultCats().map(c => ({ ...c, orig: c.name }));
+export const selCatUsed = (state: any, n: string) => { const k = String(n || '').toLowerCase(); return [...(state.selections || []), ...(state.pos || [])].filter((x: any) => String(x.category || '').toLowerCase() === k).length; };
+export function saveSelCats(rows: { id: string; name: string; orig: string }[]) {
+  const seen = new Set<string>(); const clean: any[] = [];
+  rows.map(r => ({ id: r.id, name: String(r.name || '').trim(), orig: r.orig })).filter(r => r.name).forEach(r => { const k = r.name.toLowerCase(); if (!seen.has(k)) { seen.add(k); clean.push(r); } });
+  let renamed = 0;
+  const ok = saveStudio(data => {
+    renamed = 0;
+    clean.forEach(r => {
+      if (!r.orig || r.orig === r.name) return;
+      [...(data.selections || []), ...(data.pos || [])].forEach((x: any) => { if (String(x.category || '').toLowerCase() === r.orig.toLowerCase()) { x.category = r.name; renamed++; } });
+    });
+    data.selCats = clean.map(r => ({ id: r.id, name: r.name }));
+  });
+  if (ok) toast(`Categories saved${renamed ? ` · ${renamed} item${renamed === 1 ? '' : 's'} renamed` : ''}`);
+  return ok;
+}
+
+// ---- add many selections at once, one row per photo (the studio app's saveSelBulk) ----
+export function nameFromFile(fname: string) {
+  const base = String(fname || '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+  if (!base || /^(img|dsc|pxl|photo|image|whatsapp|screenshot|wa\d|mvimg|signal)/i.test(base) || (base.replace(/\D/g, '').length > base.length / 2)) return '';
+  return base.charAt(0).toUpperCase() + base.slice(1);
+}
+export const selbBlankRow = (photo = '', name = '') => ({ id: uid('sb'), photo, name, brand: '', qty: 1 as any, unit: 'nos', rate: '' as any, description: '' });
+export function newSelBulk(state: any, clientId: string, filterCat: string) {
+  const last = (state.selections || []).filter((x: any) => x.clientId === clientId).slice(-1)[0];
+  return { category: filterCat || (last && last.category) || 'Lights', room: (last && last.room) || '', vendorId: '', nvName: '', nvPhone: '', status: 'Proposed' };
+}
+/** Returns '' when saved (or the message to show and the row id to focus). */
+export function saveSelBulk(clientId: string, cm: any, allRows: any[], me: any): { err: string; focus?: string } {
+  const rows = allRows.filter(x => x.photo || String(x.name || '').trim());
+  if (!rows.length) return { err: 'Add at least one item' };
+  const noName = rows.find(x => !String(x.name || '').trim());
+  if (noName) return { err: 'Enter a name for every item', focus: noName.id };
+  if (cm.vendorId === '__new' && !String(cm.nvName || '').trim()) return { err: 'Enter the vendor / shop name' };
+  const ok = saveStudio(data => {
+    if (!Array.isArray(data.selections)) data.selections = [];
+    if (!Array.isArray(data.pos)) data.pos = [];
+    const vid = resolveVendor(data, cm.vendorId, cm.nvName, cm.nvPhone, cm.category);
+    const cat = String(cm.category || '').trim() || 'Other';
+    if (!selCatNames(data).some(n => n.toLowerCase() === cat.toLowerCase())) ensureCat(data, cat);
+    const now = new Date().toISOString();
+    rows.forEach(x => data.selections.push({ id: uid('sel'), createdAt: now, by: me.email || '', clientId, category: cat, room: String(cm.room || '').trim(), name: x.name.trim(), brand: String(x.brand || '').trim(), code: '', description: String(x.description || '').trim(), qty: Number(x.qty) || 0, unit: x.unit || 'nos', rate: x.rate === '' ? '' : Number(x.rate) || 0, vendorId: vid, status: cm.status || 'Proposed', photo: x.photo || '', note: '' }));
+  });
+  if (!ok) return { err: 'Could not save. Please try again.' };
+  toast(`${rows.length} item${rows.length === 1 ? '' : 's'} added to selections`);
+  return { err: '' };
 }

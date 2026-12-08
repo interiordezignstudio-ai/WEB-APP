@@ -2,6 +2,9 @@
 import { useEffect, useState } from 'react';
 import { Icon } from './icons';
 import { scoped, staffPerms } from './lib/access';
+import { MouButton } from './Mou';
+import { fmtDay } from './lib/site';
+import { deleteClient, deleteClientQuestion, keepAuto, keepForever, keepMore, keepState } from './lib/trash';
 import { formatLakhs } from './lib/home';
 import {
   CLIENT_STATUSES, EXEC_STAGES, HUB_TABS, NOTE_TYPES, OWNERS, STAGE_SHORT, addClientTask, addNote, clientFinance, clientInitials,
@@ -21,7 +24,7 @@ import { OnboardCard } from './Onboard';
 
 const CLASSIC = '../?classic=1';
 
-export default function Clients({ state, staff }: { state: any; staff: any }) {
+export default function Clients({ state, staff, go }: { state: any; staff: any; go?: (r: string) => void }) {
   const perms = staffPerms(state, staff);
   const all: any[] = scoped(state, staff).clients.map((c: any) => normalizeClient(JSON.parse(JSON.stringify(c))));
   const [filter, setFilter] = useState<string>(() => (['Active', 'On Hold', 'Completed', 'All'].includes(state.hubFilter) ? state.hubFilter : 'Active'));
@@ -71,7 +74,7 @@ export default function Clients({ state, staff }: { state: any; staff: any }) {
             }) : <p className="none">{q ? 'No client matches your search.' : `No ${filter === 'All' ? '' : filter.toLowerCase() + ' '}clients.`}</p>}
           </div>
         </aside>
-        {active && <Workspace key={active.id} c={active} state={state} staff={staff} perms={perms} tab={tab} setTab={setTab} back={() => setOpenOnPhone(false)} />}
+        {active && <Workspace key={active.id} c={active} state={state} staff={staff} perms={perms} tab={tab} setTab={setTab} back={() => setOpenOnPhone(false)} go={go} />}
       </div>
       {addDlg}
     </div>
@@ -103,7 +106,7 @@ function AddClient({ state, onClose, onAdded }: { state: any; onClose: () => voi
   );
 }
 
-function Workspace({ c, state, staff, perms, tab, setTab, back }: { c: any; state: any; staff: any; perms: any; tab: string; setTab: (t: string) => void; back: () => void }) {
+function Workspace({ c, state, staff, perms, tab, setTab, back, go }: { c: any; state: any; staff: any; perms: any; tab: string; setTab: (t: string) => void; back: () => void; go?: (r: string) => void }) {
   const tabs = HUB_TABS.filter(([k]) => perms.canSeeFinance || (k !== 'payments' && k !== 'sitebills'));
   const stageIdx = Math.max(0, EXEC_STAGES.indexOf(c.stage));
   const tasks = (state.tasks || []).filter((t: any) => t.clientId === c.id);
@@ -126,8 +129,11 @@ function Workspace({ c, state, staff, perms, tab, setTab, back }: { c: any; stat
           <button type="button" className="btn sm" onClick={() => setTab('tasks')}>+ Task</button>
           <button type="button" className="btn sm" onClick={() => setTab('notes')}>+ Site note</button>
           {drive && <a className="btn sm" href={drive} target="_blank" rel="noopener">Drive folder <Icon name="out" size={14} /></a>}
-          <a className="btn sm" href={CLASSIC}>Estimate, bills, MOU… <Icon name="out" size={14} /></a>
+          <MouButton c={c} state={state} staff={staff} perms={perms} goBackup={() => { if (go) { go('backup'); setTimeout(() => document.getElementById('esign-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 250); } }} />
+          <a className="btn sm" href={CLASSIC}>Estimate, bills… <Icon name="out" size={14} /></a>
+          {perms.canEditClients && <button type="button" className="btn sm danger hub-del" onClick={() => { if (window.confirm(deleteClientQuestion(state, c)) && deleteClient(c.id, staff)) back(); }}>Delete client</button>}
         </div>
+        <KeepBanner c={c} can={Boolean(perms.canEditClients)} />
         <div className="stepper" aria-label="Project stage">
           {EXEC_STAGES.map((st, i) => {
             const cls = c.status === 'Completed' || i < stageIdx ? 'done' : i === stageIdx ? 'cur' : '';
@@ -281,5 +287,20 @@ function Notes({ c, state, staff, perms }: { c: any; state: any; staff: any; per
         }) : <p className="none">No notes yet. Notes from site visits, calls and decisions appear here, newest first.</p>}
       </section>
     </>
+  );
+}
+
+/** Completed + archived projects stay 30 days, then move to Trash (same banner as the studio app). */
+function KeepBanner({ c, can }: { c: any; can: boolean }) {
+  const k = keepState(c); if (!k) return null;
+  if (k.forever) return (
+    <div className="keep-banner"><span aria-hidden="true">🗄</span><span className="kb-t"><strong>Archived{k.archived ? ' ' + k.archived : ''}</strong> <span className="mut">· kept in the app (no auto-remove)</span></span>
+      {can && <button type="button" className="btn sm" onClick={() => keepAuto(c.id)}>Remove after 30 days</button>}</div>
+  );
+  return (
+    <div className={'keep-banner' + (k.left <= 5 ? ' soon' : '')}><span aria-hidden="true">🗄</span>
+      <span className="kb-t"><strong>Archived{k.archived ? ' ' + k.archived : ''}</strong> · stays here until <strong>{fmtDay(k.removeOn)}</strong> <span className="mut">({k.left} day{k.left === 1 ? '' : 's'} left) — then it moves to Trash for 30 more days. Your ZIP and master file have everything.</span></span>
+      {can && <><button type="button" className="btn sm" onClick={() => keepMore(c.id)}>Keep 30 more days</button><button type="button" className="btn sm" onClick={() => keepForever(c.id)}>Never remove</button></>}
+    </div>
   );
 }

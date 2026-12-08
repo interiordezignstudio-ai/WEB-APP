@@ -13,6 +13,7 @@ export const uid = (prefix: string) => prefix + '_' + Math.random().toString(36)
 /** Apply `change` to the saved data and write it. Returns false if nothing was saved. */
 export function saveStudio(change: (data: any) => void | false): boolean {
   const E = engine(); if (!E) return false;
+  if ((window as any).__idsRestoring) return false; // a backup is being restored; the app reopens in a moment
   let raw: string | null = null;
   try { raw = localStorage.getItem(E.STORAGE_KEY); } catch { return false; }
   if (!raw) return false;

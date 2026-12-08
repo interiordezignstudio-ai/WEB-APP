@@ -17,9 +17,11 @@ const MS_DEFAULTS = [
   { id: 'ms3', name: 'Laminate / PU & Finishing', pct: 20 },
   { id: 'ms4', name: 'Final Handover & Snag Clearance', pct: 10 },
 ];
-const fmtPct = (n: any) => String(Math.round((Number(n) || 0) * 100) / 100);
+export const fmtPct = (n: any) => String(Math.round((Number(n) || 0) * 100) / 100);
 export const msName = (label: any) => String(label || '').replace(/^\s*\d+(\.\d+)?\s*%\s*/, '').trim().toLowerCase();
 
+const msDefaultRaw = (state: any) => { const d = state.studioProfile && state.studioProfile.milestones; return Array.isArray(d) && d.length ? d : MS_DEFAULTS; };
+const msRaw = (state: any, c: any) => (c && Array.isArray(c.milestones) && c.milestones.length ? c.milestones : msDefaultRaw(state));
 export function msList(state: any, c: any) {
   const d = state.studioProfile && state.studioProfile.milestones;
   const raw = c && Array.isArray(c.milestones) && c.milestones.length ? c.milestones : Array.isArray(d) && d.length ? d : MS_DEFAULTS;
@@ -57,7 +59,7 @@ export function clientFees(state: any, c: any, fin: any) {
   const recD = moneySum(ins.filter((m: any) => m.kind === 'Design fee')) + recTok, recP = moneySum(ins.filter((m: any) => m.kind === 'Project management fee'));
   return { inEstimate: estD + estP, agreedD, agreedP, recD, recP, balD: Math.max(0, agreedD - recD), balP: Math.max(0, agreedP - recP), separate: !(c && c.feesSeparate === false) };
 }
-function msBase(state: any, c: any, fin: any) {
+export function msBase(state: any, c: any, fin: any) {
   const est = fin.estimateValue || 0;
   if (!c || c.feesSeparate === false) return est;
   return Math.max(0, est - clientFees(state, c, fin).inEstimate);
@@ -120,7 +122,7 @@ function restore(undo: { pay: any[]; inv: any[] }) {
   });
 }
 
-export type PayDraft = { dir: 'in' | 'out'; amount: string; date: string; mode: string; ref: string; note: string; clientId: string; kind: string; milestone: string; vendorId: string; work: string; category: string; nvName: string; nvPhone: string; nvType: string; nvTrade: string; siteBillId?: string; poId?: string };
+export type PayDraft = { dir: 'in' | 'out'; amount: string; date: string; mode: string; ref: string; note: string; clientId: string; kind: string; milestone: string; vendorId: string; work: string; category: string; nvName: string; nvPhone: string; nvType: string; nvTrade: string; siteBillId?: string; poId?: string; photos?: string[] };
 /** A payment against a site bill (like data-sb-pay): the balance, linked by siteBillId. */
 export function siteBillDraft(state: any, dir: 'in' | 'out', c: any, b: any, balance: number): PayDraft {
   const d = newDraft(state, dir, c);
@@ -135,7 +137,7 @@ export function poDraft(state: any, c: any, po: any, due: number): PayDraft {
   return { ...d, poId: po.id, vendorId: po.vendorId || '', amount: String(due), work: `${po.poNo} · ${po.category}`, category: 'Material' };
 }
 export function newDraft(state: any, dir: 'in' | 'out', c: any, msIdx?: number): PayDraft {
-  const d: PayDraft = { dir, amount: '', date: getDateOffset(0), mode: 'UPI', ref: '', note: '', clientId: c ? c.id : '', kind: dir === 'in' ? 'Advance' : '', milestone: '', vendorId: '', work: '', category: 'Labour', nvName: '', nvPhone: '', nvType: 'Labour', nvTrade: '' };
+  const d: PayDraft = { dir, amount: '', date: getDateOffset(0), mode: 'UPI', ref: '', note: '', clientId: c ? c.id : '', kind: dir === 'in' ? 'Advance' : '', milestone: '', vendorId: '', work: '', category: 'Labour', nvName: '', nvPhone: '', nvType: 'Labour', nvTrade: '', photos: [] };
   if (dir === 'in') {
     const msl = msList(state, c);
     if (c && !moneyList(state, { dir: 'in', clientId: c.id }).length) d.kind = 'Token';
@@ -149,7 +151,7 @@ export function newDraft(state: any, dir: 'in' | 'out', c: any, msIdx?: number):
 /** A token payment from a lead (it becomes a client when saved) — as openPay with a lead. */
 export const leadTokenDraft = (state: any, leadId: string): PayDraft => ({ ...newDraft(state, 'in', null), clientId: 'lead:' + leadId, kind: 'Token', milestone: (msList(state, null)[0] || {}).label || '' });
 export function draftFrom(m: any): PayDraft {
-  return { dir: m.dir, amount: String(m.amount ?? ''), date: m.date || '', mode: m.mode || 'UPI', ref: m.ref || '', note: m.note || '', clientId: m.clientId || '', kind: m.kind || '', milestone: m.milestone || '', vendorId: m.vendorId || '', work: m.work || '', category: m.category || 'Labour', nvName: '', nvPhone: '', nvType: 'Labour', nvTrade: '', siteBillId: m.siteBillId || '', poId: m.poId || '' };
+  return { dir: m.dir, amount: String(m.amount ?? ''), date: m.date || '', mode: m.mode || 'UPI', ref: m.ref || '', note: m.note || '', clientId: m.clientId || '', kind: m.kind || '', milestone: m.milestone || '', vendorId: m.vendorId || '', work: m.work || '', category: m.category || 'Labour', nvName: '', nvPhone: '', nvType: 'Labour', nvTrade: '', siteBillId: m.siteBillId || '', poId: m.poId || '', photos: Array.isArray(m.photos) ? m.photos.slice() : [] };
 }
 /** Save a new or edited payment, exactly as savePay does. Returns an error message, or '' when saved. */
 export function savePayment(state: any, id: string | null, d: PayDraft, me: any, done?: (entry: any, data: any) => void): string {
@@ -176,6 +178,8 @@ export function savePayment(state: any, id: string | null, d: PayDraft, me: any,
     if (!entry) return false;
     Object.assign(entry, { dir: d.dir, date: d.date, amount, mode: d.mode, ref: d.ref.trim(), clientId: d.clientId || '', note: d.note.trim() });
     if (entry.auto) entry.auto = false;
+    // receipt photos, as savePay (only when the form carried them, so other callers never drop photos)
+    if (Array.isArray(d.photos)) { if (d.photos.length) entry.photos = d.photos.slice(); else delete entry.photos; }
     if (isIn) {
       entry.kind = d.kind || 'Advance'; entry.invoiceId = entry.invoiceId || ''; delete entry.vendorId;
       const inv = entry.invoiceId && (data.invoices || []).find((i: any) => i.id === entry.invoiceId);
@@ -206,4 +210,71 @@ export function deletePayment(id: string, me: any) {
   });
   if (!ok) { toast('Could not delete. Please try again.'); return; }
   toast('Payment deleted · kept in Trash for 30 days', { label: 'Undo', run: () => { restore(undo); saveStudio(data => { if (!Array.isArray(data.trash)) return false; data.trash = data.trash.filter((e: any) => e.id !== trashId); }); } });
+}
+
+// ---- edit a client's payment schedule (the studio app's openMsEditor / saveMsEditor / data-mse-reset) ----
+export type MsRow = { id: string; name: string; pct: any; oldLabel: string };
+export function msEditorStart(state: any, c: any) {
+  return { token: (msTokenOf(state, c) || '') as any, rows: msRaw(state, c).map((m: any) => ({ id: m.id, name: m.name, pct: Number(m.pct) || 0, oldLabel: `${fmtPct(m.pct)}% ${m.name}` })) as MsRow[], own: Array.isArray(c.milestones) && c.milestones.length > 0 };
+}
+export const msRowsTotal = (rows: MsRow[]) => Math.round(rows.reduce((a, r) => a + (Number(r.pct) || 0), 0) * 100) / 100;
+function relabel(data: any, cid: string, pairs: [string, string][]) {
+  pairs.forEach(([oldLabel, newLabel]) => {
+    if (!oldLabel || oldLabel === newLabel) return;
+    const on = msName(oldLabel);
+    (data.money || []).forEach((m: any) => { if (m.clientId === cid && m.dir === 'in' && m.milestone && msName(m.milestone) === on) m.milestone = newLabel; });
+    (data.invoices || []).forEach((i: any) => { if (i.clientId === cid && i.milestone && msName(i.milestone) === on) i.milestone = newLabel; });
+  });
+}
+/** Checks the rows. Returns the message to show, or '' when they can be saved. */
+export function msCheck(rows0: MsRow[]) {
+  const rows = rows0.map(r => ({ ...r, name: String(r.name || '').trim(), pct: Number(r.pct) || 0 }));
+  if (rows.some(r => !r.name)) return 'Give every milestone a name';
+  if (rows.some(r => r.pct <= 0)) return 'Every milestone needs a % above 0';
+  if (new Set(rows.map(r => r.name.toLowerCase())).size !== rows.length) return 'Two milestones have the same name';
+  const tot = msRowsTotal(rows);
+  if (Math.abs(tot - 100) >= 0.01) return `The total is ${fmtPct(tot)}% — it must be 100%`;
+  return '';
+}
+/** Payments that lose their milestone when the rows are saved: [milestones removed, payments on them]. */
+export function msOrphans(state: any, c: any, rows: MsRow[]): [number, number] {
+  const keep = new Set(rows.map(r => r.id));
+  const removed = msRaw(state, c).filter((m: any) => !keep.has(m.id));
+  return [removed.length, removed.reduce((a: number, m: any) => a + (state.money || []).filter((x: any) => x.clientId === c.id && x.dir === 'in' && msName(x.milestone) === msName(m.name)).length, 0)];
+}
+export function saveMsSchedule(clientId: string, rows0: MsRow[], token0: any, asDefault: boolean) {
+  const rows = rows0.map(r => ({ id: r.id, name: String(r.name || '').trim(), pct: Number(r.pct) || 0, oldLabel: r.oldLabel }));
+  const clean = rows.map(r => ({ id: r.id, name: r.name, pct: r.pct }));
+  const token = Math.max(0, Number(token0) || 0);
+  const ok = saveStudio(data => {
+    const c = (data.clients || []).find((x: any) => x.id === clientId); if (!c) return false;
+    relabel(data, c.id, rows.map(r => [r.oldLabel, `${fmtPct(r.pct)}% ${r.name}`]));
+    if (asDefault) {
+      // clients still on the old default keep it
+      const oldDefault = JSON.parse(JSON.stringify(msDefaultRaw(data)));
+      const oldTok = Math.max(0, Number(data.studioProfile && data.studioProfile.msToken) || 0);
+      (data.clients || []).forEach((x: any) => {
+        if (x === c) return;
+        if (!(Array.isArray(x.milestones) && x.milestones.length)) x.milestones = JSON.parse(JSON.stringify(oldDefault));
+        if (x.tokenAmount === undefined || x.tokenAmount === null || x.tokenAmount === '') x.tokenAmount = oldTok;
+      });
+      data.studioProfile = data.studioProfile || {};
+      data.studioProfile.milestones = JSON.parse(JSON.stringify(clean));
+      data.studioProfile.msToken = token;
+    }
+    c.milestones = clean;
+    c.tokenAmount = token;
+  });
+  if (ok) toast(`Payment schedule saved${asDefault ? ' — also the default for new clients' : ''}`);
+  return ok;
+}
+export function useDefaultSchedule(clientId: string) {
+  const ok = saveStudio(data => {
+    const c = (data.clients || []).find((x: any) => x.id === clientId); if (!c) return false;
+    const def = msDefaultRaw(data);
+    relabel(data, c.id, msRaw(data, c).map((m: any) => { const d = def.find((x: any) => msName(x.name) === msName(m.name)); return [`${fmtPct(m.pct)}% ${m.name}`, d ? `${fmtPct(d.pct)}% ${d.name}` : ''] as [string, string]; }).filter((p: any) => p[1]));
+    delete c.milestones; delete c.tokenAmount;
+  });
+  if (ok) toast('Using the studio default schedule');
+  return ok;
 }

@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { saveStudio, toast, uid } from './save';
 import { firstNameOf, getDateOffset } from './clients';
+import type { Spec } from './docspec';
 
 export const TL_TEMPLATE: [string, number, number][] = [
   ['Site measurement & design sign-off', 0, 7], ['Material ordering (ply, laminates, hardware)', 5, 7], ['Demolition & civil work', 7, 7],
@@ -177,4 +178,36 @@ export function addItem(clientId: string, stage: string, text: string) {
 export function addStage(clientId: string, stage: string) {
   const s = stage.trim(); if (!s) return false;
   return onClient(clientId, c => { c.checklist = (c.checklist || []).concat({ id: uid('ck'), stage: s, text: 'First item', done: false }); });
+}
+
+// ---- PDFs (same as the studio app's timelineSpec / checklistSpec) ----
+const staffName = (state: any, email: string) => { const s2 = (state.staff || []).find((x: any) => x.email === email); return s2 ? s2.name : (email || 'Someone'); };
+export const setTlPdfVendors = (on: boolean) => saveStudio(d => { if (Boolean(d.tlPdfVendors) === on) return false; d.tlPdfVendors = on; });
+export function timelineSpec(state: any, c: any): Spec {
+  const tl = (c.timeline || []).filter((p: any) => p.client !== false).slice().sort((a: any, b: any) => String(a.start).localeCompare(String(b.start)));
+  const rng = tlRange(tl); const withV = state.tlPdfVendors;
+  const vn = (p: any) => (p.vendorIds || []).map((id: string) => ((state.vendors || []).find((v: any) => v.id === id) || {}).name).filter(Boolean).join(', ');
+  return {
+    title: 'PROJECT TIMELINE', docTitle: `Project timeline — ${c.name}`, filename: `Timeline_${String(c.name).replace(/[^\w]+/g, '_')}.html`,
+    info: { leftLabel: 'Project', leftName: c.name, leftSub: c.address || '', rightLabel: 'Schedule', rightLines: [`${fmtDay(rng.from)} → ${fmtDay(rng.to)}`, `${daysBetween(rng.from, rng.to) + 1} days · ${tl.length} phases`, `As on ${fmtDay(new Date().toISOString().split('T')[0])}`] },
+    blocks: [
+      { type: 'gantt', from: rng.from, to: rng.to, rows: tl.map((p: any) => ({ name: p.name, start: p.start, end: p.end, status: p.status, vendors: withV ? vn(p) : '' })) },
+      { type: 'heading', text: 'Phases' },
+      { type: 'table', cols: ([{ label: '#', w: 8 }, { label: 'Phase', w: withV ? 62 : 86 }, { label: 'From', w: 24 }, { label: 'To', w: 24 }, { label: 'Days', w: 14, align: 'right' }, { label: 'Status', w: 30 }] as any[]).concat(withV ? [{ label: 'Team', w: 24, muted: true }] : []),
+        rows: tl.map((p: any, i: number) => ({ cells: [String(i + 1), p.name, fmtDay(p.start), fmtDay(p.end), String(daysBetween(p.start, p.end) + 1), phaseState(p)].concat(withV ? [vn(p)] : []) })) },
+      { type: 'text', text: 'Dates are planned and may shift with material delivery, site readiness and design changes. We will keep you updated.' },
+    ],
+    signatures: ['Client', `For ${(state.studioProfile || {}).name || 'Studio'}`],
+  };
+}
+export function checklistSpec(state: any, c: any): Spec {
+  const ck = c.checklist || []; const stages = [...new Set(ck.map((x: any) => x.stage))] as string[];
+  const rows: any[] = [];
+  stages.forEach(stg => { const items = ck.filter((x: any) => x.stage === stg); rows.push({ group: `${stg} — ${items.filter((x: any) => x.done).length}/${items.length}` }); items.forEach((x: any) => rows.push({ cells: [x.done, x.text, x.done ? `${staffName(state, x.by || '').split(/\s+/)[0]} · ${shortDay(x.at)}` : '', ''] })); });
+  return {
+    title: 'SITE CHECKLIST', docTitle: `Site checklist — ${c.name}`, filename: `Checklist_${String(c.name).replace(/[^\w]+/g, '_')}.html`,
+    info: { leftLabel: 'Site', leftName: c.name, leftSub: c.address || '', rightLabel: 'Checklist', rightLines: [`${ck.filter((x: any) => x.done).length} of ${ck.length} done`, `Printed ${fmtDay(new Date().toISOString().split('T')[0])}`, `Site supervisor: ${c.siteOwner ? staffName(state, c.siteOwner) : '—'}`] },
+    blocks: [{ type: 'table', cols: [{ label: '✓', w: 12, type: 'check' }, { label: 'Item', w: 104 }, { label: 'Done by', w: 34, muted: true }, { label: 'Remarks', w: 36 }], rows }],
+    signatures: ['Site supervisor', 'Checked by'],
+  };
 }

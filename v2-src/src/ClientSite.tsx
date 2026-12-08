@@ -1,15 +1,15 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
 import Dialog from './ui/Dialog';
-import { Icon } from './icons';
 import { getDateOffset, whatsappLink } from './lib/clients';
 import {
   CK_TEMPLATE, PHASE_STATUSES, type PhaseDraft, type SiteVendorDraft, TL_COLORS, addDays, addItem, addStage, blankChecklist, daysBetween,
   deletePhase, depWaText, fmtDay, isoDay, loadChecklist, makeStandardTimeline, newPhase, phaseState, removeItem, removeSiteVendor, saveSiteVendor,
-  savePhase, setPhaseStatus, shortDay, siteDeployments, siteRights, tickItem, tlRange, toggleConfirmed,
+  savePhase, setPhaseStatus, shortDay, siteDeployments, siteRights, tickItem, tlRange, toggleConfirmed, timelineSpec, checklistSpec, setTlPdfVendors,
 } from './lib/site';
+import DocPreview from './DocPreview';
+import type { Spec } from './lib/docspec';
 
-const CLASSIC = '../?classic=1';
 const tel = (p: any) => 'tel:' + String(p || '').replace(/[^\d+]/g, '');
 
 export default function ClientSite({ c, state, staff, perms }: { c: any; state: any; staff: any; perms: any }) {
@@ -31,6 +31,7 @@ function Timeline({ c, state, staff, r }: { c: any; state: any; staff: any; r: a
   const tl = (c.timeline || []).slice().sort((a: any, b: any) => String(a.start).localeCompare(String(b.start)));
   const [start, setStart] = useState(c.startDate || getDateOffset(3));
   const [ed, setEd] = useState<{ id: string | null; orig: string; d: PhaseDraft } | null>(null);
+  const [doc, setDoc] = useState<Spec | null>(null);
   const vById = (id: string) => (state.vendors || []).find((v: any) => v.id === id);
   const vnames = (p: any) => (p.vendorIds || []).map((id: string) => (vById(id) || {}).name).filter(Boolean).join(', ');
   const open = (p: any) => r.editSite && setEd({ id: p.id, orig: p.start, d: { name: p.name || '', start: p.start || '', end: p.end || '', status: p.status || 'Not started', vendorIds: (p.vendorIds || []).slice(), note: p.note || '', client: p.client !== false } });
@@ -56,7 +57,7 @@ function Timeline({ c, state, staff, r }: { c: any; state: any; staff: any; r: a
   const ticks: string[] = []; for (let k = 0; k < days; k += 7) ticks.push(addDays(rng.from, k));
   return (
     <section className="card"><h3>Project timeline
-      <span className="h-acts"><a className="btn sm g" href={CLASSIC}>Timeline PDF <Icon name="out" size={14} /></a>{r.editSite && <button type="button" className="btn sm pri" onClick={() => setEd({ id: null, orig: '', d: newPhase(c) })}>+ Phase</button>}</span>
+      <span className="h-acts"><label className="chk-row sm"><input type="checkbox" checked={Boolean(state.tlPdfVendors)} onChange={e => setTlPdfVendors(e.target.checked)} /> Vendor names in PDF</label><button type="button" className="btn sm" onClick={() => setDoc(timelineSpec(state, c))}>Timeline PDF</button>{r.editSite && <button type="button" className="btn sm pri" onClick={() => setEd({ id: null, orig: '', d: newPhase(c) })}>+ Phase</button>}</span>
     </h3>
       <div className="kpis">
         <div className="card kpi k1"><small>Start</small><b className="sm">{fmtDay(rng.from)}</b></div>
@@ -87,6 +88,7 @@ function Timeline({ c, state, staff, r }: { c: any; state: any; staff: any; r: a
         ); })}
       </div>
       {dialog}
+      {doc && <DocPreview state={state} spec={doc} close={() => setDoc(null)} />}
     </section>
   );
 }
@@ -195,6 +197,7 @@ function Checklist({ c, state, staff, r }: { c: any; state: any; staff: any; r: 
   const [pend, setPend] = useState(Boolean(state.ckPending));
   const [txt, setTxt] = useState<Record<string, string>>({});
   const [stage, setStage] = useState('');
+  const [doc, setDoc] = useState<Spec | null>(null);
   const who = (email: string) => String(((state.staff || []).find((s: any) => s.email === email) || {}).name || email || '').split(/\s+/)[0];
   if (!ck.length) return (
     <section className="card"><h3>Site checklist</h3>
@@ -206,7 +209,7 @@ function Checklist({ c, state, staff, r }: { c: any; state: any; staff: any; r: 
   const done = ck.filter(x => x.done).length;
   return (
     <section className="card"><h3>Site checklist · {done}/{ck.length} done
-      <span className="h-acts"><label className="chk-row sm"><input type="checkbox" checked={pend} onChange={e => setPend(e.target.checked)} /> Pending only</label><a className="btn sm g" href={CLASSIC}>Print / PDF <Icon name="out" size={14} /></a></span>
+      <span className="h-acts"><label className="chk-row sm"><input type="checkbox" checked={pend} onChange={e => setPend(e.target.checked)} /> Pending only</label><button type="button" className="btn sm" onClick={() => setDoc(checklistSpec(state, c))}>Print / PDF</button></span>
     </h3>
       <div className="bar big" aria-hidden="true"><i style={{ width: (ck.length ? Math.round(done / ck.length * 100) : 0) + '%' }} /></div>
       {stages.map(stg => { const items = ck.filter(x => x.stage === stg); const sd = items.filter(x => x.done).length; const show = pend ? items.filter(x => !x.done) : items; return (
@@ -227,6 +230,7 @@ function Checklist({ c, state, staff, r }: { c: any; state: any; staff: any; r: 
       {r.editSite && <form className="irow mt" onSubmit={e => { e.preventDefault(); if (addStage(c.id, stage)) setStage(''); }}>
         <input className="inp full" aria-label="New stage" placeholder="New stage, e.g. Wallpaper" value={stage} onChange={e => setStage(e.target.value)} /><button type="submit" className="btn sm">+ Add stage</button>
       </form>}
+      {doc && <DocPreview state={state} spec={doc} close={() => setDoc(null)} />}
     </section>
   );
 }

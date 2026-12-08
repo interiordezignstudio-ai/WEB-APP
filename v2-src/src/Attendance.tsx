@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
 import Dialog from './ui/Dialog';
-import { Icon } from './icons';
+import DocPreview from './DocPreview';
+import type { Spec } from './lib/docspec';
 import { scoped, staffPerms } from './lib/access';
 import { formatINR } from './lib/home';
 import { getDateOffset } from './lib/clients';
@@ -9,10 +10,9 @@ import { fmtDay } from './lib/site';
 import { toast, uid } from './lib/save';
 import {
   ATT_STATUSES, type DayDraft, SAL_MODES, addWork, attCsv, attGet, attHours, attMonthDays, attStatus, attSummary, attToday, checkIn, checkOut, clearDay, fmtH, hhmm,
-  monthTitle, paySalary, removeWork, salCalc, salCsv, salProfile, salRun, salSettings, saveDay, setMonthly, setRunField, setSalSetting, setTodayStatus, toTime, unpaySalary,
+  monthTitle, paySalary, salSlipSpec, removeWork, salCalc, salCsv, salProfile, salRun, salSettings, saveDay, setMonthly, setRunField, setSalSetting, setTodayStatus, toTime, unpaySalary,
 } from './lib/attendance';
 
-const CLASSIC = '../?classic=1';
 const Badge = ({ k }: { k: string | null }) => { const st = k ? attStatus(k) : null; return <span className="att-b" style={{ '--c': st ? st[2] : '#A8A29E' } as any}>{st ? st[1] : 'Not marked'}</span>; };
 
 export default function Attendance({ state, staff }: { state: any; staff: any }) {
@@ -175,8 +175,10 @@ function SalTeam({ state, staff, month, setMonth }: any) {
   const rows = (state.staff || []).map((st: any) => ({ st, k: salCalc(state, st.email, month) as any }));
   const total = rows.reduce((a: number, x: any) => a + x.k.net, 0), paid = rows.filter((x: any) => x.k.paid).reduce((a: number, x: any) => a + x.k.net, 0);
   const [pay, setPay] = useState<string | null>(null);
+  const [doc, setDoc] = useState<Spec | null>(null);
   return (
     <section className="card">
+      {doc && <DocPreview state={state} spec={doc} close={() => setDoc(null)} />}
       <h3><span>Salary · {monthTitle(month)}</span><span className="h-acts"><input className="inp mo" type="month" aria-label="Month" value={month} onChange={e => setMonth(e.target.value || attToday().slice(0, 7))} /><button type="button" className="btn sm" onClick={() => salCsv(state, month)}>Download (Excel CSV)</button></span></h3>
       <div className="sal-set">
         <label><small>Working days per month</small><Num label="Working days per month" min={20} max={31} value={set.basis} onSave={(v: string) => setSalSetting('basis', v)} /></label>
@@ -194,7 +196,7 @@ function SalTeam({ state, staff, month, setMonth }: any) {
             <label><small>Deductions / advance</small><Num label={`Deductions for ${st.name}`} min={0} step={100} value={k.deduct || ''} placeholder="0" disabled={ro} onSave={(v: string) => setRunField(e, month, 'deduct', v)} /></label>
             <div className="sal-net"><small>Net pay</small><b>{formatINR(k.net)}</b>{k.paid ? <em className="amt in">Paid {fmtDay(k.run.paidOn)}</em> : null}</div>
             <div className="acts">
-              {k.monthly ? <a className="btn sm" href={CLASSIC}>Slip <Icon name="out" size={14} /></a> : null}
+              {k.monthly ? <button type="button" className="btn sm" onClick={() => setDoc(salSlipSpec(state, e, month))}>Slip</button> : null}
               {k.paid ? <button type="button" className="linkbtn" onClick={() => unpaySalary(e, month)}>Undo paid</button> : k.monthly ? <button type="button" className="btn sm pri" onClick={() => setPay(e)}>Mark paid</button> : null}
             </div>
           </div>); })}
@@ -226,6 +228,7 @@ function SalPay({ state, staff, email, month, close }: any) {
 }
 
 function SalMine({ state, me }: any) {
+  const [doc, setDoc] = useState<Spec | null>(null);
   const prof = salProfile(state, me);
   if (!prof || !Number(prof.monthly)) return <section className="card none">Your salary hasn't been set up yet. Ask the admin to add it.</section>;
   const months: string[] = []; const d = new Date(); d.setDate(1);
@@ -233,6 +236,7 @@ function SalMine({ state, me }: any) {
   const shown = months.filter(m => { const k: any = salCalc(state, me, m); return k.paid || salRun(state, me, m) || (state.attendance || []).some((r: any) => r.email === me && String(r.date).startsWith(m)); });
   return (
     <section className="card">
+      {doc && <DocPreview state={state} spec={doc} close={() => setDoc(null)} />}
       <h3>My salary · {formatINR(prof.monthly)} per month</h3>
       <div className="sal-t">
         {shown.length ? shown.map(m => { const k: any = salCalc(state, me, m); return (
@@ -243,7 +247,7 @@ function SalMine({ state, me }: any) {
             <div><small>Deductions</small><span>{k.deduct ? formatINR(k.deduct) : '—'}</span></div>
             <div className="sal-net"><small>Net pay</small><b>{formatINR(k.net)}</b></div>
             <div>{k.paid ? <span className="att-b" style={{ '--c': '#0F7457' } as any}>Paid {fmtDay(k.run.paidOn)}</span> : <span className="att-b" style={{ '--c': '#B45309' } as any}>Not paid yet</span>}</div>
-            <div className="acts"><a className="btn sm" href={CLASSIC}>Slip <Icon name="out" size={14} /></a></div>
+            <div className="acts"><button type="button" className="btn sm" onClick={() => setDoc(salSlipSpec(state, me, m))}>Slip</button></div>
           </div>); }) : <p className="none">No months yet.</p>}
       </div>
     </section>

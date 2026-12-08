@@ -1,20 +1,29 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
 import Dialog from './ui/Dialog';
-import { Icon } from './icons';
-import { BillForm, billView } from './Bills';
+import { BillForm } from './Bills';
+import { invoiceSpec } from './lib/bills';
+import MsEditor from './MsEditor';
 import { formatINR } from './lib/home';
 import { clientFinance } from './lib/clients';
 import { toast } from './lib/save';
 import type { WaCtx } from './lib/wa';
 import WaSend from './WaSend';
 import Onboard from './Onboard';
+import DocPreview from './DocPreview';
+import PhotoViewer from './ui/PhotoViewer';
+import { compressImageFile } from './lib/selections';
+import type { Spec } from './lib/docspec';
+import { type HubPayF, clientStatement, hubPayRows } from './lib/statement';
+import { payDirIsIn, tradeNames } from './lib/paymain';
+import { EditTradesLink } from './Trades';
 import { TOKEN_READY_STAGES, leadClientOf } from './lib/onboard';
 import {
   IN_KINDS, OUT_CATS, PAY_MODES, VENDOR_TYPES, type PayDraft, deletePayment, draftFrom, isFeePay, markMilestoneDue, markMilestonePaid,
-  milestoneStatus, moneyList, moneySum, moneyTitle, msList, msName, newDraft, leadTokenDraft, partyName, savePayment, vendorById,
+  milestoneStatus, moneySum, moneyTitle, msList, msName, newDraft, leadTokenDraft, partyName, savePayment, vendorById,
 } from './lib/payments';
 
+const NO_F: HubPayF = { dir: '', v: '', cat: '', q: '' };
 const day = (d: string) => { const x = d ? new Date(d + 'T00:00:00') : null; return x && !isNaN(+x) ? x.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
 
 export default function ClientPayments({ c, state, staff, perms }: { c: any; state: any; staff: any; perms: any }) {
@@ -23,10 +32,18 @@ export default function ClientPayments({ c, state, staff, perms }: { c: any; sta
   const [open, setOpen] = useState<number | null>(null);
   const [form, setForm] = useState<{ id: string | null; d: PayDraft } | null>(null);
   const [billFor, setBillFor] = useState<number | null>(null);
-  const ins = moneyList(state, { dir: 'in', clientId: c.id });
-  const outs = moneyList(state, { dir: 'out', clientId: c.id });
+  const [hf, setHf] = useState<HubPayF>(NO_F);
+  const [doc, setDoc] = useState<Spec | null>(null);
+  const [msEd, setMsEd] = useState(false);
+  const setH = (k: keyof HubPayF) => (e: any) => setHf({ ...hf, [k]: e.target.value });
+  const { allIns, allOuts, ins, outs } = hubPayRows(state, c, hf, edit);
+  const projVendors = [...new Set(allOuts.map((m: any) => m.vendorId).filter(Boolean))].map(id => vendorById(state, id as string)).filter(Boolean).sort((a: any, b: any) => a.name.localeCompare(b.name));
+  const projCats = [...new Set(allOuts.map((m: any) => m.category).filter(Boolean))].sort() as string[];
+  const projTypes = [...new Set(projVendors.map((v: any) => v.type).filter(Boolean))].sort() as string[];
+  const projTrades = [...new Set(projVendors.map((v: any) => v.trade).filter(Boolean))].sort() as string[];
+  const hOn = hf.v || hf.cat || hf.q || hf.dir;
   const ms = msList(state, c).map((_: any, i: number) => milestoneStatus(state, c, fin, i));
-  const loose = ins.filter((m: any) => ms.every((x: any) => !x.payments.includes(m)) && !isFeePay(state, m));
+  const loose = allIns.filter((m: any) => ms.every((x: any) => !x.payments.includes(m)) && !isFeePay(state, m));
 
   const Row = ({ m }: { m: any }) => (
     <div className="pay-row">
@@ -35,6 +52,7 @@ export default function ClientPayments({ c, state, staff, perms }: { c: any; sta
         {m.dir === 'in' ? <b>{moneyTitle(state, m)}</b> : <b>{partyName(state, m)} <span className="mut">· {moneyTitle(state, m)}</span></b>}
         <small>{[day(m.date), m.dir === 'in' ? '' : m.category, m.mode, m.ref ? 'Ref ' + m.ref : '', m.auto ? 'from bill' : ''].filter(Boolean).join(' · ')}</small>
         {m.note && !m.auto ? <small className="pnote">{m.note}</small> : null}
+        <PayRowPhotos m={m} />
       </div>
       <b className={'amt ' + m.dir}>{m.dir === 'in' ? '+' : '−'}{formatINR(m.amount)}</b>
       {edit && <span className="acts">
@@ -53,7 +71,7 @@ export default function ClientPayments({ c, state, staff, perms }: { c: any; sta
         <div className="card kpi k1"><small>To collect</small><b>{fin.contract ? formatINR(Math.max(0, fin.contract - fin.received)) : '—'}</b><span>{fin.contract ? 'Of the approved estimate' : 'No approved estimate yet'}</span></div>
       </div>
 
-      <section className="card"><h3>Payment schedule</h3>
+      <section className="card"><h3>Payment schedule{edit && <button type="button" className="btn sm" onClick={() => setMsEd(true)}>✎ Edit schedule</button>}</h3>
         <div className="ms-list">
           {ms.map((m: any, i: number) => {
             const isOpen = open === i;
@@ -75,7 +93,7 @@ export default function ClientPayments({ c, state, staff, perms }: { c: any; sta
                     {m.status !== 'paid' && m.expected > 0 && <button type="button" className="btn sm pri" onClick={() => markMilestonePaid(state, c, fin, i, staff)}>Mark fully paid · {formatINR(m.balance)}</button>}
                     {m.status !== 'paid' && <button type="button" className="btn sm" onClick={() => setForm({ id: null, d: newDraft(state, 'in', c, i) })}>+ Part payment</button>}
                     {m.payments.length > 0 && <button type="button" className="btn sm" onClick={() => markMilestoneDue(state, c, fin, i)}>Mark as due</button>}
-                    {bill ? <a className="btn sm" href={billView(bill.id)}>Bill {bill.invoiceNo} · {bill.status} <Icon name="out" size={14} /></a> : <button type="button" className="btn sm" onClick={() => setBillFor(i)}>Create GST bill</button>}
+                    {bill ? <button type="button" className="btn sm" onClick={() => setDoc(invoiceSpec(state, bill))}>Bill {bill.invoiceNo} · {bill.status}</button> : <button type="button" className="btn sm" onClick={() => setBillFor(i)}>Create GST bill</button>}
                   </div>}
                 </div>}
               </div>
@@ -85,14 +103,32 @@ export default function ClientPayments({ c, state, staff, perms }: { c: any; sta
       </section>
 
       <section className="card mt"><h3>Money in & out
-        {edit && <span className="h-acts"><button type="button" className="btn sm pri" onClick={() => setForm({ id: null, d: newDraft(state, 'in', c) })}>+ Received</button><button type="button" className="btn sm" onClick={() => setForm({ id: null, d: newDraft(state, 'out', c) })}>+ Paid out</button></span>}
+        {edit && <span className="h-acts">{(allIns.length + allOuts.length) > 0 && <button type="button" className="btn sm" title="PDF of the payments shown with the filters below" onClick={() => { const sp = clientStatement(state, c, hf, edit); if (sp) setDoc(sp); else toast('Nothing to put in the PDF with these filters'); }}>PDF (as filtered)</button>}<button type="button" className="btn sm pri" onClick={() => setForm({ id: null, d: newDraft(state, 'in', c) })}>+ Received</button><button type="button" className="btn sm" onClick={() => setForm({ id: null, d: newDraft(state, 'out', c) })}>+ Paid out</button></span>}
       </h3>
-        <div className="pay-cols">
-          <div><h4>Received from client <span className="mut">{formatINR(moneySum(ins))}</span></h4>{ins.length ? ins.map((m: any) => <Row key={m.id} m={m} />) : <p className="none">Nothing received yet.</p>}</div>
-          {edit && <div><h4>Paid to vendors & labour <span className="mut">{formatINR(moneySum(outs))}</span></h4>{outs.length ? outs.map((m: any) => <Row key={m.id} m={m} />) : <p className="none">No payments made for this project yet.</p>}</div>}
+        {edit && (allIns.length + allOuts.length) > 1 && <>
+          <div className="filters pf hub-pf">
+            <select className="inp" aria-label="In or out" value={hf.dir} onChange={setH('dir')}>
+              <option value="">Money in &amp; out</option><option value="in">Received only</option><option value="out">Paid out only</option>
+              <optgroup label="Received from clients"><option value="fees">Design &amp; PM fees</option><option value="fee:design">Design fee only (incl. token)</option><option value="fee:pm">Project management fee only</option><option value="nofees">Without fees (milestones &amp; other)</option></optgroup>
+            </select>
+            <select className="inp" aria-label="Vendor or labour" value={hf.v} onChange={setH('v')}><option value="">All vendors &amp; labour</option>{projVendors.map((v: any) => <option key={v.id} value={v.id}>{v.name}{v.trade ? ' · ' + v.trade : ''}</option>)}</select>
+            <select className="inp" aria-label="Category or trade" value={hf.cat} onChange={setH('cat')}><option value="">All categories &amp; trades</option>
+              {projCats.length > 0 && <optgroup label="Payment category">{projCats.map(x => <option key={x} value={'cat:' + x}>{x}</option>)}</optgroup>}
+              {projTypes.length > 0 && <optgroup label="Vendor type">{projTypes.map(x => <option key={x} value={'type:' + x}>{x}</option>)}</optgroup>}
+              {projTrades.length > 0 && <optgroup label="Trade">{projTrades.map(x => <option key={x} value={'trade:' + x}>{x}</option>)}</optgroup>}
+            </select>
+            <input className="inp" type="search" aria-label="Search payments" placeholder="Search vendor, labour, trade, work, UTR…" value={hf.q} onChange={setH('q')} />
+          </div>
+          {hOn && <p className="fnote">Showing {ins.length + outs.length} of {allIns.length + allOuts.length} · in <b className="amt in">{formatINR(moneySum(ins))}</b> · out <b className="amt out">{formatINR(moneySum(outs))}</b> <button type="button" className="linkbtn" onClick={() => setHf(NO_F)}>Clear filters</button></p>}
+        </>}
+        <div className={'pay-cols' + (hf.dir || hf.v || hf.cat ? ' one' : '')}>
+          {!(hf.v || hf.cat || hf.dir === 'out') && <div><h4>Received from client <span className="mut">{formatINR(moneySum(ins))}</span></h4>{ins.length ? ins.map((m: any) => <Row key={m.id} m={m} />) : <p className="none">{allIns.length ? 'No match.' : 'Nothing received yet.'}</p>}</div>}
+          {edit && !payDirIsIn(hf.dir) && <div><h4>Paid to vendors & labour <span className="mut">{formatINR(moneySum(outs))}</span></h4>{outs.length ? outs.map((m: any) => <Row key={m.id} m={m} />) : <p className="none">{allOuts.length ? 'No match.' : 'No payments made for this project yet.'}</p>}</div>}
         </div>
         {loose.length > 0 && <p className="mut sm">{loose.length} received payment{loose.length === 1 ? ' is' : 's are'} not linked to a milestone.</p>}
       </section>
+      {doc && <DocPreview state={state} spec={doc} close={() => setDoc(null)} />}
+      {msEd && <MsEditor c={c} state={state} close={() => setMsEd(false)} />}
       {form && <PayForm state={state} staff={staff} c={c} id={form.id} start={form.d} close={() => setForm(null)} />}
       {billFor !== null && <BillForm state={state} staff={staff} clientId={c.id} msIdx={billFor} close={() => setBillFor(null)} />}
     </div>
@@ -103,6 +139,7 @@ export default function ClientPayments({ c, state, staff, perms }: { c: any; sta
 export function PayForm({ state, staff, c: fixed, id, start, close, pick, follow = true }: { state: any; staff: any; c: any; id: string | null; start: PayDraft; close: () => void; pick?: boolean; follow?: boolean }) {
   const [d, setD] = useState<PayDraft>(start);
   const [sendWa, setSendWa] = useState(true);
+  const [view, setView] = useState<number | null>(null);
   const [after, setAfter] = useState<{ kind: 'onboard' | 'wa'; ctx: WaCtx; tpl: string } | null>(null);
   const set = (k: keyof PayDraft) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setD(x => ({ ...x, [k]: e.target.value }));
   const isIn = d.dir === 'in';
@@ -111,7 +148,7 @@ export function PayForm({ state, staff, c: fixed, id, start, close, pick, follow
   const fin = c ? clientFinance(state, c) : null;
   const msl = c ? msList(state, c) : [];
   const fee = isIn && Boolean(c) && isFeePay(state, { dir: 'in', kind: d.kind, clientId: c.id });
-  const pickClient = (cid: string) => setD(x => (x.dir === 'in' && !id ? { ...newDraft(state, 'in', clients.find((y: any) => y.id === cid) || null), ...(cid.startsWith('lead:') ? leadTokenDraft(state, cid.slice(5)) : {}), amount: x.amount, date: x.date, mode: x.mode, ref: x.ref, note: x.note } : { ...x, clientId: cid }));
+  const pickClient = (cid: string) => setD(x => (x.dir === 'in' && !id ? { ...newDraft(state, 'in', clients.find((y: any) => y.id === cid) || null), ...(cid.startsWith('lead:') ? leadTokenDraft(state, cid.slice(5)) : {}), amount: x.amount, date: x.date, mode: x.mode, ref: x.ref, note: x.note, photos: x.photos } : { ...x, clientId: cid }));
   // leads close to booking can be picked too — saving makes them a client (as the studio app)
   const leadCands = pick && isIn && !id ? (state.leads || []).filter((l: any) => TOKEN_READY_STAGES.includes(l.stage) && !leadClientOf(state, l)).sort((a: any, b: any) => (a.stage === 'Closed Won' ? 0 : 1) - (b.stage === 'Closed Won' ? 0 : 1) || String(a.name).localeCompare(String(b.name))) : [];
   const clientOpts = clients.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>);
@@ -140,7 +177,15 @@ export function PayForm({ state, staff, c: fixed, id, start, close, pick, follow
     if (next) setAfter(next); else close();
   };
   if (after) return after.kind === 'onboard' ? <Onboard state={state} staff={staff} clientId={after.ctx.id} close={close} /> : <WaSend state={state} staff={staff} ctx={after.ctx} tplId={after.tpl} close={close} />;
-  const switchDir = (dir: 'in' | 'out') => setD(x => ({ ...newDraft(state, dir, c), amount: x.amount, date: x.date, mode: x.mode }));
+  const photos = d.photos || [];
+  const addPhotos = async (files: File[]) => {
+    if (!files.length) return;
+    let bad = 0; const got: string[] = [];
+    for (const f of files) { try { got.push(await compressImageFile(f, 1000, 0.72)); } catch { bad++; } }
+    setD(x => ({ ...x, photos: [...(x.photos || []), ...got] }));
+    toast(`${files.length - bad} photo${files.length - bad === 1 ? '' : 's'} added${bad ? ` · ${bad} could not be read` : ''}`);
+  };
+  const switchDir = (dir: 'in' | 'out') => setD(x => ({ ...newDraft(state, dir, c), amount: x.amount, date: x.date, mode: x.mode, photos: x.photos }));
   return (
     <Dialog title={id ? 'Edit payment' : isIn ? 'Money received' : 'Payment made'} onClose={close}>
       <form onSubmit={e => { e.preventDefault(); save(); }}>
@@ -166,7 +211,7 @@ export function PayForm({ state, staff, c: fixed, id, start, close, pick, follow
               <label className="fl"><small>Name *</small><input className="inp full" value={d.nvName} onChange={set('nvName')} placeholder="e.g. Ramesh Mistry" /></label>
               <label className="fl"><small>Phone</small><input className="inp full" type="tel" inputMode="tel" value={d.nvPhone} onChange={set('nvPhone')} placeholder="98XXXXXXXX" /></label>
               <label className="fl"><small>Type</small><select className="inp full" value={d.nvType} onChange={set('nvType')}>{VENDOR_TYPES.map(t => <option key={t}>{t}</option>)}</select></label>
-              <label className="fl"><small>Trade / work</small><input className="inp full" value={d.nvTrade} onChange={set('nvTrade')} placeholder="Carpenter, Electrician…" /></label>
+              <label className="fl"><small>Trade / work <EditTradesLink state={state} /></small><input className="inp full" list="v2-trades-p" value={d.nvTrade} onChange={set('nvTrade')} placeholder="Carpenter, Electrician…" /><datalist id="v2-trades-p">{tradeNames(state).map((x: string) => <option key={x} value={x} />)}</datalist></label>
             </div>}
             {picker}
             <label className="fl"><small>Category</small><select className="inp full" value={d.category} onChange={set('category')}>{OUT_CATS.map(k => <option key={k}>{k}</option>)}</select></label>
@@ -175,10 +220,29 @@ export function PayForm({ state, staff, c: fixed, id, start, close, pick, follow
           <label className="fl"><small>Mode</small><select className="inp full" value={d.mode} onChange={set('mode')}>{PAY_MODES.map(k => <option key={k}>{k}</option>)}</select></label>
           <label className="fl"><small>Reference / UTR</small><input className="inp full" value={d.ref} onChange={set('ref')} placeholder="Optional" /></label>
           <label className="fl wide"><small>Note</small><input className="inp full" value={d.note} onChange={set('note')} placeholder="Optional" /></label>
+          <div className="fl wide"><small>Photos / receipts</small>
+            <div className="pay-photos">
+              {photos.map((ph, i) => <span key={i} className="sb-thumb"><img src={ph} alt={`Photo ${i + 1}`} onClick={() => setView(i)} /><button type="button" aria-label="Remove photo" onClick={() => setD(x => ({ ...x, photos: (x.photos || []).filter((_, k) => k !== i) }))}>✕</button></span>)}
+              <label className="btn sm sb-photo-btn">📷 {photos.length ? 'Add more' : 'Add photo / receipt'}<input type="file" accept="image/*" multiple hidden onChange={e => { addPhotos([...(e.target.files || [])]); e.target.value = ''; }} /></label>
+            </div>
+            <span className="mut sm">UPI screenshot, bank slip, bill or cash receipt.</span>
+          </div>
         </div>
+        {view !== null && <PhotoViewer list={photos} start={view} close={() => setView(null)} />}
         {!id && follow && <label className="chk-row"><input type="checkbox" checked={sendWa} onChange={e => setSendWa(e.target.checked)} /> {isIn ? (d.kind === 'Token' ? 'Then send the onboarding email & WhatsApp' : 'Then send a thank-you WhatsApp to the client') : 'Then send a WhatsApp to them with the amount'}</label>}
         <div className="dlg-acts"><button type="button" className="btn" onClick={close}>Cancel</button><button type="submit" className="btn pri">{id ? 'Save' : isIn ? 'Save received' : 'Save payment'}</button></div>
       </form>
     </Dialog>
   );
+}
+
+/** Receipt photos under a payment row — tap one for the big view (as data-photo-view). */
+export function PayRowPhotos({ m }: { m: any }) {
+  const [view, setView] = useState<number | null>(null);
+  const list: string[] = Array.isArray(m.photos) ? m.photos : [];
+  if (!list.length) return null;
+  return <div className="pay-row-photos">
+    {list.map((ph, i) => <img key={i} src={ph} alt={`Receipt ${i + 1}`} loading="lazy" onClick={() => setView(i)} />)}
+    {view !== null && <PhotoViewer list={list} start={view} close={() => setView(null)} />}
+  </div>;
 }

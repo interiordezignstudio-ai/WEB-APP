@@ -6,8 +6,11 @@ import { tierCfg } from './lib/portfolio';
 import { tierPct } from './lib/catalog';
 import { DRIVE_DATA_NAME, DRIVE_FOLDER_NAME, cloudCfg, connectDrive, disconnectDrive, httpOk, relayOn, signedIn, syncNow, useCloud } from './lib/cloud';
 import { FeedsCard, MetaSheetCard } from './LeadSheets';
+import TierSettings from './TierSettings';
+import { ESignSettings } from './Mou';
+import { staffPerms } from './lib/access';
 import { type AlertPrefs, alertPrefs, enableSystemNotifications, notifStatus, playChime, saveAlertPrefs, testAlert } from './lib/alerts';
-import { BANK_FIELDS, DEFAULT_FOOTER, bannerView, brandView, downloadFullBackup, lastBackup, removeBanner, restoreDefaultBanner, setBrand, setFooter, uploadBanner } from './lib/backup';
+import { BANK_FIELDS, DEFAULT_FOOTER, bannerView, brandView, downloadFullBackup, lastBackup, restoreFullBackup, removeBanner, restoreDefaultBanner, setBrand, setFooter, uploadBanner } from './lib/backup';
 
 const BANK_INPUTS: [string, string, string][] = [['accName', 'Account name', 'e.g. Interior Dezign Studio'], ['bankName', 'Bank name', 'e.g. HDFC Bank'], ['accNo', 'Account number', 'e.g. 50200048192831'], ['ifsc', 'IFSC code', 'e.g. HDFC0000148'], ['branch', 'Branch', 'e.g. Baner, Pune'], ['upi', 'UPI ID', 'e.g. studio@hdfcbank']];
 const SHOW_ON: [string, string, string][] = [['estimate', 'Estimates & 3-option comparison', 'estimates'], ['invoice', 'GST bills', 'GST bills'], ['sitebill', 'Site bills (client copy)', 'site bills']];
@@ -18,6 +21,7 @@ export default function Backup({ state, staff }: { state: any; staff: any }) {
   const ban = bannerView(state);
   const [last, setLast] = useState(lastBackup);
   const [, tick] = useState(0);
+  const [tiers, setTiers] = useState(false);
   useEffect(() => { const on = (e: StorageEvent) => { if (e.key === null || /brand_banner/.test(e.key)) tick(n => n + 1); }; window.addEventListener('storage', on); return () => window.removeEventListener('storage', on); }, []);
   // typing saves after a short pause; leaving a changed field saves at once (as in the studio app)
   const timer = useRef<number | undefined>(undefined);
@@ -36,7 +40,7 @@ export default function Backup({ state, staff }: { state: any; staff: any }) {
         <p className="mut">One file with everything saved on this device: leads, clients, estimates, bills, payments, vendors, tasks, team, catalog, banner and settings. Keep it somewhere safe, like your Drive or email. Passwords and sign-in keys are not included.</p>
         <div className="bk-acts">
           <button type="button" className="btn pri" onClick={() => { if (downloadFullBackup()) setLast(lastBackup()); }}>Download full backup</button>
-          <a className="btn" href={`${STUDIO}?backup=sync`}>Restore from backup…</a>
+          <label className="btn">Restore from backup…<input type="file" accept=".json,application/json" hidden onChange={e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) restoreFullBackup(f); }} /></label>
         </div>
         <p className="mut sm">{last ? 'Last full backup from this device: ' + new Date(last).toLocaleString('en-IN') : 'No full backup downloaded from this device yet.'}</p>
       </section>
@@ -89,18 +93,20 @@ export default function Backup({ state, staff }: { state: any; staff: any }) {
       <section className="card bk-card">
         <div className="bk-head">
           <div><h3>Estimate options A, B &amp; C</h3><p className="mut">Names, titles, scope, price step and default specifications &amp; terms for the three options.</p></div>
-          <a className="btn pri" href={`${STUDIO}?backup=tiers`}>Edit option settings</a>
+          <button type="button" className="btn pri" onClick={() => setTiers(true)}>Edit option settings</button>
         </div>
         <div className="bk-tiers">{['A', 'B', 'C'].map(k => { const t = tierCfg(state, k); return <div key={k}><small>Option {k} · {k === 'A' ? 'base rates' : '+' + tierPct(state, k) + '%'}</small><strong>{t.name}</strong><span title={t.title}>{t.title}</span></div>; })}</div>
       </section>
 
+      {tiers && <TierSettings state={state} close={() => setTiers(false)} />}
       <MetaSheetCard state={state} staff={staff} />
       <FeedsCard state={state} staff={staff} />
       <AlertSettings />
+      <ESignSettings state={state} perms={staffPerms(state, staff)} />
 
       <section className="card bk-card">
         <h3>More connections</h3>
-        <p className="mut">Google Calendar, iPhone reminders, online MOU signing, linking staff phones, the Google Client ID and restoring a backup are set up in the studio app.</p>
+        <p className="mut">Google Calendar, iPhone reminders, linking staff phones, the Google Client ID and restoring a backup are set up in the studio app.</p>
         <div className="bk-acts"><a className="btn" href={`${STUDIO}?backup=sync`}>Open these in the studio app</a></div>
       </section>
     </div>

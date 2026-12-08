@@ -116,3 +116,19 @@ export function deleteVendor(id: string, me: any) {
     data.trash = (data.trash || []).filter((x: any) => x.id !== tid);
   }) });
 }
+
+// ---- trades list editor (same as the studio app's saveTrades) ----
+export const starterTrades = () => DEFAULT_TRADES.map((n, i) => ({ id: `trd_${i + 1}`, name: n }));
+export const tradeRows = (state: any): { id: string; name: string; orig: string }[] => (Array.isArray(state.trades) ? state.trades : starterTrades()).map((t: any) => ({ id: t.id, name: t.name, orig: t.name }));
+/** Save the list; renaming a trade also renames it on the vendors that have it. */
+export function saveTrades(rows: { id: string; name: string; orig: string }[]) {
+  const seen = new Set<string>(); const clean: any[] = [];
+  rows.map(r => ({ id: r.id, name: String(r.name || '').trim(), orig: r.orig })).filter(r => r.name).forEach(r => { const k = r.name.toLowerCase(); if (seen.has(k)) return; seen.add(k); clean.push(r); });
+  let renamed = 0;
+  saveStudio(data => {
+    renamed = 0;
+    clean.forEach(r => { if (!r.orig || r.orig === r.name) return; (data.vendors || []).forEach((v: any) => { if (String(v.trade || '').toLowerCase() === r.orig.toLowerCase()) { v.trade = r.name; renamed++; } }); });
+    data.trades = clean.map(r => ({ id: r.id, name: r.name }));
+  });
+  toast(`Trade list saved${renamed ? ` · ${renamed} vendor${renamed === 1 ? '' : 's'} updated` : ''}`);
+}

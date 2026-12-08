@@ -3,6 +3,8 @@
 // "Material calculator"). If the maths changes there, change it here too.
 import { saveStudio, toast, uid } from './save';
 import { fmtDay, getDateOffset } from './tasks';
+import { formatINR } from './home';
+import type { Spec, SpecBlock, SpecCol } from './docspec';
 
 export const MC_TYPES: Record<string, any> = {
   wardrobe: { label: 'Wardrobe (hinged)', W: 6, H: 7, D: 2, s: 4, p: 2, dr: 2, kind: 'hinged', rod: true },
@@ -179,4 +181,20 @@ export function mcWaText(state: any, mc: any) {
   const lines = mcCompute(mc); const groups = [...new Set(lines.map(l => l.sec))];
   const c = (state.clients || []).find((x: any) => x.id === mc.clientId);
   return `${mc.name || 'Material list'}${mc.clientId ? ' — ' + ((c || {}).name || '') : ''}\n` + groups.map(g => `\n*${g}*\n` + lines.filter(l => l.sec === g).map(l => `• ${l.name}: ${l.qty} ${mcUnit(l)}`).join('\n')).join('\n') + `\n\n– ${(state.studioProfile || {}).name || ''}`;
+}
+/** The material list as a printable document (studio app: data-mc-pdf). */
+export function mcSpec(state: any, mc: any, canSeeMoney: boolean): Spec {
+  const lines = mcCompute(mc); const R = mcRates(state); const money = canSeeMoney && lines.some(l => R[l.key]);
+  const groups = [...new Set(lines.map(l => l.sec))]; const rows: any[] = [];
+  groups.forEach(g => { rows.push({ group: g }); lines.filter(l => l.sec === g).forEach(l => { const c2: any[] = [{ main: l.name, sub: l.note }, `${l.qty.toLocaleString('en-IN')} ${mcUnit(l)}`]; if (money) c2.push(R[l.key] ? formatINR(R[l.key]) : '—', R[l.key] ? formatINR(R[l.key] * l.qty) : '—'); rows.push({ cells: c2 }); }); });
+  const cols: SpecCol[] = money ? [{ label: 'Material', w: 104 }, { label: 'Qty', w: 30, align: 'right' }, { label: 'Rate', w: 24, align: 'right' }, { label: 'Amount', w: 28, align: 'right' }] : [{ label: 'Material', w: 146 }, { label: 'Qty', w: 40, align: 'right' }];
+  const blocks: SpecBlock[] = [];
+  if (mc.rooms.length) blocks.push({ type: 'text', text: 'Rooms: ' + mc.rooms.map((r: any) => `${r.name || 'Room'} ${mcNum(r.L)}×${mcNum(r.W)} ft`).join(' · ') });
+  if (mc.units.length) blocks.push({ type: 'text', text: 'Furniture: ' + mc.units.map((u: any) => `${(MC_TYPES[u.type] || MC_TYPES.custom).label}${u.name ? ' (' + u.name + ')' : ''} ${mcNum(u.W)}×${mcNum(u.H)}×${mcNum(u.D)} ft${mcNum(u.qty) > 1 ? ' ×' + mcNum(u.qty) : ''}`).join(' · ') });
+  blocks.push({ type: 'table', cols, rows });
+  if (money) blocks.push({ type: 'totals', rows: [['Estimated material cost', formatINR(lines.reduce((a, l) => a + mcNum(R[l.key]) * l.qty, 0)), { bold: true, fill: '#F8E9DF', color: '#A44A22' }]] });
+  blocks.push({ type: 'text', text: 'Quantities are estimates from standard thumb-rules including wastage; confirm with site measurement before ordering.' });
+  const c = (state.clients || []).find((x: any) => x.id === mc.clientId) || {};
+  return { title: 'MATERIAL ESTIMATE', docTitle: `Material estimate — ${mc.name || c.name || ''}`, filename: `Material_${String(mc.name || c.name || 'estimate').replace(/[^\w]+/g, '_')}`,
+    info: { leftLabel: c.name ? 'Project' : 'Calculation', leftName: c.name || mc.name || 'Material estimate', leftSub: c.address || '', rightLabel: 'Details', rightLines: [mc.name || '', `Date: ${fmtDay(getDateOffset(0))}`].filter(Boolean) }, blocks, signatures: ['', ''] };
 }

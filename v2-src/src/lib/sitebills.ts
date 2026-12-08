@@ -4,7 +4,11 @@
 import { formatINR } from './home';
 import { saveStudio, toast, uid } from './save';
 import { getDateOffset } from './clients';
-import { moneySum } from './payments';
+import { moneySum, vendorById } from './payments';
+import { firstNameOf } from './clients';
+import { fmtDay } from './site';
+import { bankRowsFor } from './backup';
+import type { Spec } from './docspec';
 
 export const SB_UNITS = ['sq ft', 'rft', 'nos', 'trips', 'sq m', 'lump sum'];
 function defaultSiteRates() {
@@ -106,4 +110,66 @@ export function deleteSiteBill(id: string, me: any) {
     if (!data.siteBills.some((x: any) => x.id === p.item.id)) data.siteBills.splice(Math.min(p.idx, data.siteBills.length), 0, p.item);
     data.trash = data.trash.filter((x: any) => x.id !== trashId);
   }) });
+}
+
+/** Save the standard rate list (rows without a work name are dropped), like the studio app. */
+export function saveSiteRates(rows: any[]) {
+  saveStudio(d => {
+    if (!Array.isArray(d.siteBills)) d.siteBills = [];
+    d.siteRates = rows.filter(r => String(r.desc || '').trim()).map(r => ({ ...r, desc: String(r.desc).trim() }));
+  });
+  toast('Rate list saved');
+}
+
+// ---- printable bill (preview + PDF) and the WhatsApp measurement message — the studio app's siteBillPrintData / buildSiteBillHtml / siteBillWaText ----
+export function sbMeasure(it: any) {
+  const n = Number(it.nos) || 0, L = Number(it.l) || 0, W = Number(it.w) || 0;
+  if (it.unit === 'lump sum') return 'Lump sum';
+  if (it.unit === 'nos' || it.unit === 'trips') return `${n || it.qty || 0} ${it.unit}`;
+  if (it.unit === 'rft' && L) return `${n > 1 ? n + ' × ' : ''}${L}`;
+  if (L && W) return `${n > 1 ? n + ' × ' : ''}${L} × ${W}`;
+  return '—';
+}
+const fmtQ = (q: number) => (Math.round(q * 100) / 100).toLocaleString('en-IN');
+function sbPrintData(state: any, b: any, side: string) {
+  const c = (state.clients || []).find((x: any) => x.id === b.clientId) || {}; const v = vendorById(state, b.vendorId); const t = sbTotals(state, b);
+  const isClient = side === 'client';
+  const rows = (b.items || []).map((it: any, i: number) => { const q = sbQty(it); const rate = Number(isClient ? it.clientRate : it.labourRate) || 0; return { n: i + 1, desc: it.desc || '', room: it.room || '', meas: sbMeasure(it), qty: q, unit: it.unit, rate, amt: Math.round(q * rate) }; });
+  return { c, v, t, isClient, rows };
+}
+export function siteBillSpec(state: any, b: any, side: 'client' | 'labour'): Spec {
+  const { c, v, t, isClient, rows } = sbPrintData(state, b, side);
+  const sub = rows.reduce((s: number, r: any) => s + r.amt, 0);
+  const tot: [string, string, any?][] = [];
+  const hi = { bold: true, fill: '#F8E9DF', color: '#A44A22' };
+  if (isClient && b.gst) tot.push(['Sub-total', formatINR(sub)], ['GST @ 18% (CGST 9% + SGST 9%)', formatINR(t.gst)], ['Total', formatINR(t.clientTotal), hi]);
+  else tot.push(['Total', formatINR(sub), hi]);
+  const soFar = isClient ? t.recv : t.paid;
+  if (soFar) tot.push([isClient ? 'Received so far' : 'Paid so far', formatINR(soFar)], ['Balance', formatINR(isClient ? t.clientBal : t.labourBal), { bold: true }]);
+  const kind = isClient ? 'Client' : 'Labour';
+  const blocks: any[] = [
+    { type: 'table', cols: [{ label: '#', w: 7 }, { label: 'Work / description', w: 59 }, { label: 'Room', w: 21, muted: true }, { label: 'Measurement (ft)', w: 33 }, { label: 'Qty', w: 14, align: 'right' }, { label: 'Unit', w: 17 }, { label: 'Rate (₹)', w: 16, align: 'right' }, { label: 'Amount (₹)', w: 19, align: 'right' }],
+      rows: rows.map((r: any) => ({ cells: [r.n, r.desc, r.room, r.meas, fmtQ(r.qty), r.unit, formatINR(r.rate), formatINR(r.amt)] })) },
+    { type: 'totals', rows: tot },
+  ];
+  if (b.note) blocks.push({ type: 'text', text: `Note: ${b.note}` });
+  if (isClient) blocks.push({ type: 'bank', rows: bankRowsFor(state, 'sitebill') });
+  const photos = (b.items || []).flatMap((it: any, i: number) => (it.photos || []).map((src: string) => ({ src, cap: `#${i + 1} ${it.desc || ''}` })));
+  if (photos.length) blocks.push({ type: 'photos', label: 'Site photos', items: photos });
+  return {
+    title: isClient ? 'BILL — MEASUREMENT SHEET' : 'LABOUR / VENDOR BILL — MEASUREMENT SHEET',
+    docTitle: `${isClient ? 'Client bill' : 'Labour bill'} — ${b.billNo}`,
+    filename: `${b.billNo}_${kind}_${String(c.name || '').replace(/[^\w]+/g, '_')}`,
+    info: {
+      leftLabel: isClient ? 'Billed to' : 'Paid to', leftName: isClient ? (c.name || '') : (v ? v.name : '—'),
+      leftSub: isClient ? (c.address || '') : [v && v.trade, v && v.phone].filter(Boolean).join(' · '),
+      rightLabel: 'Bill details', rightLines: [`Bill No: ${b.billNo} · Date: ${fmtDay(b.date)}`, b.title || '', ...(isClient ? [] : [`Project: ${c.name || ''}`])],
+    },
+    blocks, signatures: [isClient ? 'Client signature' : 'Received by (signature)', `For ${(state.studioProfile || {}).name || 'Studio'}`],
+  };
+}
+export function siteBillWaText(state: any, b: any, me: any) {
+  const { c, v, t, rows } = sbPrintData(state, b, 'labour');
+  const lines = rows.map((r: any) => `• ${r.desc}${r.room ? ' (' + r.room + ')' : ''}: ${r.meas !== '—' && r.meas !== 'Lump sum' ? r.meas + ' = ' : ''}${fmtQ(r.qty)} ${r.unit} × ${formatINR(r.rate)} = ${formatINR(r.amt)}`).join('\n');
+  return `Namaste ${firstNameOf(v ? v.name : '')}, measurement for ${c.name || 'site'} — ${b.title} (${b.billNo}, ${fmtDay(b.date)}):\n${lines}\nTotal: ${formatINR(t.labour)}${t.paid ? `\nPaid so far: ${formatINR(t.paid)}\nBalance: ${formatINR(t.labourBal)}` : ''}\nPlease check and confirm.\n– ${firstNameOf((me || {}).name || '')}, ${(state.studioProfile || {}).name || ''}`;
 }

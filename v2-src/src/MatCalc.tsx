@@ -2,8 +2,10 @@
 import { useState } from 'react';
 import { staffPerms } from './lib/access';
 import { formatINR } from './lib/home';
-import { MC_CFG, MC_LUX, MC_TILES, MC_TYPES, addRoom, addUnit, delRoom, delUnit, mcChange, mcCompute, mcDefCfg, mcNum, mcRates, mcUnit, mcView, mcWaText, newCalc, openCalc, resetCfg, saveCalc, setCfg, setRate, setRoom, setUnit, toggleAll, wallArea } from './lib/matcalc';
+import { MC_CFG, MC_LUX, MC_TILES, MC_TYPES, addRoom, addUnit, delRoom, delUnit, mcChange, mcCompute, mcDefCfg, mcNum, mcRates, mcUnit, mcView, mcSpec, mcWaText, newCalc, openCalc, resetCfg, saveCalc, setCfg, setRate, setRoom, setUnit, toggleAll, wallArea } from './lib/matcalc';
 import { Field } from './QuickBoq';
+import DocPreview from './DocPreview';
+import McFromEst from './McFromEst';
 
 const TABS: [string, string][] = [['rooms', 'Rooms'], ['furniture', 'Furniture → ply, laminate, hardware'], ['paint', 'Paint'], ['ceiling', 'False ceiling'], ['floor', 'Flooring & tiles'], ['lights', 'Lights'], ['wall', 'Wallpaper'], ['cfg', 'Assumptions']];
 const ROOM_QUICK = ['Living', 'Kitchen', 'Master bedroom', 'Bedroom 2', 'Bathroom', 'Passage'];
@@ -26,7 +28,7 @@ export default function MatCalc({ state, staff }: { state: any; staff: any }) {
   const roomTable = (head: string[], cells: (r: any) => React.ReactNode) => mc.rooms.length ? <div className="mc-scroll"><table className="mc-table"><thead><tr><th>Room</th>{head.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{mc.rooms.map((r: any) => <tr key={r.id}>{roomCell(r)}{cells(r)}</tr>)}</tbody></table></div> : noRooms;
   const addR = (name: string) => { const id = addRoom(name); setFocusId(id + (name ? ':L' : ':name')); };
   const doNew = () => { if ((mc.rooms.length || mc.units.length) && !window.confirm('Start a new calculation?\n\nSave this one first if you want to keep it.')) return; newCalc(); };
-  const openClassic = (act: string) => { window.location.href = `../?mc=${act}`; };
+  const [dlg, setDlg] = useState<'' | 'est' | 'pdf'>('');
 
   let body: React.ReactNode = null;
   if (tab === 'rooms') body = <>
@@ -78,7 +80,7 @@ export default function MatCalc({ state, staff }: { state: any; staff: any }) {
         <div className="mc-top">
           <Field className="inp mc-title" aria-label="Calculation name" placeholder="Name this calculation (e.g. Chitale 3BHK — material)" value={mc.name || ''} onValue={v => mcChange(m => { m.name = v; })} />
           <select className="inp mc-client" aria-label="Client" value={mc.clientId || ''} onChange={e => mcChange(m => { m.clientId = e.target.value; })}><option value="">— no client —</option>{(state.clients || []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-          <button type="button" className="btn sm" title="Take rooms, furniture and sizes from an estimate (opens the studio app)" onClick={() => openClassic('fromest')}>⬇ From estimate</button>
+          <button type="button" className="btn sm" title="Take rooms, furniture and sizes from an estimate" onClick={() => setDlg('est')}>⬇ From estimate</button>
           <button type="button" className="btn sm pri" onClick={() => saveCalc(state, staff)}>Save</button>
           <button type="button" className="btn sm" onClick={doNew}>New</button>
           {saved.length > 0 && <select className="inp mc-open" aria-label="Open a saved calculation" value="" onChange={e => openCalc(state, e.target.value)}><option value="">Open saved ({saved.length})…</option>{saved.map((x: any) => <option key={x.id} value={x.id}>{(x.name || 'Untitled') + (x.clientId ? ' · ' + clientName(x.clientId) : '')}</option>)}</select>}
@@ -87,7 +89,7 @@ export default function MatCalc({ state, staff }: { state: any; staff: any }) {
         {body}
       </section>
       <section className="card mc-list">
-        <h3>Material list{lines.length > 0 && <span className="mc-lacts"><button type="button" className="btn sm wa" onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(mcWaText(state, mc))}`, '_blank', 'noopener')}>WhatsApp list</button><button type="button" className="btn sm" title="Opens the PDF in the studio app" onClick={() => openClassic('pdf')}>PDF</button></span>}</h3>
+        <h3>Material list{lines.length > 0 && <span className="mc-lacts"><button type="button" className="btn sm wa" onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(mcWaText(state, mc))}`, '_blank', 'noopener')}>WhatsApp list</button><button type="button" className="btn sm" onClick={() => setDlg('pdf')}>PDF</button></span>}</h3>
         {lines.length ? <>
           {groups.map(g => <div key={g}><div className="mc-grp">{g}</div>{lines.filter(l => l.sec === g).map(l => <div className={'mc-row' + (money ? '' : ' norate')} key={l.key} data-key={l.key}>
             <span className="mc-n"><b>{l.name}</b>{l.note && <small>{l.note}</small>}</span>
@@ -97,6 +99,8 @@ export default function MatCalc({ state, staff }: { state: any; staff: any }) {
           {money && <><div className="mc-total"><span>Estimated material cost</span><b>{formatINR(total)}</b></div><p className="mc-note">Type a rate once — it is remembered for next time. Leave empty to skip.</p></>}
         </> : <p className="mut mc-empty">Add rooms and furniture above — the list fills in as you type.</p>}
       </section>
+      {dlg === 'est' && <McFromEst state={state} mc={mc} close={() => setDlg('')} />}
+      {dlg === 'pdf' && <DocPreview state={state} spec={mcSpec(state, mc, money)} close={() => setDlg('')} />}
     </div>
   );
 }

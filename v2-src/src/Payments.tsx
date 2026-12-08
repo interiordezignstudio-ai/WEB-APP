@@ -1,7 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { EditTradesLink } from './Trades';
+import DocPreview from './DocPreview';
+import type { Spec } from './lib/docspec';
+import { ledgerStatement, vendorStatement } from './lib/statement';
 import { useState } from 'react';
 import Dialog from './ui/Dialog';
-import { Icon } from './icons';
 import { staffPerms } from './lib/access';
 import { formatINR, formatLakhs } from './lib/home';
 import { clientFinance, openClientHint } from './lib/clients';
@@ -14,9 +17,8 @@ import {
 import { fmtDay } from './lib/site';
 import { toast } from './lib/save';
 import { convertLead } from './lib/onboard';
-import { PayForm } from './ClientPayments';
+import { PayForm, PayRowPhotos } from './ClientPayments';
 
-const CLASSIC = '../?classic=1';
 const VIEWS: [string, string][] = [['ledger', 'All payments'], ['projects', 'By project'], ['vendors', 'Vendors & labour']];
 
 export default function Payments({ state, staff, go }: { state: any; staff: any; go: (id: string) => void }) {
@@ -27,6 +29,7 @@ export default function Payments({ state, staff, go }: { state: any; staff: any;
   const [dates, setDates] = useState({ from: state.payFrom || '', to: state.payTo || '' });
   const [f, setF] = useState({ proj: '', dir: '', v: '', cat: '', q: '' });
   const [form, setForm] = useState<{ id: string | null; d: PayDraft } | null>(null);
+  const [doc, setDoc] = useState<Spec | null>(null);
   const [vform, setVform] = useState<{ id: string | null; d: VendorDraft } | null>(null);
   const clients = state.clients || [];
   const vendors = (state.vendors || []).slice().sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
@@ -72,11 +75,12 @@ export default function Payments({ state, staff, go }: { state: any; staff: any;
         {VIEWS.map(([k, l]) => <button type="button" role="tab" key={k} aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>{l}{k === 'vendors' ? <b>{vendors.length}</b> : null}</button>)}
       </div>
 
-      {view === 'ledger' ? <Ledger state={state} staff={staff} edit={edit} scoped={scoped} rng={rng} f={f} setF={setF} vendors={vendors} setForm={setForm} />
+      {view === 'ledger' ? <Ledger state={state} staff={staff} edit={edit} scoped={scoped} rng={rng} f={f} setF={setF} vendors={vendors} setForm={setForm} setDoc={setDoc} />
         : view === 'projects' ? <Projects state={state} inPeriod={inPeriod} rng={rng} open={openClientPay} />
-        : <Vendors state={state} staff={staff} edit={edit} vendors={vendors} setForm={setForm} setVform={setVform} toLedger={(vid: string) => { setF({ proj: '', dir: '', v: vid, cat: '', q: '' }); setPeriod('all'); setView('ledger'); }} />}
+        : <Vendors state={state} staff={staff} edit={edit} vendors={vendors} setForm={setForm} setVform={setVform} rng={rng} setDoc={setDoc} toLedger={(vid: string) => { setF({ proj: '', dir: '', v: vid, cat: '', q: '' }); setPeriod('all'); setView('ledger'); }} />}
 
       {form && <PayForm state={state} staff={staff} c={null} pick id={form.id} start={form.d} close={() => setForm(null)} />}
+      {doc && <DocPreview state={state} spec={doc} close={() => setDoc(null)} />}
       {vform && <VendorForm state={state} staff={staff} id={vform.id} start={vform.d} close={() => setVform(null)} />}
     </div>
   );
@@ -94,6 +98,7 @@ function PayRow({ state, staff, m, edit, project, setForm }: { state: any; staff
         <b>{partyName(state, m)} <span className="mut">· {moneyTitle(state, m)}</span></b>
         <small>{meta}{m.waSentAt ? ' · ✓ WhatsApp sent' : ''}</small>
         {m.note && !m.auto ? <small className="pnote">{m.note}</small> : null}
+        <PayRowPhotos m={m} />
       </div>
       <b className={'amt ' + m.dir}>{m.dir === 'in' ? '+' : '−'}{formatINR(m.amount)}</b>
       <span className="acts">
@@ -107,7 +112,7 @@ function PayRow({ state, staff, m, edit, project, setForm }: { state: any; staff
 }
 const clients = (state: any) => state.clients || [];
 
-function Ledger({ state, staff, edit, scoped, rng, f, setF, vendors, setForm }: any) {
+function Ledger({ state, staff, edit, scoped, rng, f, setF, vendors, setForm, setDoc }: any) {
   const trades = [...new Set(vendors.map((v: any) => v.trade).filter(Boolean))].sort() as string[];
   const q = f.q.trim().toLowerCase();
   const rows = scoped.filter((m: any) => payDirMatch(state, m, f.dir) && (payDirIsIn(f.dir) || payMatchesVendorCat(state, m, f.v, f.cat)) && (!q || paySearchText(state, m).includes(q)));
@@ -134,7 +139,7 @@ function Ledger({ state, staff, edit, scoped, rng, f, setF, vendors, setForm }: 
         {rows.length ? rows.map((m: any) => <PayRow key={m.id} state={state} staff={staff} m={m} edit={edit} project setForm={setForm} />)
           : <p className="none">No payments in {rng.label.toLowerCase()}.{edit ? <> Use <b>+ Received</b> or <b>+ Paid out</b> to add one.</> : null}</p>}
         {rows.length > 0 && <div className="pay-foot"><span>{rows.length} entr{rows.length === 1 ? 'y' : 'ies'} · in <b className="amt in">{formatINR(moneySum(rows.filter((m: any) => m.dir === 'in')))}</b> · out <b className="amt out">{formatINR(moneySum(rows.filter((m: any) => m.dir === 'out')))}</b></span>
-          <span className="h-acts"><a className="btn sm" href={CLASSIC}>Statement PDF <Icon name="out" size={14} /></a><button type="button" className="btn sm" onClick={() => downloadCsv(state, rows, rng.label)}>Download Excel (CSV)</button></span></div>}
+          <span className="h-acts"><button type="button" className="btn sm" onClick={() => { const sp = ledgerStatement(state, rows, rng); if (sp) setDoc(sp); else toast('No payments to put in a statement'); }}>Statement PDF</button><button type="button" className="btn sm" onClick={() => downloadCsv(state, rows, rng.label)}>Download Excel (CSV)</button></span></div>}
       </section>
     </>
   );
@@ -169,7 +174,7 @@ function Projects({ state, inPeriod, rng, open }: any) {
   );
 }
 
-function Vendors({ state, staff, edit, vendors, setForm, setVform, toLedger }: any) {
+function Vendors({ state, staff, edit, vendors, setForm, setVform, toLedger, rng, setDoc }: any) {
   const [q, setQ] = useState('');
   const [t, setT] = useState('');
   const [open, setOpen] = useState<string[]>([]);
@@ -202,7 +207,8 @@ function Vendors({ state, staff, edit, vendors, setForm, setVform, toLedger }: a
                 {v.phone && <><a className="btn sm" href={'tel:' + String(v.phone).replace(/[^\d+]/g, '')}>Call</a><button type="button" className="btn sm" onClick={() => setWaV(v.id)}>WhatsApp</button></>}
                 {edit && <button type="button" className="btn sm pri" onClick={() => setForm({ id: null, d: { ...newDraft(state, 'out', null), vendorId: v.id, category: v.type === 'Vendor / supplier' ? 'Material' : v.type === 'Contractor' ? 'Contractor' : 'Labour' } })}>+ Pay</button>}
                 {pays.length > 0 && <><button type="button" className="btn sm" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? open.filter(x => x !== v.id) : [...open, v.id])}>{isOpen ? 'Hide' : 'Payments'} ({pays.length})</button>
-                  <button type="button" className="btn sm" onClick={() => toLedger(v.id)}>Show in ledger</button></>}
+                  <button type="button" className="btn sm" onClick={() => toLedger(v.id)}>Show in ledger</button>
+                  <button type="button" className="btn sm" onClick={() => { const sp = vendorStatement(state, v, rng); if (sp) setDoc(sp); else toast(`No payments to ${v.name} in ${rng.label.toLowerCase()} — choose “All time” above`); }}>Statement PDF</button></>}
                 {edit && <button type="button" className="btn sm" onClick={() => setVform({ id: v.id, d: vendorDraft(v) })}>Edit</button>}
               </div>
               {isOpen && <div className="vhist">{pays.map((m: any) => <PayRow key={m.id} state={state} staff={staff} m={m} edit={edit} project={false} setForm={setForm} />)}</div>}
@@ -226,7 +232,7 @@ function VendorForm({ state, staff, id, start, close }: { state: any; staff: any
           <label className="fl"><small>Name *</small><input className="inp full" value={d.name} onChange={set('name')} placeholder="e.g. Ramesh Mistry / Shree Plywood" autoFocus /></label>
           <label className="fl"><small>Phone (WhatsApp)</small><input className="inp full" type="tel" inputMode="tel" value={d.phone} onChange={set('phone')} placeholder="98XXXXXXXX" /></label>
           <label className="fl"><small>Type</small><select className="inp full" value={d.type} onChange={set('type')}>{VENDOR_TYPES.map(x => <option key={x}>{x}</option>)}</select></label>
-          <label className="fl"><small>Trade</small><input className="inp full" list="v2-trades" value={d.trade} onChange={set('trade')} placeholder="Carpenter, Electrician, Ply supplier…" /><datalist id="v2-trades">{tradeNames(state).map((x: string) => <option key={x} value={x} />)}</datalist></label>
+          <label className="fl"><small>Trade <EditTradesLink state={state} /></small><input className="inp full" list="v2-trades" value={d.trade} onChange={set('trade')} placeholder="Carpenter, Electrician, Ply supplier…" /><datalist id="v2-trades">{tradeNames(state).map((x: string) => <option key={x} value={x} />)}</datalist></label>
           <label className="fl wide"><small>Work they do / rates</small><textarea className="inp full" rows={2} value={d.work} onChange={set('work')} placeholder="e.g. Modular carcass & shutters · ₹450 per sq.ft labour" /></label>
           <label className="fl wide"><small>Bank / UPI details (optional)</small><input className="inp full" value={d.bank} onChange={set('bank')} placeholder="e.g. ramesh@upi or A/C no. & IFSC" /></label>
         </div>
