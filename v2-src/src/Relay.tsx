@@ -87,7 +87,7 @@ export function RelaySettings({ perms }: { perms: any }) {
           </ol>}
           <div className="h-acts es-url">
             <input className="inp grow" aria-label="Staff phone helper URL" placeholder="https://script.google.com/macros/s/…/exec" value={url} onChange={e => setUrl(e.target.value)} />
-            <button type="button" className={'btn sm' + (ready ? '' : ' pri')} onClick={save}>{ready ? 'Update' : 'Save & test'}</button>
+            <button type="button" className={'btn sm' + (ready ? '' : ' pri')} onClick={save}>Save &amp; test</button>
           </div>
           <details className="cloud-adv"><summary>Helper key</summary>
             <p className="mut sm">Key: <span className="es-key">{a.key}</span> <button type="button" className="btn sm" onClick={async () => { await copyText(a.key || ''); toast('Copied'); }}>Copy</button> <button type="button" className="btn sm" onClick={copyScript}>Copy helper script</button></p>
