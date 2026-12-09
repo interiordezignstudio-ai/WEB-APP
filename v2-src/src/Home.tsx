@@ -1,11 +1,29 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Icon } from './icons';
 import InstallCard from './InstallCard';
-import { formatLakhs, homeModel, type Due } from './lib/home';
+import { formatLakhs, homeModel, type Due, type Row, type HomeModel } from './lib/home';
 import { setDone } from './lib/tasks';
 
 const DueTag = ({ d }: { d: Due }) => <span className={'tag' + (d.tone ? ' ' + d.tone : '')}>{d.text}</span>;
 const initials = (n: string) => String(n || '').replace(/[^A-Za-z ]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+
+const call = (r: { phone?: string; title: string }) => r.phone ? <a className="btn icon g call" href={'tel:' + String(r.phone).replace(/[^\d+]/g, '')} aria-label={'Call ' + r.title}><Icon name="phone" size={17} /></a> : null;
+const RowList = ({ rows, none }: { rows: Row[]; none: string }) => rows.length ? <>{rows.map(r => (
+  <div className="row" key={r.key}>
+    <span className={'dot ' + r.tone} aria-hidden="true" />
+    <span className="rt"><b>{r.title}</b>{r.sub && <small>{r.sub}</small>}</span>
+    <DueTag d={r.due} />{call(r)}
+  </div>
+))}</> : <p className="none">{none}</p>;
+const TaskList = ({ tasks, none }: { tasks: HomeModel['tasks']; none: string }) => tasks.length ? <>{tasks.map(t => (
+  <div className={'row' + (t.done ? ' done' : '')} key={t.id}>
+    <label className="tick" title={t.google ? 'Linked to Google — tick it in the studio app' : undefined}>
+      <input type="checkbox" checked={t.done} disabled={t.google} onChange={e => setDone(t.id, e.target.checked)} aria-label={(t.done ? 'Mark not done: ' : 'Mark done: ') + t.title} />
+    </label>
+    <span className="rt"><b>{t.title}</b><small>{[t.who, t.client].filter(Boolean).join(' · ')}</small></span>
+    <DueTag d={t.due} />
+  </div>
+))}</> : <p className="none">{none}</p>;
 
 export default function Home({ state, staff, go }: { state: any; staff: any; go: (id: string) => void }) {
   // work on a private copy; the only change Home makes is ticking a task (through lib/tasks)
@@ -28,7 +46,80 @@ export default function Home({ state, staff, go }: { state: any; staff: any; go:
         ))}
       </div>
 
-      <div className="cols">
+      {m.sales && (
+        <div className="cols">
+          <section className="card" aria-labelledby="h-calls">
+            <h3 id="h-calls">Calls & meetings {m.sales.calls.length > 0 && <span className="count">{m.sales.calls.length}</span>} <button type="button" className="btn sm g" onClick={() => go('leads')}>Open leads</button></h3>
+            <RowList rows={m.sales.calls} none="No calls due right now." />
+          </section>
+          <section className="card" aria-labelledby="h-new">
+            <h3 id="h-new">New leads {m.sales.newLeads.length > 0 && <span className="count">{m.sales.newLeads.length}</span>} <button type="button" className="btn sm g" onClick={() => go('leads')}>See all</button></h3>
+            <RowList rows={m.sales.newLeads} none="No new leads waiting for a first call." />
+          </section>
+          <section className="card" id="home-tasks" aria-labelledby="h-tasks">
+            <h3 id="h-tasks">Tasks due {m.sales.dueTasks.length > 0 && <span className="count">{m.sales.dueTasks.length}</span>} <button type="button" className="btn sm g" onClick={() => go('tasks')}>All tasks</button></h3>
+            <TaskList tasks={m.sales.dueTasks} none="No tasks due today." />
+          </section>
+          {m.followups && (
+            <section className="card" aria-labelledby="h-fu">
+              <h3 id="h-fu">Coming up</h3>
+              {m.followups.length ? m.followups.map(l => (
+                <div className="row" key={l.id}>
+                  <span className="av" aria-hidden="true">{initials(l.name)}</span>
+                  <span className="rt"><b>{l.name}</b>{l.sub && <small>{l.sub}</small>}</span>
+                  <DueTag d={l.due} />
+                </div>
+              )) : <p className="none">Nothing booked ahead yet.</p>}
+            </section>
+          )}
+        </div>
+      )}
+
+      {m.admin && (
+        <div className="cols">
+          <section className="card" aria-labelledby="h-staff">
+            <h3 id="h-staff">Staff report · today <button type="button" className="btn sm g" onClick={() => go('attendance')}>Attendance</button></h3>
+            {m.admin.staff.map(st => (
+              <div className="row hr-staff" key={st.email}>
+                <span className="av" aria-hidden="true">{initials(st.name)}</span>
+                <span className="rt"><b>{st.name}</b><small>{st.role}</small>
+                  {st.chips.length > 0 && <span className="hr-chips">{st.chips.map(c => <span key={c.text} className={'tag' + (c.tone ? ' ' + c.tone : '')}>{c.text}</span>)}</span>}
+                </span>
+                <DueTag d={st.day} />
+              </div>
+            ))}
+          </section>
+          <section className="card" aria-labelledby="h-pay">
+            <h3 id="h-pay">Payment due {m.admin.payTotal > 0 && <span className="count">{formatLakhs(m.admin.payTotal)}</span>} <button type="button" className="btn sm g" onClick={() => go('payments')}>Payments</button></h3>
+            {m.admin.payments.length ? m.admin.payments.map(r => (
+              <div className="row" key={r.id}>
+                <span className="dot blue" aria-hidden="true" />
+                <span className="rt"><b>{r.name}</b><small>{r.sub}</small></span>
+                <span className="tag late">{formatLakhs(r.due)}</span>
+              </div>
+            )) : <p className="none">Nothing to collect — every bill sent is paid.</p>}
+            {m.admin.toBillTotal > 0 && <p className="hr-foot">Still to bill on approved work: <b>{formatLakhs(m.admin.toBillTotal)}</b></p>}
+          </section>
+          <section className="card hr-wide" aria-labelledby="h-cl">
+            <h3 id="h-cl">Client report <button type="button" className="btn sm g" onClick={() => go('clients')}>Clients</button></h3>
+            {m.admin.clients.length ? m.admin.clients.map(c => (
+              <div className="row hr-client" key={c.id}>
+                <span className="av" aria-hidden="true">{initials(c.name)}</span>
+                <span className="rt"><b>{c.name}{c.status !== 'Active' && <small className="hr-st"> · {c.status}</small>}</b>
+                  <span className="prog"><span className="bar"><i style={{ width: c.pct + '%' }} /></span><small>{c.stage}</small></span>
+                </span>
+                <span className="hr-money">
+                  <small>Contract <b>{c.contract ? formatLakhs(c.contract) : '—'}</b></small>
+                  <small>Received <b>{formatLakhs(c.received)}</b></small>
+                  <small>Due <b className={c.due ? 'late' : ''}>{formatLakhs(c.due)}</b></small>
+                </span>
+              </div>
+            )) : <p className="none">No active projects yet.</p>}
+          </section>
+        </div>
+      )}
+
+      {!m.sales && <div className="cols">
         <section className="card" aria-labelledby="h-attn">
           <h3 id="h-attn">Needs attention {m.attention.length > 0 && <span className="count">{m.attention.length}</span>}</h3>
           {m.attention.length ? m.attention.map(r => (
@@ -54,7 +145,7 @@ export default function Home({ state, staff, go }: { state: any; staff: any; go:
           )) : <p className="none">No tasks yet.</p>}
         </section>
 
-        {m.followups && (
+        {m.followups && !m.sales && !m.admin && (
           <section className="card" aria-labelledby="h-fu">
             <h3 id="h-fu">Follow-ups <button type="button" className="btn sm g" onClick={() => go('leads')}>See all</button></h3>
             {m.followups.length ? m.followups.map(l => (
@@ -67,7 +158,7 @@ export default function Home({ state, staff, go }: { state: any; staff: any; go:
           </section>
         )}
 
-        {m.projects && (
+        {m.projects && !m.admin && (
           <section className="card" aria-labelledby="h-pr">
             <h3 id="h-pr">Active projects <button type="button" className="btn sm g" onClick={() => go('clients')}>See all</button></h3>
             {m.projects.length ? m.projects.map(p => (
@@ -81,7 +172,7 @@ export default function Home({ state, staff, go }: { state: any; staff: any; go:
             )) : <p className="none">No active projects yet.</p>}
           </section>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

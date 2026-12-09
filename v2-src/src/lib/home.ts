@@ -2,6 +2,8 @@
 // Works on a private copy of the saved data; nothing here is ever written back.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { scoped, staffPerms, type Perms } from './access';
+import { clientFinance } from './clients';
+import { attGet, attStatus, hhmm } from './attendance';
 
 const LEGACY_LEAD_STAGE: Record<string, string> = { 'Discovery Call': 'Interested', 'Site Visit Done': 'Meeting Done', 'BOQ Shared': 'Estimate Sent' };
 const CLOSED_LEAD_STAGES = ['Closed Won', 'Not Interested'];
@@ -63,7 +65,14 @@ export type HomeModel = {
   tasksTitle: string; tasks: { id: string; title: string; who: string; client: string; done: boolean; google: boolean; due: Due }[];
   followups: { id: string; name: string; sub: string; due: Due }[] | null;
   projects: { id: string; name: string; stage: string; pct: number; due: number | null }[] | null;
+  /** which Home this person gets: 'admin' (manages the team), 'sales' (works leads), or the standard one */
+  kind: 'admin' | 'sales' | 'standard';
+  sales: { calls: Row[]; newLeads: Row[]; dueTasks: HomeModel['tasks'] } | null;
+  admin: { staff: StaffRow[]; clients: ClientRow[]; payments: PayRow[]; payTotal: number; toBillTotal: number } | null;
 };
+export type StaffRow = { email: string; name: string; role: string; day: Due; chips: Due[] };
+export type ClientRow = { id: string; name: string; stage: string; pct: number; contract: number; received: number; due: number; status: string };
+export type PayRow = { id: string; name: string; due: number; sub: string; toBill: number };
 
 export function homeModel(state: any, staff: any): HomeModel {
   const perms = staffPerms(state, staff);
@@ -147,5 +156,60 @@ export function homeModel(state: any, staff: any): HomeModel {
     });
   }
 
-  return { perms, firstName, greet, summary, tiles, attention, tasksTitle: staff.scope === 'All Records' ? 'Team tasks' : 'My tasks', tasks: sortedTasks, followups, projects };
+  const kind: HomeModel['kind'] = perms.canManageTeam && perms.tabs.includes('team') ? 'admin' : perms.tabs.includes('leads') ? 'sales' : 'standard';
+  const taskRow = (t: any) => { const cl = t.clientId && (state.clients || []).find((c: any) => c.id === t.clientId); return { id: t.id, title: t.title, who: staffName(t.assigneeEmail), client: cl ? cl.name : '', done: !!t.done, google: !!(t.gtaskId || t.gcalId), due: t.done ? { text: 'Done', tone: '' as const } : relDay(t.dueDate) }; };
+  const ago = (at: any): Due => { const d = parseDT(at); if (!d) return { text: 'New', tone: 'today' }; const mins = Math.max(0, Math.round((+nowD - +d) / 60000)); return { text: mins < 60 ? `${mins} min ago` : mins < 24 * 60 ? `${Math.round(mins / 60)} h ago` : `${Math.round(mins / 1440)} day${Math.round(mins / 1440) === 1 ? '' : 's'} ago`, tone: mins < 24 * 60 ? 'today' : '' }; };
+
+  let sales: HomeModel['sales'] = null;
+  if (kind === 'sales') {
+    const calls: Row[] = [];
+    meetingsToCheck.forEach(({ l, m }) => calls.push({ key: 'mc' + m.id, title: `How did the ${String(m.kind || 'meeting').toLowerCase()} with ${l.name} go?`, sub: 'Mark done, rescheduled or no-show', due: { text: whenLabel(m.start).text.replace(' late', ' ago'), tone: 'late' }, tone: 'blue', phone: l.phone }));
+    meetingsToday.forEach(({ l, m }) => calls.push({ key: 'mt' + m.id, title: `${m.kind} with ${l.name}`, sub: m.location || (m.meetLink ? 'Google Meet' : ''), due: whenLabel(m.start), tone: 'green', phone: l.phone }));
+    dueLeads.forEach((l: any) => { const n = leadNext(l); calls.push({ key: 'ld' + l.id, title: `${n.label} — ${l.name}`, sub: [l.stage, l.property, l.location].filter(Boolean).join(' · '), due: whenLabel(n.at), tone: 'clay', phone: l.phone }); });
+    const fresh = openLeads.filter((l: any) => l.stage === 'New Enquiry').sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    const newLeads: Row[] = fresh.slice(0, 8).map((l: any) => ({ key: 'nl' + l.id, title: l.name, sub: [l.property, l.location, l.source, perms.canSeeMoney && l.budget ? formatLakhs(l.budget) : ''].filter(Boolean).join(' · '), due: ago(l.createdAt), tone: 'green', phone: l.phone }));
+    const dueTasks = openTasks.filter((t: any) => t.dueDate && t.dueDate <= today).sort((a: any, b: any) => String(a.dueDate).localeCompare(String(b.dueDate))).map(taskRow);
+    sales = { calls, newLeads, dueTasks };
+    // "Coming up" on the sales Home lists only what is still ahead (late calls are already in Calls due)
+    if (followups) followups = openLeads.filter((l: any) => { const n = leadNext(l); const d = n && n.at ? parseDT(n.at) : null; return d && d > nowD; })
+      .sort((a: any, b: any) => String(leadNext(a).at).localeCompare(String(leadNext(b).at))).slice(0, 6)
+      .map((l: any) => { const n = leadNext(l); return { id: l.id, name: l.name, sub: [n.label, l.property, l.location].filter(Boolean).join(' · '), due: whenLabel(n.at) }; });
+    const newToday = fresh.filter((l: any) => { const d = parseDT(l.createdAt); return d && d.toDateString() === nowD.toDateString(); }).length;
+    tiles.length = 0;
+    tiles.push({ label: 'Calls due', value: String(dueLeads.length), foot: dueLeads.length ? 'Call them now' : 'No calls pending', to: 'leads', tone: dueLeads.length ? 'late' : undefined });
+    tiles.push({ label: 'New leads', value: String(fresh.length), foot: newToday ? `${newToday} came in today` : 'Not called yet', to: 'leads' });
+    tiles.push({ label: 'Meetings today', value: String(meetingsToday.length), foot: meetingsToCheck.length ? `${meetingsToCheck.length} to update` : `${openLeads.length} open leads`, to: 'leads' });
+    tiles.push({ label: 'Tasks due', value: String(todayTasks.length + lateTasks.length), foot: lateTasks.length ? `${lateTasks.length} overdue` : `${openTasks.length} open in total`, to: 'tasks', tone: lateTasks.length ? 'late' : undefined });
+  }
+
+  let admin: HomeModel['admin'] = null;
+  if (kind === 'admin') {
+    const allTasks = state.tasks || []; const allLeads = (state.leads || []).map(normalizeLead);
+    const staffRows: StaffRow[] = (state.staff || []).map((st: any) => {
+      const em = String(st.email || '').toLowerCase();
+      const r = attGet(state, em, today);
+      const day: Due = r && r.inAt ? { text: r.outAt ? `${hhmm(r.inAt)} – ${hhmm(r.outAt)}` : `In ${hhmm(r.inAt)}`, tone: r.outAt ? '' : 'today' } : r && r.status && r.status !== 'present' ? { text: attStatus(r.status)[1], tone: '' } : { text: 'Not checked in', tone: 'late' };
+      const mine = allTasks.filter((t: any) => !t.done && String(t.assigneeEmail || '').toLowerCase() === em);
+      const late = mine.filter((t: any) => t.dueDate && t.dueDate < today).length;
+      const own = allLeads.filter((l: any) => String(l.ownerEmail || '').toLowerCase() === em && !CLOSED_LEAD_STAGES.includes(l.stage));
+      const callsDue = own.filter((l: any) => { const n = leadNext(l); return n && n.at && n.type !== 'meeting' && (parseDT(n.at) as Date) <= nowD; }).length;
+      const callsToday = allLeads.reduce((n: number, l: any) => n + (l.activities || []).filter((a: any) => a.type === 'call' && String(a.by || '').toLowerCase() === em && (parseDT(a.at) as Date)?.toDateString() === nowD.toDateString()).length, 0);
+      const work = r ? (r.work || []).length : 0;
+      const chips: Due[] = [];
+      if (own.length || callsToday) chips.push({ text: `${callsToday} call${callsToday === 1 ? '' : 's'} today`, tone: '' });
+      if (callsDue) chips.push({ text: `${callsDue} call${callsDue === 1 ? '' : 's'} due`, tone: 'late' });
+      if (late) chips.push({ text: `${late} task${late === 1 ? '' : 's'} late`, tone: 'late' });
+      else if (mine.length) chips.push({ text: `${mine.length} task${mine.length === 1 ? '' : 's'} open`, tone: '' });
+      if (work) chips.push({ text: `${work} work entr${work === 1 ? 'y' : 'ies'}`, tone: '' });
+      return { email: em, name: st.name || em, role: st.role || '', day, chips };
+    });
+    const fins = clients.filter((c: any) => c.status === 'Active' || c.status === 'On Hold').map((c: any) => ({ c, f: clientFinance(state, c) }));
+    const clientRows: ClientRow[] = fins.map(({ c, f }: any) => { const idx = Math.max(0, EXEC_STAGES.indexOf(c.stage)); return { id: c.id, name: c.name, stage: STAGE_SHORT[idx], pct: Math.round(((idx + 0.5) / EXEC_STAGES.length) * 100), contract: f.isApproved ? f.contract : 0, received: f.received, due: f.due, status: c.status }; });
+    const payRows: PayRow[] = clients.map((c: any) => ({ c, f: clientFinance(state, c) })).filter(({ f }: any) => f.due > 0)
+      .sort((a: any, b: any) => b.f.due - a.f.due)
+      .map(({ c, f }: any) => { const open = f.invoices.filter((i: any) => i.status === 'Sent'); return { id: c.id, name: c.name, due: f.due, toBill: f.toBill, sub: open.length ? `${open.map((i: any) => i.invoiceNo).join(', ')} sent, not paid` : `Billed ${formatLakhs(f.billed)} · received ${formatLakhs(f.received)}` }; });
+    admin = { staff: staffRows, clients: clientRows, payments: payRows, payTotal: payRows.reduce((t, r) => t + r.due, 0), toBillTotal: fins.reduce((t: number, x: any) => t + x.f.toBill, 0) };
+  }
+
+  return { kind, sales, admin, perms, firstName, greet, summary, tiles, attention, tasksTitle: staff.scope === 'All Records' ? 'Team tasks' : 'My tasks', tasks: sortedTasks, followups, projects };
 }

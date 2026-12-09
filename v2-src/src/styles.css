@@ -1649,3 +1649,17 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
   .bqx.bq-2up .bq-main { grid-column: 1; grid-row: 1; }
   .bqx.bq-2up .bq-ref { grid-column: 2; grid-row: 1; position: sticky; top: 72px; max-height: calc(100vh - 90px); }
 }
+
+/* Home: admin report cards */
+.cols + .cols { margin-top: 12px; }
+.hr-wide { grid-column: 1 / -1; }
+.hr-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.hr-chips .tag { font-size: 11.5px; }
+.hr-foot { margin: 10px 4px 2px; font-size: 13px; color: var(--mut); }
+.hr-foot b { color: var(--ink, inherit); }
+.hr-money { display: grid; grid-template-columns: repeat(3, auto); gap: 4px 16px; text-align: right; flex-shrink: 0; }
+.hr-money small { display: flex; flex-direction: column; font-size: 11.5px; color: var(--mut); }
+.hr-money b { font-size: 14px; color: inherit; font-variant-numeric: tabular-nums; }
+.hr-money b.late { color: var(--late, #B4233F); }
+.hr-st { font-weight: 400; color: var(--mut); }
+@media (max-width: 600px) { .hr-client { flex-wrap: wrap; } .hr-money { width: 100%; grid-template-columns: repeat(3, 1fr); text-align: left; padding-left: 48px; } }
