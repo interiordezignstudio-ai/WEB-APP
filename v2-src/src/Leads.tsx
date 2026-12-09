@@ -30,17 +30,21 @@ let newLeadHint = false;
 export function openNewLeadHint() { newLeadHint = true; }
 function takeNewLeadHint() { const h = newLeadHint; newLeadHint = false; return h; }
 
-// the source / uploaded-list filter is kept while the app is open (switching tabs), and starts at "All sources" on reload
-let srcMemo = 'ALL';
+// the filters are kept while the app is open (switching tabs); every reload starts at
+// All open leads · All sources · Everyone's leads · Newest first
+let srcMemo = 'ALL'; let stageMemo = 'ALL'; let mineMemo = false; let sortMemo: 'new' | 'due' = 'new';
 
 export default function Leads({ state, staff, go }: { state: any; staff: any; go: (id: string) => void }) {
   const perms = staffPerms(state, staff);
   const [q, setQ] = useState('');
-  const [stage, setStage] = useState('ALL');
+  const [stage, setStageRaw] = useState(stageMemo);
+  const setStage = (v: string) => { stageMemo = v; setStageRaw(v); };
   const [src, setSrcRaw] = useState<string>(srcMemo);
   const setSrc = (v: string) => { srcMemo = v; setSrcRaw(v); };
-  const [mine, setMine] = useState(false);
-  const [sort, setSort] = useState<'new' | 'due'>(state.leadSort === 'due' ? 'due' : 'new');
+  const [mine, setMineRaw] = useState(mineMemo);
+  const setMine = (v: boolean) => { mineMemo = v; setMineRaw(v); };
+  const [sort, setSortRaw] = useState<'new' | 'due'>(sortMemo);
+  const setSort = (v: 'new' | 'due') => { sortMemo = v; setSortRaw(v); };
   const [view, setView] = useState<'todo' | 'called' | 'all'>(['todo', 'called', 'all'].includes(state.leadCallView) ? state.leadCallView : 'todo');
   const [open, setOpen] = useState<string | null>(null);
   const [flow, setFlow] = useState<{ id: string; start: string; meetingId?: string } | null>(null);
