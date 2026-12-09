@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
+import { PartnerSheetCard } from './PartnerSheet';
 import Dialog from './ui/Dialog';
 import { BillForm } from './Bills';
 import { invoiceSpec } from './lib/bills';
@@ -127,6 +128,7 @@ export default function ClientPayments({ c, state, staff, perms }: { c: any; sta
         </div>
         {loose.length > 0 && <p className="mut sm">{loose.length} received payment{loose.length === 1 ? ' is' : 's are'} not linked to a milestone.</p>}
       </section>
+      <PartnerSheetCard c={c} state={state} staff={staff} perms={perms} />
       {doc && <DocPreview state={state} spec={doc} close={() => setDoc(null)} />}
       {msEd && <MsEditor c={c} state={state} close={() => setMsEd(false)} />}
       {form && <PayForm state={state} staff={staff} c={c} id={form.id} start={form.d} close={() => setForm(null)} />}

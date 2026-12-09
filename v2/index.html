@@ -19,6 +19,8 @@
         var t = localStorage.getItem('ids_theme') || 'light';
         var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        // "Reduce motion" chosen on this device (same setting as the studio app, ids_motion)
+        if (localStorage.getItem('ids_motion') === 'reduced') document.documentElement.setAttribute('data-motion', 'reduced');
       } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); }
       // the studio's own app manifest (added here so the build leaves it where it is)
       var m = document.createElement('link'); m.rel = 'manifest'; m.href = '../manifest.json'; document.head.appendChild(m);
@@ -29,8 +31,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <!-- shared data engine: the same storage keys and sync rules as the studio app -->
   <script src="../engine/ids-engine.js"></script>
-  <script type="module" crossorigin src="./assets/index-BPH9sHkq.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DxCaimTQ.css">
+  <script type="module" crossorigin src="./assets/index-DLWAtYMJ.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CFhAQgPt.css">
 </head>
 <body>
   <div id="root"></div>

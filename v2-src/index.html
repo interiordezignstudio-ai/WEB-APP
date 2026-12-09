@@ -19,6 +19,8 @@
         var t = localStorage.getItem('ids_theme') || 'light';
         var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        // "Reduce motion" chosen on this device (same setting as the studio app, ids_motion)
+        if (localStorage.getItem('ids_motion') === 'reduced') document.documentElement.setAttribute('data-motion', 'reduced');
       } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); }
       // the studio's own app manifest (added here so the build leaves it where it is)
       var m = document.createElement('link'); m.rel = 'manifest'; m.href = '../manifest.json'; document.head.appendChild(m);

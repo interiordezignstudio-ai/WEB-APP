@@ -228,7 +228,7 @@ button { font: inherit; color: inherit; }
   .trow { flex-wrap: wrap; }
   .trow .rt { flex: 1 1 calc(100% - 60px); }
   .acts { width: 100%; padding-left: 46px; flex-wrap: wrap; }
-  .acts .btn, .tasks .grp h3 .btn { min-height: 44px; }
+  .acts .btn, .tasks .grp h3 .btn, .mm-set .btn, .ios-bar .btn { min-height: 44px; }
   .icon-sm { width: 44px; }
   .inp { max-width: none; flex: 1 1 140px; }
 }
@@ -1576,7 +1576,7 @@ button.who { border: 0; cursor: pointer; font: inherit; }
 .ios-steps summary { cursor: pointer; font-weight: 600; font-size: 13.5px; margin: 6px 0; }
 .qs-steps { margin: 6px 0 10px; padding-left: 20px; font-size: 13px; line-height: 1.6; }
 .qs-steps li { margin-bottom: 4px; }
-.qs-steps .btn { padding: 2px 8px; min-height: 0; }
+.qs-steps .btn { margin: 2px 0; }
 .cloud-adv summary { cursor: pointer; font-weight: 600; font-size: 13.5px; margin: 10px 0 6px; }
 .mm-set { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
 .mm-set .sp { flex: 1; }
@@ -1597,3 +1597,23 @@ button.who { border: 0; cursor: pointer; font: inherit; }
 .mm-none { text-align: center; padding: 14px 0; }
 .mm-acts { justify-content: flex-start; flex-wrap: wrap; }
 @media (max-width: 480px) { .mm-stats { grid-template-columns: repeat(2, 1fr); } }
+.relay-code { margin: 6px 0; font-size: 13px; }
+.relay-list { display: flex; flex-direction: column; margin-top: 8px; }
+.relay-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line, #e7e5e4); }
+.relay-row small { display: block; color: var(--mut, #78716c); font-size: 12px; }
+.lk-link { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.arc-steps { list-style: none; margin: 4px 0 12px; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+.arc-steps li { display: flex; align-items: center; gap: 10px; color: var(--mut, #78716c); }
+.arc-steps li span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--sunk, #f4f1ea); }
+.arc-steps li.done { color: inherit; } .arc-steps li.done span { background: #0f7457; color: #fff; }
+.arc-steps li.now { color: inherit; font-weight: 600; } .arc-steps li.now span { background: var(--acc, #a44a22); color: #fff; }
+.arc-bar { height: 8px; border-radius: 99px; background: var(--sunk, #f4f1ea); overflow: hidden; margin-bottom: 8px; }
+.arc-bar i { display: block; height: 100%; background: var(--acc, #a44a22); transition: width .25s; }
+.ps-card h3 { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ps-st { font-size: 12.5px; font-weight: 500; } .ps-st.ok { color: #0f7457; } .ps-st.wait { color: var(--mut, #78716c); } .ps-st.err { color: var(--late); }
+.ps-file { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 8px; }
+.ps-ico { font-size: 22px; color: #0f7457; line-height: 1; }
+.ps-name { font-weight: 600; overflow-wrap: anywhere; }
+.ps-shared { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+.ps-share { margin: 8px 0; }
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

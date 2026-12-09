@@ -14,7 +14,9 @@ import QuickPay from './QuickPay';
 import Search from './Search';
 import { Morning, MORNING_EVENT } from './Phone';
 import { morningData, morningDue, morningGreeting, morningPrefs, saveMorningPrefs } from './lib/phone';
-import { appInBackground, alertPrefs, sysNotify } from './lib/alerts';
+import { appInBackground, alertPrefs, requestLead, sysNotify } from './lib/alerts';
+import { setHint } from './lib/hints';
+import { openClientHint } from './lib/clients';
 import { readStudio as freshStudio } from './lib/studio';
 import { getDateOffset } from './lib/tasks';
 import { openNewLeadHint } from './Leads';
@@ -28,13 +30,13 @@ import MatCalc from './MatCalc';
 import Portfolio from './Portfolio';
 import Backup from './Backup';
 import { cloudEnabled, connectDrive, startCloud, syncNow, useCloud } from './lib/cloud';
+import { startPartnerSheets } from './lib/partnersheet';
 import Boq from './Boq';
 import { esCheck } from './lib/mou';
 import { purgeExpired, sweepArchived } from './lib/trash';
 import Trash from './Trash';
-import { toast, type ToastMsg } from './lib/save';
+import { saveStudio, toast, type ToastMsg } from './lib/save';
 
-const CLASSIC = '../?classic=1';
 const SIGN_IN = '../';
 const DRAWER_MQ = '(min-width: 768px) and (max-width: 1199px)';
 const isDrawer = () => matchMedia(DRAWER_MQ).matches; // the studio app signs you in, then brings you back here
@@ -59,6 +61,8 @@ if (typeof document !== 'undefined') {
 export default function App() {
   const state = useStudio();
   const [, force] = useState(0);
+  // sync from the moment the app opens (also on the sign-in screen), as in the studio app
+  useEffect(() => { startCloud(); startPartnerSheets(); }, []);
   // the sign-in is checked every 20 seconds and when the app comes back to the screen, as in the studio app
   useEffect(() => {
     trackSession(); const f = () => force(n => n + 1); const t = setInterval(f, 20000);
@@ -178,6 +182,23 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
     if (!perms.canEditBilling) { toast('Only Admin / Accounts can record payments'); return; }
     go('payments'); setQp({ dir: qv === 'pay-in' ? 'in' : qv === 'pay-out' ? 'out' : qs.get('dir') || '', amount: Number(qs.get('amount')) || 0 });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // older links that opened a screen of the studio app: ?est=<client>&opt=A|B|C|final, ?bill=<id>, ?meet=<lead>&m=<meeting>, ?mc=…, ?backup=sync|tiers
+  useEffect(() => {
+    let qs: URLSearchParams; try { qs = new URLSearchParams(location.search); } catch { return; }
+    const est = qs.get('est'), bill = qs.get('bill'), meet = qs.get('meet'), mc = qs.get('mc'), bk = qs.get('backup');
+    if (!est && !bill && !meet && !mc && !bk) return;
+    try { history.replaceState(history.state, '', location.pathname + location.hash); } catch { /* ignore */ }
+    if (est && allowed('boq')) {
+      const c = (state.clients || []).find((x: any) => x.id === est); if (!c) return;
+      const opt = qs.get('opt') || '';
+      const id = opt === 'final' || opt === 'newfinal' ? c.finalBoqId : c.id;
+      if (id && (state.boqs || {})[id]) { saveStudio(d => { d.activeBoqClientId = id; if (['A', 'B', 'C'].includes(opt) && d.boqs[id]) d.boqs[id].activeVersion = opt; if (opt === 'final' && d.boqs[id]) d.boqs[id].activeVersion = 'A'; }); go('boq'); }
+      else if (allowed('clients')) { openClientHint(c.id, 'estimate'); go('clients'); }
+    } else if (bill && allowed('billing') && (state.invoices || []).some((i: any) => i.id === bill)) { setHint('bill', bill); go('billing'); }
+    else if (meet && allowed('leads') && (state.leads || []).some((l: any) => l.id === meet)) { requestLead(meet, qs.get('m') ? 'meeting_outcome' : undefined, qs.get('m') || undefined); go('leads'); }
+    else if (mc && allowed('matcalc')) go('matcalc');
+    else if (bk && allowed('backup')) go('backup');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const on = () => go(routeFromHash()); window.addEventListener('popstate', on); return () => window.removeEventListener('popstate', on); }, [go]);
   useEffect(() => { document.title = `${labelOf(route)} · Interior Dezign Studio`; }, [route]);
 
@@ -230,7 +251,6 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
           })}
         </div>
         <div className="rtools">
-          <a className="ni g" href={CLASSIC} title={open ? undefined : 'Classic studio app'}><Icon name="out" /><span className="ni-t">Classic studio app</span></a>
           <button type="button" className="ni g xt" onClick={toggleMenu} aria-expanded={open} title={open ? 'Collapse menu' : 'Expand menu'} aria-label={open ? 'Collapse menu' : 'Expand menu'}>
             <Icon name="expand" /><span className="ni-t">Collapse menu</span>
           </button>
@@ -259,7 +279,7 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
           }} />
         </header>
         <main className="page" id="page" ref={pageRef} tabIndex={-1}><Fragment key={visit}>
-          {route === 'dashboard' ? <Home state={state} staff={staff} go={go} /> : route === 'tasks' ? <Tasks state={state} staff={staff} go={go} /> : route === 'leads' ? <Leads state={state} staff={staff} go={go} /> : route === 'clients' ? <Clients state={state} staff={staff} go={go} /> : route === 'payments' ? <Payments state={state} staff={staff} go={go} /> : route === 'billing' ? <Bills state={state} staff={staff} go={go} /> : route === 'attendance' ? <Attendance state={state} staff={staff} /> : route === 'social' ? <Social state={state} staff={staff} /> : route === 'team' ? <Team state={state} staff={staff} /> : route === 'quickboq' ? <QuickBoq state={state} staff={staff} /> : route === 'catalog' ? <Catalog state={state} staff={staff} /> : route === 'matcalc' ? <MatCalc state={state} staff={staff} /> : route === 'portfolio' ? <Portfolio state={state} staff={staff} /> : route === 'boq' ? <Boq state={state} staff={staff} /> : route === 'backup' ? <Backup state={state} staff={staff} /> : route === 'trash' ? <Trash state={state} staff={staff} /> : <NotMovedYet id={route} />}
+          {route === 'dashboard' ? <Home state={state} staff={staff} go={go} /> : route === 'tasks' ? <Tasks state={state} staff={staff} go={go} /> : route === 'leads' ? <Leads state={state} staff={staff} go={go} /> : route === 'clients' ? <Clients state={state} staff={staff} go={go} /> : route === 'payments' ? <Payments state={state} staff={staff} go={go} /> : route === 'billing' ? <Bills state={state} staff={staff} go={go} /> : route === 'attendance' ? <Attendance state={state} staff={staff} /> : route === 'social' ? <Social state={state} staff={staff} /> : route === 'team' ? <Team state={state} staff={staff} /> : route === 'quickboq' ? <QuickBoq state={state} staff={staff} /> : route === 'catalog' ? <Catalog state={state} staff={staff} /> : route === 'matcalc' ? <MatCalc state={state} staff={staff} /> : route === 'portfolio' ? <Portfolio state={state} staff={staff} /> : route === 'boq' ? <Boq state={state} staff={staff} /> : route === 'backup' ? <Backup state={state} staff={staff} /> : route === 'trash' ? <Trash state={state} staff={staff} /> : <Home state={state} staff={staff} go={go} />}
         </Fragment></main>
         {morning && <Morning state={state} staff={staff} go={go} close={() => setMorning(false)} />}
         {find && <Search state={state} staff={staff} screens={ALL.filter(i => allowed(i.id))} go={id => { setVisit(v => v + 1); go(id); }} close={() => setFind(false)} />}
@@ -294,7 +314,6 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
                 </div>
               );
             })}
-            <a className="sheet-i wide" href={CLASSIC}><Icon name="out" />Classic studio app</a>
           </div>
         </div>
       )}
@@ -310,19 +329,6 @@ function DriveChip() {
   const label = DRIVE_LABELS[c.status] || 'Connect Drive';
   const title = c.status === 'synced' && c.lastSync ? `Saved to Google Drive at ${new Date(c.lastSync).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : (c.lastError || label);
   return <button type="button" className="drive-chip" data-state={c.status} title={title} aria-label={label} onClick={() => (c.status === 'signin' || c.status === 'off' ? connectDrive() : syncNow())}><span className="dot" aria-hidden="true" /><span className="lbl">{label}</span></button>;
-}
-
-function NotMovedYet({ id }: { id: string }) {
-  return (
-    <div className="wrap">
-      <h1 className="ttl">{labelOf(id)}</h1>
-      <p className="pmut">This screen moves to the new design soon.</p>
-      <div className="card empty">
-        <p>Until then, use it in the studio app. Everything you do there shows here straight away.</p>
-        <a className="btn pri" href={CLASSIC}><Icon name="out" size={18} />Open in the studio app</a>
-      </div>
-    </div>
-  );
 }
 
 function Toast() {

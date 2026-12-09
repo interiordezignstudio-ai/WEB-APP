@@ -4,8 +4,9 @@ import { Field } from './QuickBoq';
 import { toast } from './lib/save';
 import { tierCfg } from './lib/portfolio';
 import { tierPct } from './lib/catalog';
-import { DRIVE_DATA_NAME, DRIVE_FOLDER_NAME, cloudCfg, connectDrive, disconnectDrive, httpOk, patchCfg, relayOn, savedClientId, signedIn, syncNow, useCloud } from './lib/cloud';
+import { DRIVE_DATA_NAME, DRIVE_FOLDER_NAME, cloudCfg, connectDrive, disconnectDrive, askRelayCode, httpOk, patchCfg, relayOn, savedClientId, signedIn, syncNow, useCloud } from './lib/cloud';
 import { IosRemSettings } from './Phone';
+import { RelaySettings } from './Relay';
 import { setCalendarAuto } from './lib/phone';
 import { FeedsCard, MetaSheetCard } from './LeadSheets';
 import TierSettings from './TierSettings';
@@ -105,8 +106,10 @@ export default function Backup({ state, staff }: { state: any; staff: any }) {
       <FeedsCard state={state} staff={staff} />
       <AlertSettings />
       <ESignSettings state={state} perms={staffPerms(state, staff)} />
+      <RelaySettings perms={staffPerms(state, staff)} />
 
       <IosRemSettings state={state} staff={staff} />
+      <MotionSetting />
     </div>
   );
 }
@@ -177,6 +180,21 @@ function AlertSettings() {
       {opt('system', 'Notifications on this device', 'Phone, iPad or laptop — new leads, follow-up calls, meetings and task reminders, even when you are in another app or tab', pr.system && granted, !supported)}
       <p className={'notif-st' + (st.cls ? ' ' + st.cls : '')}>{st.text}</p>
       <div className="bk-acts"><button type="button" className="btn" onClick={() => testAlert().then(m => { if (m) toast(m); })}>Send a test alert</button></div>
+    </section>
+  );
+}
+
+/** "Reduce motion" on this device — the studio app's motion setting (ids_motion), kept when it says "reduced". */
+function MotionSetting() {
+  const [on, setOn] = useState(() => { try { return localStorage.getItem('ids_motion') === 'reduced'; } catch { return false; } });
+  return (
+    <section className="card bk-card"><h3>This device</h3>
+      <label className="alert-opt"><input type="checkbox" checked={on} onChange={e => {
+        const v = e.target.checked; setOn(v);
+        try { if (v) localStorage.setItem('ids_motion', 'reduced'); else localStorage.setItem('ids_motion', 'cinematic'); } catch { /* ignore */ }
+        if (v) document.documentElement.setAttribute('data-motion', 'reduced'); else document.documentElement.removeAttribute('data-motion');
+        toast(v ? 'Motion reduced' : 'Animations on');
+      }} /><span><b>Reduce motion</b><small>Turns off sliding and fading animations on this device. Phones set to reduce motion do this by themselves.</small></span></label>
     </section>
   );
 }

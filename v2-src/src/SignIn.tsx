@@ -4,11 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import { isTeamManager } from './lib/access';
 import { checkPw, findStaffLogin, lastUser, rememberPref, securityOn, setPassword, setRemember, unlockAs } from './lib/auth';
 import { readStudio } from './lib/studio';
-import { cloudCfg, connectDrive, googleAccountEmail, httpOk } from './lib/cloud';
+import { askRelayCode, cloudCfg, connectDrive, googleAccountEmail, httpOk } from './lib/cloud';
 import { toast } from './lib/save';
 import { hasPw } from './lib/access';
 
-const CLASSIC = '../?classic=1';
 let fails = 0, waitUntil = 0; // 5 wrong tries → wait 30 s (kept while the page is open, as in the studio app)
 
 export default function SignIn({ state, mode, switchEmail, prefill, message, onCancel, onDone }: {
@@ -109,7 +108,7 @@ export default function SignIn({ state, mode, switchEmail, prefill, message, onC
           <p className="si-err" role="alert">{err}</p>
           <p className="si-note">Then set a password for each team member in <b>Team &amp; roles</b>. Keep this password safe — only another admin can reset it.</p>
           <p className="si-note si-sep">Setting up a new phone, iPad or laptop for a studio that already has passwords? Don’t create one here —</p>
-          <a className="btn si-go" href={CLASSIC}>Staff phone? Enter the link code from the admin</a>
+          <button type="button" className="btn si-go" disabled={busy} onClick={async () => { setErr(''); setBusy(true); await askRelayCode(); setBusy(false); }}>Staff phone? Enter the link code from the admin</button>
           <button type="button" className="btn si-go si-drive" disabled={busy || !httpOk()} onClick={async () => { setErr(''); setBusy(true); await connectDrive(); setBusy(false); }}>Admin device: load studio data from Google Drive</button>
         </> : <>
           <h1>{mode === 'switch' ? 'Switch team member' : studio}</h1>
@@ -127,7 +126,7 @@ export default function SignIn({ state, mode, switchEmail, prefill, message, onC
             <p className="si-note">Forgot your password, or don’t have one yet? Ask the studio admin to set it in Team &amp; roles.</p>
             <p className="si-note">Admin and forgot it? If you had a PIN before, it works as your password. Or:</p>
             <button type="button" className="btn si-go si-google" onClick={googleReset}>Forgot password? Verify with Google</button>
-            <p className="si-note">Staff phone? <a href={CLASSIC}>Enter the link code from the admin</a>.</p>
+            <p className="si-note">Staff phone? <button type="button" className="lk-link" onClick={() => askRelayCode()}>Enter the link code from the admin</button>.</p>
           </>}
         </>}
       </form>

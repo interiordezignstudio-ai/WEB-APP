@@ -42,6 +42,8 @@ function readToken(): { token: string; exp: number; scopes: string } | null {
   const t = readJson(E().CLOUD_TOKEN_KEY, null) || (() => { try { return JSON.parse(sessionStorage.getItem(E().CLOUD_TOKEN_KEY) || 'null'); } catch { return null; } })();
   return t && t.token && t.exp > Date.now() + 60000 ? { token: t.token, exp: t.exp, scopes: t.scopes || DRIVE_SCOPE } : null;
 }
+/** A Google sign-in that is still good for at least a minute (background work only runs then). */
+export const tokenFresh = () => Boolean(readToken());
 /** The Google Client ID box shows the saved one, else the studio's built-in one. */
 export const savedClientId = () => String(cloudCfg().clientId || DEFAULT_GOOGLE_CLIENT_ID || '');
 const clientId = () => String(cloudCfg().clientId || DEFAULT_GOOGLE_CLIENT_ID || '').trim();
@@ -148,14 +150,46 @@ async function createFile(folderId: string, json: string) {
 const uploadFile = (json: string) => gApi(`${DRIVE_UP}/files/${cloudCfg().fileId}?uploadType=media&fields=id,version,modifiedTime`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: json });
 
 // staff phones linked with a code sync through the studio's helper script
-async function relayCall(body: any) {
-  const r = cloudCfg().relay; let res: Response;
-  try { res = await fetch(`https://script.google.com/macros/s/${r.s}/exec`, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ d: r.d }, body)) }); }
+export const relayUrl = (sid: string) => `https://script.google.com/macros/s/${sid}/exec`;
+export async function relayPost(url: string, body: any) {
+  let res: Response;
+  try { res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }); }
   catch { throw new Error(navigator.onLine === false ? 'Offline' : 'The studio sync helper didn’t answer — try again in a minute'); }
   let j: any = null; try { j = await res.json(); } catch { /* not JSON */ }
   if (!j) throw new Error('The studio sync helper didn’t answer properly — ask the admin to check it is deployed with access “Anyone”');
   if (!j.ok && !j.conflict) { const er: any = new Error(j.error || 'Sync helper problem'); if (j.unlinked) er.code = 'unlinked'; throw er; }
   return j;
+}
+const relayCall = (body: any) => { const r = cloudCfg().relay; return relayPost(relayUrl(r.s), Object.assign({ d: r.d }, body)); };
+export function relayCodeParse(code: string) {
+  const m = String(code || '').replace(/\s+/g, '').match(/^IDS-([A-Za-z0-9_-]{20,})\.([a-f0-9]{32})$/);
+  return m ? { s: m[1], d: m[2] } : null;
+}
+/** The admin removed this phone: take the studio data off it (as the studio app's relayUnlinked). */
+function relayUnlinked() {
+  try { localStorage.removeItem(E().STORAGE_KEY); localStorage.removeItem(E().CLOUD_CFG_KEY); localStorage.removeItem('ids_last_user'); sessionStorage.clear(); } catch { /* ignore */ }
+  window.alert('This phone has been unlinked by the studio admin. The studio data has been removed from it.');
+  location.reload();
+}
+/** A staff phone enters the code the admin made — it then syncs through the helper, with no Google sign-in. */
+export async function relayLinkWithCode(code: string) {
+  const c = relayCodeParse(code);
+  if (!c) { toast('That code doesn’t look right — it starts with IDS- (copy it exactly from the admin)'); return false; }
+  let hello: any;
+  try { hello = await relayPost(relayUrl(c.s), { a: 'hello', d: c.d }); }
+  catch (err: any) { toast(err.message); return false; }
+  // a phone that was signed in to Google before stops using that sign-in
+  dropToken();
+  const cfg = cloudCfg(); delete cfg.email; delete cfg.fileId; delete cfg.remoteVersion;
+  cfg.relay = { s: c.s, d: c.d, name: hello.name || '' }; cfg.connected = true;
+  try { localStorage.setItem(E().CLOUD_CFG_KEY, JSON.stringify(cfg)); localStorage.removeItem(E().CLOUD_BASE_KEY); } catch { /* ignore */ }
+  await cloudSync(true);
+  if (status === 'synced') { toast(`Linked${hello.name ? ' as ' + hello.name : ''} — studio data loaded. Now sign in with your own username and password.`); return true; }
+  return false;
+}
+export async function askRelayCode() {
+  const code = window.prompt('Enter the link code from the studio admin (starts with IDS-)');
+  return code ? relayLinkWithCode(code) : false;
 }
 
 // ---- the data that is shared between devices: what the studio app holds in memory ----
@@ -256,6 +290,7 @@ export async function cloudSync(interactive = false): Promise<boolean> {
   } catch (err: any) {
     if (err instanceof Changed) { queued = true; setStatus('pending'); }
     else if (err.code === 'conflict') { queued = true; setStatus('pending'); }
+    else if (err.code === 'unlinked') { relayUnlinked(); }
     else {
       lastError = err.code === 'unlinked' ? 'This device was unlinked by the studio admin — open the studio app' : (err.message || String(err));
       if (err.code === 401 || /sign-in/i.test(lastError)) setStatus('signin');

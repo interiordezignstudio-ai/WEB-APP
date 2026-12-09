@@ -42,14 +42,14 @@ Legend: [x] done in the new design · [ ] still in the classic app
 - [x] List, add client, overview, notes, tasks, payments, site bills, site & timeline, selections, files, estimate links
 - [x] MOU: format, preview, PDF, online signing (send link, status check every few minutes, signed PDF) — also the online-signing setup card on Sync & backup; shared document preview + PDF maker (`lib/docspec.ts`) for the other PDFs
 - [x] Archived projects: 30-day keep banner ("keep 30 more days / never remove / remove after 30 days"), automatic sweep to Trash, Delete client (with Undo)
-- [ ] Project archive ZIP (every PDF, Excel workbook, photos, master file) — after the estimate / bill / statement PDFs are moved
+- [x] Project archive ZIP (every PDF, Excel workbook, photos, master file) and "Import project" — after the estimate / bill / statement PDFs are moved
 - [x] Trash (restore / delete for good / empty) — new "Trash" screen in the menu for everyone (admins see all deletes)
 - [x] Selections: PDF, add many with photos, categories, purchase orders (POs), vendors
 - [x] Site: timeline PDF (with "Vendor names in PDF"), checklist PDF, site vendors
 - [x] Trades list editor ("Edit list" next to Trade) and the site-bill rate list
 - [x] Site bills: PDF, WhatsApp, photos
 - [x] Client payment statement PDF + the Money in & out filters (in/out, fees, vendor, category/trade, search) on the client Payments tab
-- [ ] Partner sheet (share figures with a partner in Google Sheets, automatic updates)
+- [x] Partner sheet (share figures with a partner in Google Sheets, automatic updates)
 - [x] Photo viewer (payment receipts: add, remove, view; PO item photos; lead images)
 
 ## 4. Estimates (BOQ builder)
@@ -75,10 +75,10 @@ Legend: [x] done in the new design · [ ] still in the classic app
 - [x] Salary slips (PDF)
 - [x] Task reminders on the phone (iPhone Reminders, Google Tasks), Google Calendar events (auto-add / update / remove meetings when Calendar is switched on)
 - [x] Morning summary (and its daily notification), `?morning=1`
-- [ ] Linking staff phones with a code (sync helper)
+- [x] Linking staff phones with a code (sync helper) — admin card in Sync & backup, code entry on the sign-in screen
 
 ## 7. Other screens
-- [ ] Look settings from the classic app (glass home, wallpaper, accent colour, motion) — replaced by the new design's light / dark; confirm nothing else depends on them
+- [x] Look settings from the classic app — "Reduce motion" carries over (Sync & backup → This device); glass, wallpaper and accent belong to the old design (their saved values are left on the device untouched); light / dark is shared
 - [x] Home, social calendar, Our work, Quick BOQ, item catalog, material calculator, sync & backup (Drive, full backup)
 - [x] Material calculator: from estimate (use / add / replace), PDF
 - [x] Restore from a backup file

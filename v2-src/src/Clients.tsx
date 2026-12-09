@@ -22,8 +22,8 @@ import ClientEstimate from './ClientEstimate';
 import Dialog from './ui/Dialog';
 import WaSend from './WaSend';
 import { OnboardCard } from './Onboard';
+import { ArchiveDialog, ImportProject } from './Archive';
 
-const CLASSIC = '../?classic=1';
 
 export default function Clients({ state, staff, go }: { state: any; staff: any; go?: (r: string) => void }) {
   const perms = staffPerms(state, staff);
@@ -42,9 +42,10 @@ export default function Clients({ state, staff, go }: { state: any; staff: any; 
   const list = all.filter(c => (filter === 'All' || c.status === filter) && (!q.trim() || [c.name, c.phone, c.address, c.scope, c.email].some(v => String(v || '').toLowerCase().includes(q.trim().toLowerCase()))));
   const active = all.find(c => c.id === sel) || list[0] || all[0];
 
+  const imported = (id: string) => { setFilter('All'); setQ(''); setSel(id); setOpenOnPhone(true); setTab('overview'); };
   if (!all.length) return (
     <div className="wrap"><h1 className="ttl">Clients</h1><p className="pmut">Everything for each client in one place.</p>
-      <div className="card empty"><p>No onboarded clients yet. Convert a won lead, or add a client here.</p>{perms.canEditClients && <button type="button" className="btn pri" onClick={() => setAdding(true)}>+ Add client</button>}</div>{addDlg}</div>
+      <div className="card empty"><p>No onboarded clients yet. Convert a won lead, or add a client here.</p><div className="h-acts"><ImportProject done={imported} />{perms.canEditClients && <button type="button" className="btn pri" onClick={() => setAdding(true)}>+ Add client</button>}</div></div>{addDlg}</div>
   );
 
   const pick = (id: string) => { setSel(id); setOpenOnPhone(true); setTab('overview'); };
@@ -52,7 +53,7 @@ export default function Clients({ state, staff, go }: { state: any; staff: any; 
     <div className="wrap clients">
       <div className="ph">
         <div><h1 className="ttl">Clients</h1><p className="pmut">Everything for each client in one place — details, tasks, site notes and money.</p></div>
-        {perms.canEditClients && <button type="button" className="btn pri" onClick={() => setAdding(true)}>+ Add client</button>}
+        <div className="h-acts"><ImportProject done={imported} />{perms.canEditClients && <button type="button" className="btn pri" onClick={() => setAdding(true)}>+ Add client</button>}</div>
       </div>
       <div className={'hub' + (openOnPhone ? ' open' : '')}>
         <aside className="card hub-list" aria-label="Clients">
@@ -112,6 +113,7 @@ function Workspace({ c, state, staff, perms, tab, setTab, back, go }: { c: any; 
   const stageIdx = Math.max(0, EXEC_STAGES.indexOf(c.stage));
   const tasks = (state.tasks || []).filter((t: any) => t.clientId === c.id);
   const [wa, setWa] = useState(false);
+  const [arc, setArc] = useState(false);
   const counts: Record<string, number> = { tasks: tasks.filter((t: any) => !t.done).length, notes: c.notes.length, files: c.links.length + (c.driveUrl ? 1 : 0) };
   const ro = !perms.canEditClients;
   const drive = safeHttpUrl(c.driveUrl);
@@ -122,7 +124,10 @@ function Workspace({ c, state, staff, perms, tab, setTab, back, go }: { c: any; 
         <div className="hub-head-row">
           <span className="av lg" aria-hidden="true">{clientInitials(c.name)}</span>
           <div className="rt"><h2>{c.name}</h2><small>{[c.scope, c.address].filter(Boolean).join(' · ')}</small></div>
-          <select className="inp" aria-label="Project status" value={c.status} disabled={ro} onChange={e => setStatus(c.id, e.target.value)}>{CLIENT_STATUSES.map(s => <option key={s}>{s}</option>)}</select>
+          <select className="inp" aria-label="Project status" value={c.status} disabled={ro} onChange={e => {
+            const st = e.target.value;
+            if (setStatus(c.id, st) && st === 'Completed' && perms.canSeeFinance) setTimeout(() => { if (window.confirm(`${c.name} is completed 🎉\n\nDownload the project archive now? One ZIP with every estimate, PO, bill and payment statement as PDF, an Excel workbook, all photos, and a master file you can import back into the app any time.`)) setArc(true); }, 350);
+          }}>{CLIENT_STATUSES.map(s => <option key={s}>{s}</option>)}</select>
         </div>
         <div className="hub-acts">
           {c.phone && <a className="btn sm" href={'tel:' + String(c.phone).replace(/[^\d+]/g, '')}><Icon name="phone" size={15} />Call</a>}
@@ -132,9 +137,11 @@ function Workspace({ c, state, staff, perms, tab, setTab, back, go }: { c: any; 
           {drive && <a className="btn sm" href={drive} target="_blank" rel="noopener">Drive folder <Icon name="out" size={14} /></a>}
           <MouButton c={c} state={state} staff={staff} perms={perms} goBackup={() => { if (go) { go('backup'); setTimeout(() => document.getElementById('esign-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 250); } }} />
           <button type="button" className="btn sm" onClick={() => setTab('estimate')}>Estimate</button>
+          {perms.canSeeFinance && <button type="button" className="btn sm" onClick={() => setArc(true)} title="ZIP with every PDF, an Excel workbook, photos and a master file">📦 Project archive</button>}
           {perms.canEditClients && <button type="button" className="btn sm danger hub-del" onClick={() => { if (window.confirm(deleteClientQuestion(state, c)) && deleteClient(c.id, staff)) back(); }}>Delete client</button>}
         </div>
         <KeepBanner c={c} can={Boolean(perms.canEditClients)} />
+        {arc && <ArchiveDialog clientId={c.id} name={c.name} perms={perms} close={() => setArc(false)} />}
         <div className="stepper" aria-label="Project stage">
           {EXEC_STAGES.map((st, i) => {
             const cls = c.status === 'Completed' || i < stageIdx ? 'done' : i === stageIdx ? 'cur' : '';
@@ -154,7 +161,7 @@ function Workspace({ c, state, staff, perms, tab, setTab, back, go }: { c: any; 
         : tab === 'site' ? <ClientSite c={c} state={state} staff={staff} perms={perms} />
         : tab === 'files' ? <ClientFiles c={c} state={state} staff={staff} perms={perms} />
         : tab === 'sitebills' && perms.canSeeFinance ? <ClientSiteBills c={c} state={state} staff={staff} perms={perms} />
-        : <div className="card empty"><p>{(HUB_TABS.find(t => t[0] === tab) || [])[1]} moves to the new design soon. Until then, open it in the studio app — changes show here straight away.</p><a className="btn pri" href={CLASSIC}><Icon name="out" size={18} />Open in the studio app</a></div>}
+        : <div className="card empty"><p>{(HUB_TABS.find(t => t[0] === tab) || [])[1]} is not available for your role.</p></div>}
       {wa && <WaSend state={state} staff={staff} ctx={{ kind: 'client', id: c.id }} close={() => setWa(false)} />}
     </section>
   );
