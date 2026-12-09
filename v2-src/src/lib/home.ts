@@ -11,7 +11,7 @@ export const STAGE_SHORT = ['Design', 'Civil & Ceiling', 'Carpentry', 'Finishes'
 export const formatINR = (n: any) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 export const formatLakhs = (n: any) => { const v = Number(n) || 0; return v >= 100000 ? '₹' + (v / 100000).toFixed(2).replace(/\.00$/, '') + ' L' : formatINR(v); };
 const getDateOffset = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().split('T')[0]; };
-const parseDT = (s: any) => { if (!s) return null; const d = new Date(String(s).length === 10 ? `${s}T10:00` : s); return isNaN(+d) ? null : d; };
+const parseDT = (s: any) => { if (!s) return null; const d = new Date(String(s).length === 10 ? `${s}T10:00` : String(s).replace(/([+-]\d\d)(\d\d)$/, '$1:$2')); return isNaN(+d) ? null : d; };
 const atTime = (daysAhead: number, h: number, m = 0) => { const d = new Date(); d.setDate(d.getDate() + daysAhead); d.setHours(h, m, 0, 0); return d; };
 const gst = (i: any) => (i && typeof i.gstAmount === 'number' ? i.gstAmount : (Number(i && i.taxableAmount) || 0) * 0.18);
 export const invoiceGross = (i: any) => (Number(i.taxableAmount) || 0) + gst(i);

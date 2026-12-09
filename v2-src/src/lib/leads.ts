@@ -20,7 +20,7 @@ const pad2 = (n: number) => String(n).padStart(2, '0');
 export const localDT = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 const roundUp15 = (d: Date) => { const x = new Date(d); x.setSeconds(0, 0); x.setMinutes(Math.ceil(x.getMinutes() / 15) * 15); return x; };
 export const atTime = (days: number, h: number, m = 0) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(h, m, 0, 0); return d; };
-export const parseDT = (s: any) => { if (!s) return null; const d = new Date(String(s).length === 10 ? `${s}T10:00` : s); return isNaN(+d) ? null : d; };
+export const parseDT = (s: any) => { if (!s) return null; const d = new Date(String(s).length === 10 ? `${s}T10:00` : String(s).replace(/([+-]\d\d)(\d\d)$/, '$1:$2')); return isNaN(+d) ? null : d; };
 export const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th'}`;
 export const phoneDigits = (p: string) => String(p || '').replace(/[^\d+]/g, '');
 export const getDateOffset = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().split('T')[0]; };
@@ -51,7 +51,13 @@ export function normalizeLead(l: any) {
 export function leadNext(l: any) {
   if (CLOSED.includes(l.stage)) return null;
   if (l.next && l.next.at) return l.next;
-  if (l.followup) return { type: 'followup', at: `${l.followup}T10:00`, label: 'Follow up' };
+  if (l.followup) {
+    // a lead that came in after 10:00 on its follow-up day is due from when it came in, not from 10:00
+    let at = `${l.followup}T10:00`;
+    const c = parseDT(l.createdAt); const f = parseDT(at);
+    if (c && f && c > f) { const p2 = (n: number) => String(n).padStart(2, '0'); if (`${c.getFullYear()}-${p2(c.getMonth() + 1)}-${p2(c.getDate())}` === l.followup) at = `${l.followup}T${p2(c.getHours())}:${p2(c.getMinutes())}`; }
+    return { type: 'followup', at, label: 'Follow up' };
+  }
   return { type: 'call', at: '', label: 'First call' };
 }
 export const isCallLike = (a: any) => a && (a.type === 'call' || (a.type === 'discussion' && a.channel === 'Call'));

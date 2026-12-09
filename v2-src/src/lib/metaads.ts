@@ -98,7 +98,9 @@ export function leadsToRows(leads: any[]): string[][] {
   const rows = leads.map(l => {
     const ans: Record<string, string> = {};
     (l.field_data || []).forEach((f: any) => { if (f && f.name) ans[f.name] = cell(f.values); });
-    return [l.id, l.created_time, l.form_name, l.campaign_name, l.ad_name, l.platform].map(cell).concat(asked.map(k => ans[k] || ''));
+    // Facebook writes times like 2026-12-09T08:30:00+0000; iPhones only read +00:00
+    const created = String(l.created_time || '').replace(/([+-]\d\d)(\d\d)$/, '$1:$2');
+    return [l.id, created, l.form_name, l.campaign_name, l.ad_name, l.platform].map(cell).concat(asked.map(k => ans[k] || ''));
   });
   return [header].concat(rows);
 }
