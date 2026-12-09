@@ -10,6 +10,7 @@ import EstAppendix from './EstAppendix';
 import EstVersions from './EstVersions';
 import TierSettings from './TierSettings';
 import EstOnboard from './EstOnboard';
+import EstRef, { type RefPick, defaultRef } from './EstRef';
 import { comparisonSpec, estimateSpec } from './lib/estdoc';
 import {
   BOQ_UNITS, CATALOG_CATEGORIES, KEYS, SCOPE_TAGS, addCatalogItem, addInline, addRoom, addScopeTag, addSection, approve, blankInline, boqSeg, boqView, catInSeg, catSeg,
@@ -36,6 +37,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
   const [hist, setHist] = useState(false);
   const [tiers, setTiers] = useState(false);
   const [ob, setOb] = useState(false);
+  const [refPick, setRefPick] = useState<RefPick | null>(null);
   const { records, matched, id, boq } = boqView(state, staff, search);
   const split = Boolean(state.boqSeparateRates && money);
   if (!boq || !id) return (
@@ -126,7 +128,9 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
   const sumRow = (label: string, val: string, cls = '') => <div className={'bq-sr ' + cls}><span>{label}</span><b>{money ? val : 'Hidden'}</b></div>;
 
   return (
-    <div className="wrap bqx">
+    <div className={'wrap bqx' + (refPick ? ' bq-2up' : '')}>
+      {refPick && <EstRef state={state} staff={staff} pick={refPick} setPick={setRefPick} close={() => setRefPick(null)} money={money} />}
+      <div className="bq-main">
       <div className="ph"><div><h1 className="ttl">BOQ builder</h1><p className="pmut">Build Options A, B &amp; C together — rates adjust automatically by tier</p></div></div>
       <section className="card bq-top">
         <div className="bq-acts">
@@ -138,6 +142,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
         </div>
         <div className="bq-acts">
           <button type="button" className="btn sm pri" onClick={() => setDoc('one')}>PDF &amp; preview</button>
+          <button type="button" className={'btn sm' + (refPick ? ' on' : '')} aria-pressed={Boolean(refPick)} onClick={() => { if (refPick) { setRefPick(null); return; } const d0 = defaultRef(state, id, boq); if (d0) setRefPick(d0); }}>Side by side</button>
           {!boq.isFinal && <button type="button" className="btn sm" onClick={() => setDoc('three')}>3-option comparison</button>}
           <a className="btn sm wa" href={phone ? `https://wa.me/91${phone}?text=${waMsg}` : `https://wa.me/?text=${waMsg}`} target="_blank" rel="noopener">WhatsApp</a>
           <button type="button" className="btn sm" onClick={() => setHist(true)}>Past versions <span className="tag">{revs.length}</span></button>
@@ -205,6 +210,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
       </fieldset>
       <EstAppendix state={state} id={id} boq={boq} canEdit={canEdit} />
       {!canEdit && <p className="foot">You can view this estimate; your role cannot change it.</p>}
+      </div>
       {ob && <EstOnboard state={state} staff={staff} id={id} boq={boq} close={() => setOb(false)} />}
       {tiers && <TierSettings state={state} boq={boq} boqId={canEdit ? id : undefined} close={() => setTiers(false)} />}
       {hist && <EstVersions id={id} boq={boq} canEdit={canEdit} onNew={() => { setHist(false); setRev({ label: `V${revs.length + 1}`, note: '' }); }} close={() => setHist(false)} />}

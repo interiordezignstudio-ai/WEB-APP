@@ -1629,3 +1629,23 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
 .og-h small { color: var(--mut); overflow-wrap: anywhere; }
 .og-v { font-weight: 600; font-size: 17px; }
 .og-card .h-acts { flex-wrap: wrap; }
+/* BOQ builder: another estimate side by side (view only) */
+.bq-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.bq-ref { display: flex; flex-direction: column; gap: 10px; min-width: 0; max-height: 60vh; overflow: auto; }
+.bq-ref-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.bq-ref-t { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 0; }
+.bq-ref-t small { flex-basis: 100%; }
+.bq-ref-room { border-top: 1px solid var(--line); padding-top: 8px; }
+.bq-ref-rh { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; margin-bottom: 4px; }
+.bq-ref-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.bq-ref-tbl td { padding: 4px 6px 4px 0; vertical-align: top; border-bottom: 1px dashed var(--line); overflow-wrap: anywhere; }
+.bq-ref-tbl td small { display: block; font-size: 11.5px; }
+.bq-ref-tbl td.num { text-align: right; white-space: nowrap; }
+.bq-ref-sum { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 4px; font-size: 14px; }
+.bq-ref-sum > div { display: flex; justify-content: space-between; gap: 8px; }
+.bq-ref-sum .grand { font-size: 16px; border-top: 1px solid var(--line); padding-top: 6px; }
+@media (min-width: 1100px) {
+  .bqx.bq-2up { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 38%); align-items: start; }
+  .bqx.bq-2up .bq-main { grid-column: 1; grid-row: 1; }
+  .bqx.bq-2up .bq-ref { grid-column: 2; grid-row: 1; position: sticky; top: 72px; max-height: calc(100vh - 90px); }
+}
