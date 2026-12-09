@@ -161,6 +161,18 @@ export async function relayPost(url: string, body: any) {
   return j;
 }
 const relayCall = (body: any) => { const r = cloudCfg().relay; return relayPost(relayUrl(r.s), Object.assign({ d: r.d }, body)); };
+/** The admin's own helper (Sync & backup → Staff phones), saved on this device: { url, key }. */
+export function adminHelper(): { sid: string; key: string } | null {
+  const a = readJson('ids_relay_admin', {}) || {};
+  const sid = (String(a.url || '').match(/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]{20,})\/exec/) || [])[1] || '';
+  return sid && a.key ? { sid, key: String(a.key) } : null;
+}
+/** A call to the studio's helper from this device: a linked staff phone, or the admin with the helper key. Null when neither. */
+export function helperCall(): ((body: any) => Promise<any>) | null {
+  if (relayOn()) return relayCall;
+  const h = adminHelper();
+  return h ? (body: any) => relayPost(relayUrl(h.sid), Object.assign({ k: h.key }, body)) : null;
+}
 export function relayCodeParse(code: string) {
   const m = String(code || '').replace(/\s+/g, '').match(/^IDS-([A-Za-z0-9_-]{20,})\.([a-f0-9]{32})$/);
   return m ? { s: m[1], d: m[2] } : null;
@@ -235,7 +247,14 @@ export async function cloudSync(interactive = false): Promise<boolean> {
   try {
     const relay = relayOn();
     let meta: any, readRemote: () => Promise<any>, writeRemote: (j: string) => Promise<any>, createRemote: (j: string) => Promise<any>;
-    if (relay) {
+    let call: ((b: any) => Promise<any>) | null = relay ? relayCall : null;
+    if (!relay && !(await getToken(interactive))) {
+      // the one-hour Google sign-in ran out: the admin's helper (on the studio Google account) keeps syncing
+      call = helperCall();
+      if (!call) { setStatus('signin'); return false; }
+    }
+    if (call) {
+      const relayCall = call;
       const m = await relayCall({ a: 'meta' });
       meta = m.exists ? { id: 'relay', version: m.version, modifiedTime: m.modifiedTime } : null;
       if (!meta) throw new Error('The studio data isn’t in Google Drive yet — connect Google Drive on the admin’s device first');
@@ -243,8 +262,6 @@ export async function cloudSync(interactive = false): Promise<boolean> {
       writeRemote = async j => { const r = await relayCall({ a: 'put', data: j, ifVersion: meta.version }); if (r.conflict) { const er: any = new Error('Another device saved at the same moment — syncing again'); er.code = 'conflict'; throw er; } return r; };
       createRemote = writeRemote;
     } else {
-      const token = await getToken(interactive);
-      if (!token) { setStatus('signin'); return false; }
       const folderId = await ensureFolder();
       meta = await findFile(folderId);
       readRemote = () => gApi(`${DRIVE}/files/${meta.id}?alt=media`);
@@ -326,7 +343,7 @@ export function disconnectDrive() {
 let started = false;
 export function startCloud() {
   if (started || !E()) return; started = true;
-  const initial = () => { if (!cloudEnabled()) { setStatus('off'); return; } if (!relayOn() && !signedIn()) { setStatus('signin'); return; } cloudSync(); };
+  const initial = () => { if (!cloudEnabled()) { setStatus('off'); return; } if (!relayOn() && !signedIn() && !adminHelper()) { setStatus('signin'); return; } cloudSync(); };
   initial();
   // Google gives a browser app a sign-in for one hour only. Renew it on the next tap once it has run out
   // (or is about to), so sync carries on by itself; Google closes its window at once when nothing needs asking.
@@ -351,7 +368,7 @@ export function startCloud() {
   window.addEventListener('online', () => cloudSync());
   window.setInterval(() => {
     if (!cloudEnabled() || document.visibilityState !== 'visible') return;
-    if (Date.now() - lastSync >= POLL_MS - 1000) { if (relayOn() || signedIn()) cloudSync(); else if (status !== 'signin') setStatus('signin'); }
+    if (Date.now() - lastSync >= POLL_MS - 1000) { if (relayOn() || signedIn() || adminHelper()) cloudSync(); else if (status !== 'signin') setStatus('signin'); }
   }, POLL_MS);
   window.addEventListener('storage', ev => { if (ev.key === E().CLOUD_CFG_KEY || ev.key === E().CLOUD_TOKEN_KEY) { if (!cloudEnabled()) setStatus('off'); else if (status === 'off' || status === 'signin') initial(); } });
 }

@@ -6,9 +6,9 @@ import { Icon } from './icons';
 import { staffPerms } from './lib/access';
 import { openMorning } from './Phone';
 import { checkReminders, clearAll, closeLeadPop, dropReminder, leadLine, markLeadsNotified, notifyNewLeads, requestLead, setOpenTarget, snoozeReminder, useAlerts, type Reminder } from './lib/alerts';
-import { LEADS_ARRIVED_EVENT } from './lib/cloud';
+import { LEADS_ARRIVED_EVENT, helperCall } from './lib/cloud';
 import { POLL_MS, checkLeadSheets } from './lib/leadimport';
-import { checkMetaAds, metaAdsOn } from './lib/metaads';
+import { checkMetaAds, metaAdsOn, pullHelperInbox } from './lib/metaads';
 import { CALL_TEXT, CLOSED, lastCall, parseDT, phoneDigits } from './lib/leads';
 import { whenLabel } from './lib/home';
 import { saveStudio, toast } from './lib/save';
@@ -29,7 +29,9 @@ export default function Alerts({ state, staff, go }: { state: any; staff: any; g
     const sheets = () => {
       const c = me(); if (!c) return;
       checkLeadSheets(c.me, (leads, origin) => { const c2 = me(); if (c2) notifyNewLeads(c2.s, c2.me, leads, origin); }, toast).catch(() => {});
-      if (metaAdsOn()) checkMetaAds(c.me).then(r => { const c2 = me(); if (r.added.length && c2) notifyNewLeads(c2.s, c2.me, r.added, 'meta'); }).catch(() => {});
+      const got = (r: { added: any[] }) => { const c2 = me(); if (r.added.length && c2) notifyNewLeads(c2.s, c2.me, r.added, 'meta'); };
+      if (metaAdsOn()) checkMetaAds(c.me).then(got).catch(() => {});
+      if (helperCall()) pullHelperInbox(c.me).then(got).catch(() => {}); // leads the helper collected 24/7
     };
     const t1 = window.setTimeout(() => rem(true), 2500);
     const i1 = window.setInterval(() => rem(false), 30000);

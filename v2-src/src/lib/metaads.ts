@@ -7,6 +7,7 @@
 // Saved on this device only, under its own key: ids_meta_ads_v1 = { appId, pageId, pageName, lastAt }.
 import { applyMetaRows, type MetaResult } from './leadimport';
 import { saveStudio } from './save';
+import { adminHelper, helperCall } from './cloud';
 
 const KEY = 'ids_meta_ads_v1';
 export const GRAPH = 'https://graph.facebook.com/v24.0';
@@ -14,7 +15,7 @@ const SCOPES = 'pages_show_list,pages_read_engagement,pages_manage_ads,leads_ret
 const DAY = 86400000;
 const KEEP_DAYS = 90; // Meta keeps lead-form answers for 90 days
 
-export type MetaAdsCfg = { appId?: string; pageId?: string; pageName?: string; lastAt?: number };
+export type MetaAdsCfg = { appId?: string; pageId?: string; pageName?: string; lastAt?: number; helper?: boolean };
 export type MetaPage = { id: string; name: string; access_token: string };
 export const metaAdsCfg = (): MetaAdsCfg => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { return {}; } };
 export function setMetaAdsCfg(patch: MetaAdsCfg | null) {
@@ -60,14 +61,15 @@ async function pagesOf(userToken: string): Promise<MetaPage[]> {
 let pageToken = ''; // kept in memory only; asked for again after a reload
 let needLogin = false; // Facebook would not give the key back without the sign-in pop-up
 /** "Connect with Facebook": opens Facebook's sign-in, then lists the Pages this account manages. */
-export async function metaLogin(appId: string): Promise<MetaPage[]> {
+export async function metaLogin(appId: string): Promise<MetaPage[]> { return (await metaLoginFull(appId)).pages; }
+export async function metaLoginFull(appId: string): Promise<{ pages: MetaPage[]; userToken: string }> {
   const FB = await loadSdk(appId);
   const resp: any = await new Promise(resolve => FB.login(resolve, { scope: SCOPES, return_scopes: true }));
   const tok = resp && resp.authResponse && resp.authResponse.accessToken;
   if (!tok) throw new Error('Facebook sign-in was cancelled');
   const pages = await pagesOf(tok);
   if (!pages.length) throw new Error('No Facebook Pages found — sign in with the account that manages the studio’s Page, and tick the Page when Facebook asks');
-  return pages;
+  return { pages, userToken: tok };
 }
 /** After a reload: get the Page's key again without a pop-up while this browser is still signed in to Facebook. */
 async function resume(): Promise<boolean> {
@@ -152,3 +154,49 @@ export async function connectMetaPage(me: any, page: MetaPage, mode: 'new' | 'al
   return checkMetaAds(me, { first: mode, manual: true });
 }
 export function disconnectMetaAds() { pageToken = ''; const c = metaAdsCfg(); setMetaAdsCfg(null); if (c.appId) setMetaAdsCfg({ appId: c.appId }); }
+
+// ---------- 24/7 through the studio's helper (sync/sync-helper.gs on the studio Google account) ----------
+// The helper keeps a Page key that never runs out and collects new leads every 5 minutes, even with every device closed.
+// Any device that can reach the helper (the admin's computer, or a linked staff phone) brings them into Leads.
+const AFTER_KEY = 'ids_meta_inbox_after'; // this device: the newest batch it has brought in
+export const helperReady = () => Boolean(adminHelper());
+export type HelperMeta = { connected: boolean; pageName?: string; last?: number; error?: string } | null;
+let helperMeta: HelperMeta = null; let helperOld = 0;
+export const helperMetaStatus = () => helperMeta;
+/** Connect the Page on the helper: Facebook's short sign-in is swapped there (with the App Secret) for one that doesn't run out. */
+export async function connectMetaViaHelper(me: any, appId: string, appSecret: string, userToken: string, page: MetaPage, mode: 'new' | 'all'): Promise<MetaAdsCheck> {
+  const call = helperCall(); if (!call || !adminHelper()) throw new Error('Set up the helper first (Staff phones card)');
+  let r: any;
+  try { r = await call({ a: 'metaConnect', appId, appSecret: appSecret.trim(), userToken, pageId: page.id, mode }); }
+  catch (e: any) { if (/unknown action/i.test(e.message || '')) throw new Error('Your helper is an older copy. In Staff phones, tap “Copy helper script”, paste it over the old one in script.google.com, then Deploy → Manage deployments → edit → New version → Deploy. Then connect again.'); throw e; }
+  setMetaAdsCfg({ appId, helper: true, pageName: r.pageName || page.name, pageId: undefined } as any);
+  try { localStorage.removeItem(AFTER_KEY); } catch { /* ignore */ }
+  helperOld = 0;
+  const got = await pullHelperInbox(me, { manual: true });
+  if (r.error) got.msg = 'Connected — but Facebook said: ' + r.error;
+  return got;
+}
+export async function disconnectMetaHelper() {
+  const call = helperCall(); if (call) await call({ a: 'metaDisconnect' });
+  helperMeta = { connected: false }; const c = metaAdsCfg(); setMetaAdsCfg(null); if (c.appId) setMetaAdsCfg({ appId: c.appId });
+}
+/** Bring in the leads the helper has collected since this device last looked. */
+export async function pullHelperInbox(me: any, opts: { manual?: boolean } = {}): Promise<MetaAdsCheck> {
+  const call = helperCall();
+  if (!call || navigator.onLine === false || (!opts.manual && Date.now() - helperOld < 30 * 60000)) return { added: [], msg: '' };
+  let after = 0; try { after = Number(localStorage.getItem(AFTER_KEY)) || 0; } catch { /* ignore */ }
+  let r: any;
+  try { r = await call({ a: 'metaInbox', after }); }
+  catch (e: any) { if (/unknown action/i.test(e.message || '')) { helperOld = Date.now(); return { added: [], msg: opts.manual ? 'Your helper is an older copy — paste the new helper script and deploy a new version' : '' }; } throw e; }
+  helperOld = 0;
+  const was = helperMeta;
+  helperMeta = { connected: Boolean(r.connected), pageName: r.pageName, last: r.last, error: r.error };
+  if (JSON.stringify(was) !== JSON.stringify(helperMeta)) window.dispatchEvent(new Event('ids-meta-ads'));
+  const leads: any[] = r.leads || [];
+  if (!leads.length) return { added: [], msg: opts.manual ? 'No new Meta leads' : '' };
+  let res: MetaResult | null = null;
+  saveStudio(d => { res = applyMetaRows(d, me, leadsToRows(leads), { ownColumns: true }); if (!res.changed) return false; });
+  try { localStorage.setItem(AFTER_KEY, String(Math.max(after, ...leads.map(l => Number(l._in) || 0)))); } catch { /* ignore */ }
+  const got = res as MetaResult | null; const n = got ? got.added.length : 0;
+  return { added: got ? got.added : [], msg: n ? `${n} lead${n === 1 ? '' : 's'} imported from Meta` : (opts.manual ? 'No new Meta leads' : '') };
+}
