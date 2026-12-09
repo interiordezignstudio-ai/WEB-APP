@@ -116,7 +116,7 @@ export default function Backup({ state, staff }: { state: any; staff: any }) {
   );
 }
 
-const STATUS_TEXT: Record<string, string> = { off: 'Not connected', signin: 'Paused — Google sign-in expired. Tap “Reconnect” to carry on. Your changes are kept and will sync.', pending: 'Saving…', syncing: 'Syncing…', offline: 'Offline — changes will sync when you are back online' };
+const STATUS_TEXT: Record<string, string> = { off: 'Not connected', signin: 'Google sign-in is renewing — it renews by itself the next time you tap anywhere in the app (or tap “Reconnect”). Your changes are kept and will sync.', pending: 'Saving…', syncing: 'Syncing…', offline: 'Offline — changes will sync when you are back online' };
 function DriveCard() {
   const c = useCloud();
   const cfg = cloudCfg(); const relay = relayOn();

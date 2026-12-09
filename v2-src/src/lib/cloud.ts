@@ -72,8 +72,8 @@ function loadGsi(): Promise<void> {
     setTimeout(() => (window.google && window.google.accounts ? resolve() : reject(new Error('Google sign-in did not load'))), 15000);
   });
 }
-async function getToken(interactive: boolean): Promise<string | null> {
-  const t = readToken(); if (t && hasScopes(t.scopes)) return t.token;
+async function getToken(interactive: boolean, renew = false): Promise<string | null> {
+  const t = readToken(); if (!renew && t && hasScopes(t.scopes)) return t.token;
   if (!interactive) return null;
   if (!httpOk()) throw new Error('Google Drive works when the app is opened from its web address (GitHub Pages), not from a file on this device.');
   const id = clientId(); if (!id) throw new Error('Add your Google Client ID first (in the studio app: Sync & backup → Google Drive).');
@@ -328,6 +328,20 @@ export function startCloud() {
   if (started || !E()) return; started = true;
   const initial = () => { if (!cloudEnabled()) { setStatus('off'); return; } if (!relayOn() && !signedIn()) { setStatus('signin'); return; } cloudSync(); };
   initial();
+  // Google gives a browser app a sign-in for one hour only. Renew it on the next tap once it has run out
+  // (or is about to), so sync carries on by itself; Google closes its window at once when nothing needs asking.
+  let renewing = false; let renewTry = 0;
+  if (cloudEnabled() && !relayOn() && cloudCfg().connected && httpOk() && clientId()) loadGsi().catch(() => {});
+  const renewOnTap = () => {
+    if (renewing || !cloudEnabled() || relayOn() || !cloudCfg().connected || !httpOk() || !clientId() || navigator.onLine === false) return;
+    const t = readJson(E().CLOUD_TOKEN_KEY, null);
+    if (t && t.token && t.exp > Date.now() + 10 * 60000 && hasScopes(t.scopes || DRIVE_SCOPE)) return;
+    if (Date.now() - renewTry < 2 * 60000) return; // a refused or closed window: wait before asking again
+    renewing = true; renewTry = Date.now();
+    getToken(true, true).then(() => { renewTry = 0; cloudSync(); }).catch(() => {}).finally(() => { renewing = false; });
+  };
+  window.addEventListener('click', renewOnTap, true);
+  window.addEventListener('keydown', renewOnTap, true);
   window.addEventListener(SAVED_EVENT, () => {
     if (!cloudEnabled() || busy) return;
     window.clearTimeout(syncTimer);
