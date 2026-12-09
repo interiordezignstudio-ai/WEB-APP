@@ -87,7 +87,7 @@ Legend: [x] done in the new design · [ ] still in the classic app
 - [x] Home-screen shortcuts (`?quick=lead`, `?quick=pay`) — handled by the new design; they reach it when `/index.html` switches
 
 ## 8. Removing the classic app (last)
-- [ ] Every box above ticked and its test passing
-- [ ] `/index.html` becomes the new design; old links (`?est=`, `?bill=`, `?quick=` …) still open the right screen
-- [ ] Home-screen icon and offline use still work; Drive sync, backups and saved data unchanged
+- [x] Every box above ticked and its test passing (68 tests)
+- [x] `/index.html` becomes the new design (the old app moved to `classic.html`, reached with `?classic=1`); old links (`?est=`, `?bill=`, `?quick=` …) still open the right screen
+- [x] Home-screen icon and offline use still work; Drive sync, backups and saved data unchanged
 - [ ] One full day of normal use on phone, iPad and computer before deleting the old code

@@ -2,8 +2,8 @@
 // • Opens like an app even with no internet: the app and its libraries are kept on the device.
 // • Always loads the newest version when online (network first), the saved copy only when offline.
 // • Shows notifications and opens the app when one is tapped.
-const CACHE = 'ids-app-v5';
-const CORE = ['./', './index.html', './engine/ids-engine.js', './manifest.json', './icon-192.png', './icon-512.png', './room.jpg'];
+const CACHE = 'ids-app-v6';
+const CORE = ['./', './index.html', './v2/', './classic.html', './engine/ids-engine.js', './manifest.json', './icon-192.png', './icon-512.png', './room.jpg'];
 const LIB_HOSTS = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'unpkg.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {
@@ -33,7 +33,8 @@ self.addEventListener('fetch', event => {
         return res;
       } catch (err) {
         const hit = await cache.match(req.mode === 'navigate' ? url.origin + url.pathname : req, { ignoreSearch: true })
-          || (req.mode === 'navigate' ? await cache.match('./index.html') || await cache.match('./') : null);
+          // a page of the new design falls back to the saved new design (never to the front page, which only forwards here)
+          || (req.mode === 'navigate' ? (/\/v2\//.test(url.pathname) ? await cache.match('./v2/') : await cache.match('./index.html') || await cache.match('./')) : null);
         if (hit) return hit;
         throw err;
       }
@@ -59,9 +60,10 @@ self.addEventListener('notificationclick', event => {
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const scope = self.registration.scope;
-    let win = all.find(c => c.url.startsWith(scope));
+    // the studio app is in v2/ (the old one, classic.html, is only a backup)
+    let win = all.find(c => c.url.startsWith(scope + 'v2/')) || all.find(c => c.url.startsWith(scope));
     if (win) { try { await win.focus(); } catch (e) { /* ignore */ } }
-    else { win = await self.clients.openWindow(scope); }
+    else { win = await self.clients.openWindow(scope + 'v2/'); }
     if (win) setTimeout(() => win.postMessage({ type: 'open', data }), win.url ? 300 : 1500);
   })());
 });

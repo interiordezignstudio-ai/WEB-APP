@@ -2,7 +2,9 @@
 
 The studio's web app: leads, clients, Quick BOQ, item catalog, BOQ estimates, GST bills, payments and team access.
 
-The whole app is one file, `index.html`. It is hosted free on GitHub Pages, and all studio data is saved in **your own Google Drive**. Nothing is stored on GitHub.
+The app is in `v2/` (built from the source in `v2-src/`); the web address opens it through `index.html`. It is hosted free on GitHub Pages, and all studio data is saved in **your own Google Drive**. Nothing is stored on GitHub.
+
+The old version of the app is kept for a short while as a backup at `classic.html` (open the web address with `?classic=1`). It uses the same saved data.
 
 ## 1. Turn on the website (one time)
 
@@ -30,7 +32,7 @@ The app needs a free Google "Client ID" so it can save to your Drive.
    - **Application type:** Web application
    - **Authorised JavaScript origins:** `https://interiordezignstudio-ai.github.io`
    - Press **Create** and copy the **Client ID** (it ends in `.apps.googleusercontent.com`).
-6. The studio's Client ID is already built into `index.html`. On each phone or computer, open the app at your web address, go to **Sync & Backup → Google Drive** and press **Connect Google Drive**. (If you ever make a new Client ID, put it in `DEFAULT_GOOGLE_CLIENT_ID` in `index.html`.)
+6. The studio's Client ID is already built into the app. On each phone or computer, open the app at your web address, go to **Sync & Backup → Google Drive** and press **Connect Google Drive**. (If you ever make a new Client ID, paste it in **Sync & Backup → Google Client ID**, or put it in `DEFAULT_GOOGLE_CLIENT_ID` in `v2-src/src/lib/cloud.ts`.)
 
 The app creates a folder **"Interior Dezign Studio OS"** in that Drive, with one data file.
 
@@ -38,7 +40,7 @@ The app creates a folder **"Interior Dezign Studio OS"** in that Drive, with one
 
 ## Updating the app
 
-Replace `index.html` with the new version and commit it. GitHub Pages updates the website within a minute or two. Your data in Google Drive is not affected.
+Change the source in `v2-src/`, run `npx vite build` there (it writes `v2/`), and commit both. GitHub Pages updates the website within a minute or two. Your data in Google Drive is not affected.
 
 ## Our work (public portfolio)
 
