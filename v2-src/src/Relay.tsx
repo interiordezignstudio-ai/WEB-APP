@@ -26,11 +26,25 @@ export function RelaySettings({ perms }: { perms: any }) {
     if (!x.key) { x.key = [...crypto.getRandomValues(new Uint8Array(18))].map(b => b.toString(16).padStart(2, '0')).join(''); saveRelayAdmin(x); setA(x); }
   }, [perms.canManageTeam]);
   useEffect(() => { if (ready && !relayOn() && perms.canManageTeam) { setDevices(null); refresh(); } }, [a.url, a.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the script is fetched ahead, so copying happens right on the tap (iPhone refuses to copy after a wait)
+  const [script, setScript] = useState('');
+  const [showScript, setShowScript] = useState(false);
+  const [old, setOld] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (relayOn() || !perms.canManageTeam) return;
+    fetch(siteBase() + 'sync/sync-helper.gs', { cache: 'no-store' }).then(r => (r.ok ? r.text() : '')).then(t => setScript(t || '')).catch(() => {});
+  }, [perms.canManageTeam]);
+  // an older copy of the helper doesn't know the newer actions
+  useEffect(() => {
+    if (!ready || relayOn() || !perms.canManageTeam) { setOld(null); return; }
+    adminCall({ a: 'metaInbox' }).then(() => setOld(false)).catch((e: any) => setOld(/unknown action/i.test(e.message || '') ? true : null));
+  }, [a.url, a.key, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  const scriptText = () => (script ? script.replace("const MASTER_KEY = 'PASTE-YOUR-KEY';", `const MASTER_KEY = '${relayAdmin().key}';`) : '');
   const copyScript = async () => {
-    let txt = ''; try { const r = await fetch(siteBase() + 'sync/sync-helper.gs', { cache: 'no-store' }); if (r.ok) txt = await r.text(); } catch { /* ignore */ }
+    const txt = scriptText();
     if (!txt) { window.open('https://github.com/' + ghRepo().owner + '/' + ghRepo().repo + '/blob/main/sync/sync-helper.gs', '_blank', 'noopener'); toast('Opened the helper script — copy it from there and put your key in place of PASTE-YOUR-KEY'); return; }
-    txt = txt.replace("const MASTER_KEY = 'PASTE-YOUR-KEY';", `const MASTER_KEY = '${relayAdmin().key}';`);
-    await copyText(txt); toast('Helper script copied — your key is already in it');
+    if (await copyText(txt)) toast('Helper script copied — your key is already in it');
+    else { setShowScript(true); toast('Couldn’t copy on this device — select the script below and copy it'); }
   };
   const save = async () => {
     const u = url.trim();
@@ -67,7 +81,7 @@ export function RelaySettings({ perms }: { perms: any }) {
           <p className="mut sm">Staff phones sync the studio data through a small free helper on <b>your</b> studio Google account — they never sign in to Google, and you never share your Gmail. Each phone gets its own code; remove a phone here and its studio data is wiped the next time it opens.</p>
           {!ready && <ol className="es-steps">
             <li>Open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a> with the <b>studio Google account</b> → a new project opens.</li>
-            <li>Delete what’s there and paste the helper: <button type="button" className="btn sm" onClick={copyScript}>Copy helper script</button> <span className="mut">(your key is already in it)</span></li>
+            <li>Delete what’s there and paste the helper: <button type="button" className="btn sm" onClick={copyScript}>Copy helper script</button> <button type="button" className="btn sm" onClick={() => setShowScript(v => !v)}>{showScript ? 'Hide script' : 'Show script'}</button> <span className="mut">(your key is already in it)</span></li>
             <li><b>Deploy → New deployment</b> → type <b>Web app</b> → Execute as <b>Me</b>, Who has access <b>Anyone</b> → Deploy, and allow the permissions.</li>
             <li>Copy the <b>Web app URL</b> and paste it here:</li>
           </ol>}
@@ -80,6 +94,16 @@ export function RelaySettings({ perms }: { perms: any }) {
             <p className="mut sm">Setting this up on another admin laptop? Paste the same Web app URL there and this key:</p>
             <div className="h-acts"><input className="inp grow" aria-label="Helper key" placeholder="paste key" value={keyIn} onChange={e => setKeyIn(e.target.value)} /><button type="button" className="btn sm" onClick={setKey}>Use this key</button></div>
           </details>
+          {ready && old && <div className="es-box relay-upd"><b>Update your helper</b> — it’s an older copy. The new one keeps sync going when Google’s sign-in runs out and collects Meta leads 24/7.
+            <ol className="es-steps">
+              <li>Tap <button type="button" className="btn sm pri" onClick={copyScript}>Copy helper script</button> <button type="button" className="btn sm" onClick={() => setShowScript(v => !v)}>{showScript ? 'Hide script' : 'Show script'}</button></li>
+              <li>On a computer, open <a href="https://script.google.com/home" target="_blank" rel="noopener">script.google.com</a> with the studio Google account and open your helper project (the one you made for staff phones).</li>
+              <li>Click in the code, press <b>Ctrl+A</b> (Mac: <b>⌘A</b>), then paste with <b>Ctrl+V</b> (⌘V), and press <b>Save</b> (the disk icon).</li>
+              <li><b>Deploy → Manage deployments</b> → the pencil ✎ → <b>Version: New version</b> → <b>Deploy</b>. Allow the permissions Google asks for (if it says “Google hasn’t verified this app”: <b>Advanced → Go to … (unsafe)</b> — it’s your own script).</li>
+              <li>Come back here and tap <button type="button" className="btn sm" onClick={() => { setOld(null); adminCall({ a: 'metaInbox' }).then(() => { setOld(false); toast('Helper updated ✓'); }).catch((e: any) => { const o = /unknown action/i.test(e.message || ''); setOld(o ? true : null); toast(o ? 'Still the older copy — make sure you chose “New version” when deploying' : e.message); }); }}>Check again</button></li>
+            </ol></div>}
+          {ready && old === false && <p className="mut sm">Helper is up to date ✓</p>}
+          {showScript && script && <textarea className="inp full relay-script" readOnly aria-label="Helper script" value={scriptText()} onFocus={e => e.currentTarget.select()} rows={8} />}
           {ready && <>
             <div className="h-acts"><button type="button" className="btn pri sm" onClick={add}>+ Link a staff phone</button><button type="button" className="btn sm" onClick={() => { setDevices(null); refresh(); }}>Refresh list</button></div>
             {code && <div className="es-box"><b>Link code for {code.name}</b> — enter it on their phone (open the app → “Staff phone? Enter the link code”). Shown once.
