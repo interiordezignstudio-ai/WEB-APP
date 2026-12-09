@@ -1617,3 +1617,6 @@ button.who { border: 0; cursor: pointer; font: inherit; }
 .ps-shared { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
 .ps-share { margin: 8px 0; }
 html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+.ma-steps { margin: 6px 0 8px; padding-left: 20px; display: grid; gap: 6px; }
+.ma-steps code { overflow-wrap: anywhere; }
+.ma-opt { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; min-height: 32px; }

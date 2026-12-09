@@ -9,6 +9,7 @@ import { IosRemSettings } from './Phone';
 import { RelaySettings } from './Relay';
 import { setCalendarAuto } from './lib/phone';
 import { FeedsCard, MetaSheetCard } from './LeadSheets';
+import { MetaAdsCard } from './MetaAds';
 import TierSettings from './TierSettings';
 import { ESignSettings } from './Mou';
 import { staffPerms } from './lib/access';
@@ -102,6 +103,7 @@ export default function Backup({ state, staff }: { state: any; staff: any }) {
       </section>
 
       {tiers && <TierSettings state={state} close={() => setTiers(false)} />}
+      <MetaAdsCard state={state} staff={staff} />
       <MetaSheetCard state={state} staff={staff} />
       <FeedsCard state={state} staff={staff} />
       <AlertSettings />

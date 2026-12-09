@@ -218,8 +218,9 @@ export function buildImportLeads(state: any, me: any, job: any) {
 // ---------- Meta lead forms (a Google Sheet that Meta fills) ----------
 export type MetaResult = { added: any[]; budgetFilled: number; detailsFilled: number; changed: boolean };
 /** Apply the Meta sheet's rows to the saved data, exactly as the studio app's importMetaLeads. */
-export function applyMetaRows(state: any, me: any, rows: any[][], opts: { all?: boolean; markOnly?: boolean } = {}): MetaResult {
-  const { headers, idx } = resolveMetaColumns(rows[0], state.metaMapping);
+export function applyMetaRows(state: any, me: any, rows: any[][], opts: { all?: boolean; markOnly?: boolean; ownColumns?: boolean } = {}): MetaResult {
+  // ownColumns: rows straight from Meta (not the sheet), so the sheet's column choices don't apply
+  const { headers, idx } = resolveMetaColumns(rows[0], opts.ownColumns ? null : state.metaMapping);
   const known = new Set(Object.values(idx).filter(i => i >= 0));
   headers.forEach((h, i) => { if (META_IGNORE_COLUMNS.includes(h)) known.add(i); });
   const bCols = budgetColumns(headers, idx, true);

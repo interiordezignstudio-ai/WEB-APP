@@ -8,6 +8,7 @@ import { openMorning } from './Phone';
 import { checkReminders, clearAll, closeLeadPop, dropReminder, leadLine, markLeadsNotified, notifyNewLeads, requestLead, setOpenTarget, snoozeReminder, useAlerts, type Reminder } from './lib/alerts';
 import { LEADS_ARRIVED_EVENT } from './lib/cloud';
 import { POLL_MS, checkLeadSheets } from './lib/leadimport';
+import { checkMetaAds, metaAdsOn } from './lib/metaads';
 import { CALL_TEXT, CLOSED, lastCall, parseDT, phoneDigits } from './lib/leads';
 import { whenLabel } from './lib/home';
 import { saveStudio, toast } from './lib/save';
@@ -25,7 +26,11 @@ export default function Alerts({ state, staff, go }: { state: any; staff: any; g
   useEffect(() => {
     const me = () => { const s = readStudio(); return s ? { s, me: (s.staff || []).find((x: any) => x.email === staff.email) || staff } : null; };
     const rem = (first: boolean) => { try { const c = me(); if (c) checkReminders(c.s, c.me, first); } catch { /* ignore */ } };
-    const sheets = () => { const c = me(); if (c) checkLeadSheets(c.me, (leads, origin) => { const c2 = me(); if (c2) notifyNewLeads(c2.s, c2.me, leads, origin); }, toast).catch(() => {}); };
+    const sheets = () => {
+      const c = me(); if (!c) return;
+      checkLeadSheets(c.me, (leads, origin) => { const c2 = me(); if (c2) notifyNewLeads(c2.s, c2.me, leads, origin); }, toast).catch(() => {});
+      if (metaAdsOn()) checkMetaAds(c.me).then(r => { const c2 = me(); if (r.added.length && c2) notifyNewLeads(c2.s, c2.me, r.added, 'meta'); }).catch(() => {});
+    };
     const t1 = window.setTimeout(() => rem(true), 2500);
     const i1 = window.setInterval(() => rem(false), 30000);
     const t2 = window.setTimeout(sheets, 15000);
