@@ -94,3 +94,63 @@ export function onboardEstimate(estId: string, f: ObForm, me: any): string | nul
   toast(`${name} onboarded · contract ${formatINR(total)}`);
   return cid;
 }
+
+// ---- Ongoing estimates: "Extra work" (on top of the approved estimate) and "Running estimate" ----
+// Each is its own estimate in the BOQ builder (one option, like the final estimate), marked ongoingType: 'extra' | 'running'
+// and linked by clientId. Once the client approves it, its total counts in the client's contract value (clientFinance).
+export const ONGOING_LABEL: Record<string, string> = { extra: 'Extra work', running: 'Running estimate' };
+export const ongoingOf = (state: any, clientId: string) => Object.entries(state.boqs || {})
+  .filter(([, b]: [string, any]) => b && b.ongoingType && b.clientId === clientId && b.versions && b.versions.A)
+  .map(([id, b]: [string, any]) => ({ id, b }))
+  .sort((x, y) => String(x.b.made || '').localeCompare(String(y.b.made || '')));
+export function createOngoing(clientId: string, type: 'extra' | 'running') {
+  let made = '';
+  saveStudio(data => {
+    const c = (data.clients || []).find((x: any) => x.id === clientId); if (!c) return false;
+    if (!data.boqs) data.boqs = {};
+    // start from the estimate the client is on: the approved final, else the approved (or open) option — same rates tier, GST and fees
+    const fin = c.finalBoqId && data.boqs[c.finalBoqId] && data.boqs[c.finalBoqId].versions ? data.boqs[c.finalBoqId] : null;
+    const src = data.boqs[c.id];
+    const srcKey = src && src.approvedVersion && src.versions && src.versions[src.approvedVersion] ? src.approvedVersion : (src ? (src.activeVersion || 'A') : 'A');
+    const from = fin && fin.finalStatus === 'Approved' ? fin.versions.A : (src && src.versions && src.versions[srcKey]) || null;
+    const base: any = from ? JSON.parse(JSON.stringify(from)) : { includeGst: true };
+    // a fixed design / PM fee or a fixed discount belongs to the main estimate — not charged again here
+    if (base.designFeeType === 'fixed') base.designFeeVal = 0;
+    if (base.execFeeType === 'fixed') base.execFeeVal = 0;
+    if (base.discountType === 'fixed') base.discountVal = 0;
+    delete base.specsText; delete base.termsText;
+    const n = Object.values(data.boqs).filter((b: any) => b && b.ongoingType === type && b.clientId === c.id).length + 1;
+    Object.assign(base, {
+      title: type === 'extra' ? `Extra work ${n} — additional items` : `Running estimate${n > 1 ? ' ' + n : ''}`,
+      scopeOfWork: type === 'extra' ? 'Additional work requested during the project, on top of the approved estimate' : `${c.scope || 'Interior'} — items added as the site progresses`,
+      rooms: [{ name: type === 'extra' ? 'Extra work' : 'Living Room', items: [] }],
+    });
+    const blank = () => ({ title: '—', scopeOfWork: '', includeGst: base.includeGst !== false, rooms: [{ name: 'Living Room', items: [] }] });
+    const id = uid('og');
+    const no = String((src && src.estimateNo) || `EST-2026-${String(Object.keys(data.boqs).length + 41).padStart(3, '0')}`).replace(/^[A-Z]+/, type === 'extra' ? 'EXT' : 'RUN') + (n > 1 ? `-${n}` : '');
+    data.boqs[id] = {
+      estimateNo: no, estimateDate: getDateOffset(0), validUntil: getDateOffset(15),
+      clientName: c.name, clientContact: c.phone || '', siteAddress: c.address || '',
+      activeVersion: 'A', approvedVersion: '', isFinal: true, ongoingType: type, clientId: c.id, finalTier: srcKey, fromOption: srcKey, finalStatus: 'Draft', made: new Date().toISOString(),
+      versions: { A: base, B: blank(), C: blank() },
+    };
+    data.activeBoqClientId = id; made = id;
+  });
+  if (!made) return;
+  goRoute('boq');
+  toast(type === 'extra' ? 'Extra work estimate created — add items as the site goes on' : 'Running estimate created — add rooms and items as the site goes on');
+}
+export function openOngoing(id: string) {
+  const ok = saveStudio(d => { const b = (d.boqs || {})[id]; if (!b) return false; d.activeBoqClientId = id; b.activeVersion = 'A'; });
+  if (ok !== false) goRoute('boq');
+}
+export function setOngoingStatus(id: string, st: 'Draft' | 'Shared' | 'Approved') {
+  saveStudio(d => {
+    const b = (d.boqs || {})[id]; if (!b || b.finalStatus === st) return false;
+    b.finalStatus = st;
+    if (st === 'Approved') { b.approvedVersion = 'A'; b.approvedAt = new Date().toISOString(); } else b.approvedVersion = '';
+  });
+}
+export function deleteOngoing(id: string) {
+  saveStudio(d => { if (!(d.boqs || {})[id]) return false; delete d.boqs[id]; if (d.activeBoqClientId === id) d.activeBoqClientId = ''; });
+}

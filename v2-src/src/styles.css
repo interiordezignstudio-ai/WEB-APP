@@ -1622,3 +1622,10 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
 .ma-opt { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; min-height: 32px; }
 .relay-script { font-family: ui-monospace, monospace; font-size: 12px; margin-top: 8px; }
 .relay-upd { margin: 8px 0; }
+.og-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-top: 10px; }
+.og-row.on { border-color: var(--ok, #0F7457); }
+.og-h { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.og-h .tag { align-self: flex-start; }
+.og-h small { color: var(--mut); overflow-wrap: anywhere; }
+.og-v { font-weight: 600; font-size: 17px; }
+.og-card .h-acts { flex-wrap: wrap; }

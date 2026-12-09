@@ -158,7 +158,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
         </details>
         <div className="bq-opts">{(boq.isFinal ? ['A'] : KEYS as unknown as string[]).map(x => { const d = sums[x].grandTotal - sums.A.grandTotal; const app = boq.approvedVersion === x; return (
           <button type="button" key={x} className={'bq-opt' + (k === x ? ' on' : '') + (app ? ' app' : '')} aria-pressed={k === x} onClick={() => k !== x && selectOption(id, x)}>
-            <span className="bq-oh"><span className="tag">{boq.isFinal ? `FINAL ESTIMATE • from Option ${boq.fromOption || 'A'}` : `OPTION ${x} • ${tags[x]}`}</span>{app ? <span className="tag ok">✓ Approved</span> : k === x ? <small>Editing</small> : null}</span>
+            <span className="bq-oh"><span className="tag">{boq.ongoingType === 'extra' ? 'EXTRA WORK • on top of the approved estimate' : boq.ongoingType === 'running' ? 'RUNNING ESTIMATE • add items as the site goes on' : boq.isFinal ? `FINAL ESTIMATE • from Option ${boq.fromOption || 'A'}` : `OPTION ${x} • ${tags[x]}`}</span>{app ? <span className="tag ok">✓ Approved</span> : k === x ? <small>Editing</small> : null}</span>
             <b className="bq-ot">{boq.versions[x].title}</b>
             <span className="bq-ov"><strong>{money ? formatINR(sums[x].grandTotal) : `${sums[x].itemCount} Items`}</strong><small>{boq.versions[x].rooms.length} Rooms • {sums[x].itemCount} Items • {x === 'A' ? 'Base Tier (1.0x)' : d >= 0 ? `+${formatINR(d)} vs Opt A` : `${formatINR(d)} vs Opt A`}</small></span>
           </button>); })}</div>

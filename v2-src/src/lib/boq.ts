@@ -23,10 +23,11 @@ export function estRecords(state: any, staff: any) {
   return [
     ...cl.map((c: any) => ({ id: c.id, label: `${c.name} (${c.scope})` })),
     ...cl.filter((c: any) => c.finalBoqId && boqs[c.finalBoqId]).map((c: any) => ({ id: c.finalBoqId, label: `FINAL — ${c.name}` })),
+    ...cl.flatMap((c: any) => Object.entries(boqs).filter(([, b]: [string, any]) => b && b.ongoingType && b.clientId === c.id).map(([id, b]: [string, any]) => ({ id, label: `${b.ongoingType === 'extra' ? 'EXTRA WORK' : 'RUNNING'} — ${c.name}` }))),
     ...(state.customEstimates || []).map((e: any) => ({ id: e.id, label: `${e.estimateNo || 'EST'} — ${e.clientName || 'Draft Estimate'}` })),
   ];
 }
-export const recordLabel = (state: any, r: any) => { const b = (state.boqs || {})[r.id]; return b && b.clientName ? `${b.isFinal ? '★ FINAL · ' : ''}${b.estimateNo || 'EST'} • ${b.clientName}` : r.label; };
+export const recordLabel = (state: any, r: any) => { const b = (state.boqs || {})[r.id]; return b && b.clientName ? `${b.ongoingType === 'extra' ? '＋ EXTRA · ' : b.ongoingType === 'running' ? '↻ RUNNING · ' : b.isFinal ? '★ FINAL · ' : ''}${b.estimateNo || 'EST'} • ${b.clientName}` : r.label; };
 const blankVer = (state: any, k: string, client: any) => ({ title: tierCfg(state, k).title, scopeOfWork: client ? `${client.scope} — ${tierCfg(state, k).scope}` : tierCfg(state, k).scope, includeGst: true, rooms: [{ name: 'Living Room', items: [] as any[] }] });
 const nextEstNo = (data: any) => `EST-2026-${String(Object.keys(data.boqs || {}).length + 41).padStart(3, '0')}`;
 /** The studio app's ensureBoqForClient: creates the estimate (or upgrades a very old one) inside `data`. */

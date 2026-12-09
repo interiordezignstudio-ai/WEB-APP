@@ -60,12 +60,21 @@ export function clientFinance(state: any, c: any) {
   const billed = invoices.filter((i: any) => i.status === 'Sent' || i.status === 'Paid').reduce((s: number, i: any) => s + gross(i), 0);
   const received = (state.money || []).filter((m: any) => m.dir === 'in' && m.clientId === c.id).reduce((s: number, m: any) => s + (Number(m.amount) || 0), 0);
   const spent = (state.money || []).filter((m: any) => m.dir === 'out' && m.clientId === c.id).reduce((s: number, m: any) => s + (Number(m.amount) || 0), 0);
-  let f = { boq, isApproved, verTitle: ver ? ver.title : '', contract: isApproved && sum ? sum.grandTotal : 0, estimateValue: sum ? sum.grandTotal : 0, estDesignFee: sum ? sum.designFee : 0, estPmFee: sum ? sum.execFee : 0, feeGstMult: sum && ver && ver.includeGst && sum.gstBasis !== 'material' ? 1.18 : 1, invoices, billed, received, spent, due: Math.max(0, billed - received), toBill: 0 };
+  let f = { boq, isApproved, verTitle: ver ? ver.title : '', contract: isApproved && sum ? sum.grandTotal : 0, estimateValue: sum ? sum.grandTotal : 0, estDesignFee: sum ? sum.designFee : 0, estPmFee: sum ? sum.execFee : 0, feeGstMult: sum && ver && ver.includeGst && sum.gstBasis !== 'material' ? 1.18 : 1, invoices, billed, received, spent, due: Math.max(0, billed - received), toBill: 0, baseContract: 0, extras: 0 };
   f.toBill = Math.max(0, f.contract - billed);
   const fb = c.finalBoqId && (state.boqs || {})[c.finalBoqId];
   if (fb && fb.isFinal && fb.finalStatus === 'Approved' && fb.versions && fb.versions.A) {
     const s = versionSummary(fb.versions.A);
     f = { ...f, isApproved: true, verTitle: 'Final estimate', contract: s.grandTotal, estimateValue: s.grandTotal, estDesignFee: s.designFee, estPmFee: s.execFee, feeGstMult: fb.versions.A.includeGst && s.gstBasis !== 'material' ? 1.18 : 1, toBill: Math.max(0, s.grandTotal - billed) };
+  }
+  // ongoing estimates the client approved (Extra work / Running estimate) add to the contract value
+  f.baseContract = f.contract;
+  const ogs = Object.values(state.boqs || {}).filter((b: any) => b && b.ongoingType && b.clientId === c.id && b.finalStatus === 'Approved' && b.versions && b.versions.A) as any[];
+  f.extras = Math.round(ogs.reduce((t, b) => t + versionSummary(b.versions.A).grandTotal, 0));
+  if (f.extras) {
+    if (f.isApproved) { f.contract += f.extras; f.verTitle = `${f.verTitle} + extra work`; }
+    else { f.isApproved = true; f.contract = f.extras; f.verTitle = ogs.some(b => b.ongoingType === 'running') ? 'Running estimate' : 'Extra work'; }
+    f.toBill = Math.max(0, f.contract - billed);
   }
   return f;
 }
