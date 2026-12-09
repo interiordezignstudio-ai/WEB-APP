@@ -30,11 +30,15 @@ let newLeadHint = false;
 export function openNewLeadHint() { newLeadHint = true; }
 function takeNewLeadHint() { const h = newLeadHint; newLeadHint = false; return h; }
 
+// the source / uploaded-list filter is kept while the app is open (switching tabs), and starts at "All sources" on reload
+let srcMemo = 'ALL';
+
 export default function Leads({ state, staff, go }: { state: any; staff: any; go: (id: string) => void }) {
   const perms = staffPerms(state, staff);
   const [q, setQ] = useState('');
   const [stage, setStage] = useState('ALL');
-  const [src, setSrc] = useState<string>(() => String(state.leadSourceFilter || 'ALL'));
+  const [src, setSrcRaw] = useState<string>(srcMemo);
+  const setSrc = (v: string) => { srcMemo = v; setSrcRaw(v); };
   const [mine, setMine] = useState(false);
   const [sort, setSort] = useState<'new' | 'due'>(state.leadSort === 'due' ? 'due' : 'new');
   const [view, setView] = useState<'todo' | 'called' | 'all'>(['todo', 'called', 'all'].includes(state.leadCallView) ? state.leadCallView : 'todo');
