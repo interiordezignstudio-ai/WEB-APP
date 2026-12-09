@@ -58,7 +58,7 @@ export function MetaAdsCard({ state, staff }: { state: any; staff: any }) {
         <li>In <b>App settings → Basic</b>, add <code>{SITE}</code> to <b>App domains</b> and save. Copy the <b>App ID</b> and paste it below.</li>
       </ol>
       <div className="ls-link">
-        <input className="inp" inputMode="numeric" aria-label="Meta App ID" placeholder="Meta App ID, e.g. 1234567890123456" value={appId} onChange={e => setAppId(e.target.value.replace(/\D/g, ''))} />
+        <input className="inp" inputMode="numeric" aria-label="Meta App ID" placeholder="Meta App ID, e.g. 1234567890123456" value={appId} onChange={e => { const v = e.target.value; if (/script\.google|https?:/i.test(v)) { toast('That’s a web address — paste only the Meta App ID (numbers only, from developers.facebook.com → your app → App settings → Basic)'); setAppId(''); return; } setAppId(v.replace(/\D/g, '')); }} />
         <button type="button" className="btn pri" disabled={appId.length < 8} onClick={() => { setMetaAdsCfg({ appId }); toast('App ID saved — now connect your Facebook Page'); }}>Save App ID</button>
       </div>
     </>
