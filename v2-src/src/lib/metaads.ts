@@ -15,7 +15,7 @@ const SCOPES = 'pages_show_list,pages_read_engagement,pages_manage_ads,leads_ret
 const DAY = 86400000;
 const KEEP_DAYS = 90; // Meta keeps lead-form answers for 90 days
 
-export type MetaAdsCfg = { appId?: string; pageId?: string; pageName?: string; lastAt?: number; helper?: boolean };
+export type MetaAdsCfg = { appId?: string; pageId?: string; pageName?: string; lastAt?: number; helper?: boolean; configId?: string };
 export type MetaPage = { id: string; name: string; access_token: string };
 export const metaAdsCfg = (): MetaAdsCfg => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { return {}; } };
 export function setMetaAdsCfg(patch: MetaAdsCfg | null) {
@@ -64,7 +64,9 @@ let needLogin = false; // Facebook would not give the key back without the sign-
 export async function metaLogin(appId: string): Promise<MetaPage[]> { return (await metaLoginFull(appId)).pages; }
 export async function metaLoginFull(appId: string): Promise<{ pages: MetaPage[]; userToken: string }> {
   const FB = await loadSdk(appId);
-  const resp: any = await new Promise(resolve => FB.login(resolve, { scope: SCOPES, return_scopes: true }));
+  // Business-type Meta apps sign in with a "Facebook Login for Business" configuration (its ID); others with a list of permissions
+  const configId = metaAdsCfg().configId;
+  const resp: any = await new Promise(resolve => FB.login(resolve, configId ? { config_id: configId } : { scope: SCOPES, return_scopes: true }));
   const tok = resp && resp.authResponse && resp.authResponse.accessToken;
   if (!tok) throw new Error('Facebook sign-in was cancelled');
   const pages = await pagesOf(tok);

@@ -67,6 +67,8 @@ export function MetaAdsCard({ state, staff }: { state: any; staff: any }) {
   else if (!c.pageId) body = (
     <>
       <p className="mut">App ID {c.appId} saved. Sign in with the Facebook account that manages the studio’s Page and allow access to its leads.</p>
+      <label className="fl"><small>Login configuration ID (Facebook Login for Business → Configurations)</small>
+        <input className="inp full" inputMode="numeric" aria-label="Login configuration ID" placeholder="e.g. 1234567890123456" value={c.configId || ''} onChange={e => setMetaAdsCfg({ configId: e.target.value.replace(/\D/g, '') })} /></label>
       {helper ? <>
         <p className="mut sm"><b>24/7:</b> your helper is set up, so it can collect leads even when every device is closed. Paste the <b>App Secret</b> (Meta app → App settings → Basic → App secret → Show). It goes once to your helper on your Google account and is not kept in the app.</p>
         <input className="inp full" type="password" autoComplete="off" aria-label="Meta App Secret" placeholder="App Secret (for 24/7 — leave empty to use this device only)" value={secret} onChange={e => setSecret(e.target.value.trim())} />
