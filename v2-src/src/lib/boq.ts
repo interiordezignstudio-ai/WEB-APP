@@ -216,6 +216,21 @@ export function clearAllRooms(state: any, id: string) { const u = snapRooms(id, 
 const ROOM_NAMES = ['Living Room', 'Master Bedroom', 'Modular Kitchen', 'Kids Bedroom', 'Guest Bedroom', 'Dining & Foyer'];
 export function addRoom(id: string) { let nm = ''; boqChange(id, ({ v }) => { nm = ROOM_NAMES[v.rooms.length % ROOM_NAMES.length] || `Room ${v.rooms.length + 1}`; v.rooms.push({ name: nm, items: [] }); }); toast(`Added "${nm}" across Options A, B & C`); }
 export function deleteRoom(state: any, id: string, r: number) { const u = snapRooms(id, 'Room restored')(state); let nm = ''; boqChange(id, ({ v }) => { const x = v.rooms.splice(r, 1)[0]; if (!x) return false; nm = x.name; }); if (nm) toast(`Deleted "${nm}" across Options A, B & C`, u); }
+/** Copy a room with all its items, right below it, in Options A, B & C (each option keeps its own rates). */
+export function duplicateRoom(id: string, r: number) {
+  let nm = ''; const ids: Record<string, string> = {};
+  boqChange(id, ({ boq, v }) => {
+    const src = v.rooms[r]; if (!src) return false;
+    const taken = new Set(v.rooms.map((x: any) => x.name)); let n = 2; nm = `${src.name} (copy)`; while (taken.has(nm)) nm = `${src.name} (copy ${n++})`;
+    KEYS.forEach(k => {
+      const ver = boq.versions[k]; const room = ver && ver.rooms && ver.rooms[r]; if (!room) return;
+      const copy = JSON.parse(JSON.stringify(room)); copy.name = nm;
+      copy.items = (copy.items || []).map((it: any, i: number) => { const key = it.id || 'i' + i; ids[key] = ids[key] || uid('bi'); return { ...it, id: ids[key] }; });
+      ver.rooms.splice(r + 1, 0, copy);
+    });
+  }, false);
+  if (nm) toast(`Added "${nm}" across Options A, B & C — rename it if you like`);
+}
 export function moveRoom(id: string, r: number, dir: number) {
   let msg = '';
   boqChange(id, ({ v }) => {

@@ -13,7 +13,7 @@ import EstOnboard from './EstOnboard';
 import EstRef, { type RefPick, defaultRef } from './EstRef';
 import { comparisonSpec, estimateSpec } from './lib/estdoc';
 import {
-  BOQ_UNITS, CATALOG_CATEGORIES, KEYS, SCOPE_TAGS, addCatalogItem, addInline, addRoom, addScopeTag, addSection, approve, blankInline, boqSeg, boqView, catInSeg, catSeg,
+  BOQ_UNITS, CATALOG_CATEGORIES, KEYS, SCOPE_TAGS, addCatalogItem, addInline, addRoom, addScopeTag, duplicateRoom, addSection, approve, blankInline, boqSeg, boqView, catInSeg, catSeg,
   clearAllRooms, combinedFeeLabel, deleteEstimate, deleteItem, deleteRoom, deleteSection, duplicateEstimate, feesCombinedOn, grpLayout, itemMatLab, lineAmt, moveItem, moveRoom,
   moveSection, newEstimate, recordLabel, renameRoom, renameSection, roomAmt, saveRevision, sectionHere, selectEstimate, selectOption, setFee, setItemNum, setItemText, setItemUnit,
   setMeta, setRoomGroup, setSegment, setVerFlag, setVerMeta, summary, syncFromActive, tierCfg, tierRate, tierSpecs, toggleLabour, toggleRateMode, toggleRateSync, type Inline,
@@ -85,6 +85,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
           {split && <span className="tag">Mat: {formatINR(mat)} • Lab: {formatINR(lab)}</span>}
           {money && <b className="bq-rt">Room Total: {formatINR(roomAmt(room))}</b>}
           <button type="button" className="btn sm" onClick={() => { setPick(r); setPickQ(''); }}>+ Catalog Item</button>
+          {canEdit && <button type="button" className="btn sm" title="Make a copy of this room with all its items" onClick={() => duplicateRoom(id, r)}>⧉ Duplicate</button>}
           <button type="button" className="btn sm danger" aria-label={`Delete ${room.name}`} onClick={() => deleteRoom(state, id, r)}>✕</button>
         </span>
       </div>
