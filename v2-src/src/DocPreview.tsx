@@ -41,7 +41,6 @@ export default function DocPreview({ state, spec, close }: { state: any; spec: S
   return (
     <Dialog title={title} onClose={close} wide>
       <div className="doc-acts">
-        <button type="button" className="btn sm doc-back" onClick={close} aria-label="Back">← Back</button>
         <button type="button" className="btn sm pri" onClick={pdf} aria-busy={busy}>{busy ? 'Making PDF…' : 'Download PDF'}</button>
         <button type="button" className="btn sm" onClick={print} disabled={!html}>Print</button>
         <button type="button" className="btn sm" onClick={htmlCopy} disabled={!html}>HTML copy</button>
