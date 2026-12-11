@@ -78,7 +78,13 @@ export async function specHtml(state: any, spec: Spec) {
       <div><div style="font-size:10.5px; font-weight:700; text-transform:uppercase; color:#57534E;">${esc(i.leftLabel)}</div><div style="font-size:15px; font-weight:700; margin-top:2px;">${esc(i.leftName)}</div><div style="color:#57534E;">${esc(i.leftSub)}</div></div>
       <div style="border-left:1px solid #E7E5E4; padding-left:12px;"><div style="font-size:10.5px; font-weight:700; text-transform:uppercase; color:#A44A22;">${esc(i.rightLabel)}</div>${(i.rightLines || []).map((l, k) => `<div style="${k === 0 ? 'font-weight:700; margin-top:2px;' : ''}">${esc(l)}</div>`).join('')}</div>
       ${(i.rows || []).map(([l, t]) => `<div style="grid-column:1 / -1; border-top:1px solid #E7E5E4; padding-top:8px;"><div style="font-size:10.5px; font-weight:700; text-transform:uppercase; color:#57534E;">${esc(l)}</div><div style="margin-top:2px; line-height:1.45;">${esc(t)}</div></div>`).join('')}</div>`);
-  spec.blocks.forEach((bl: any) => {
+  let roomOpen = false; // a room (heading(s) + its table) is printed as one block that does not split across pages
+  spec.blocks.forEach((bl: any, bi: number) => {
+    const prev: any = bi ? spec.blocks[bi - 1] : null;
+    if (bl.type === 'heading' && (!prev || prev.type !== 'heading')) {
+      let k = bi; while (k < spec.blocks.length && spec.blocks[k].type === 'heading') k++;
+      if (spec.blocks[k] && spec.blocks[k].type === 'table') { parts.push('<div class="doc-room" style="break-inside:avoid; page-break-inside:avoid;">'); roomOpen = true; }
+    }
     if (bl.type === 'heading') parts.push(bl.band
       ? `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:22px; padding:8px 12px; border-radius:6px; background:#A44A22; color:#FFF;"><strong style="font-size:14px; letter-spacing:.04em; text-transform:uppercase;">${esc(bl.text)}</strong>${bl.right ? `<strong style="font-size:12.5px;">${esc(bl.right)}</strong>` : ''}</div>`
       : bl.right ? `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin:16px 0 -8px;"><h4 style="font-size:14px; color:#1C1917; margin:0;">${esc(bl.text)}</h4><span style="font-size:12px; font-weight:700; color:#57534E;">${esc(bl.right)}</span></div>`
@@ -104,6 +110,7 @@ export async function specHtml(state: any, spec: Spec) {
         if (c.type === 'check') return `<td style="font-size:16px; text-align:center;">${v ? '☑' : '☐'}</td>`;
         return `<td class="${c.align === 'right' ? 'right' : ''}"${r.bold ? ' style="font-weight:700;"' : ''}>${cellHtml(v)}</td>`;
       }).join('')}</tr>`).join('')}</tbody></table>`);
+    if (bl.type === 'table' && roomOpen) { parts.push('</div>'); roomOpen = false; }
     if (bl.type === 'totals') parts.push(`<table style="margin-top:0;"><tbody>${bl.rows.map(([l, v, o = {}]: any) => `<tr style="${o.fill ? `background:${o.fill};` : ''}"><td class="right" style="${o.bold ? 'font-weight:700;' : ''}">${esc(l)}</td><td class="right" style="width:22%; font-weight:700;${o.color ? `color:${o.color};` : ''}">${esc(v)}</td></tr>`).join('')}</tbody></table>`);
     if (bl.type === 'gantt') parts.push(ganttHtml(bl));
     if (bl.type === 'bank' && bl.rows.length) parts.push(`<div style="margin-top:16px; border:1px solid #E7E5E4; background:#FAF9F6; border-radius:8px; padding:10px 14px; page-break-inside:avoid; font-size:12px;">
@@ -117,7 +124,7 @@ export async function specHtml(state: any, spec: Spec) {
   if (spec.signatures) parts.push(`<div style="display:flex; justify-content:space-between; gap:20px; margin-top:42px; font-size:12px; color:#57534E;"><div style="border-top:1px solid #A8A29E; padding-top:6px; min-width:180px;">${esc(spec.signatures[0])}</div><div style="border-top:1px solid #A8A29E; padding-top:6px; min-width:180px; text-align:right;">${esc(spec.signatures[1])}</div></div>`);
   return parts.join('');
 }
-export const DOC_CSS = 'table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px;}th,td{border:1px solid #D6D3D1;padding:8px 10px;text-align:left;vertical-align:top;}th{background:#F5F5F4;}.right{text-align:right;}';
+export const DOC_CSS = '*{-webkit-print-color-adjust:exact;print-color-adjust:exact;}thead{display:table-header-group;}tr{break-inside:avoid;page-break-inside:avoid;}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px;}th,td{border:1px solid #D6D3D1;padding:8px 10px;text-align:left;vertical-align:top;}th{background:#F5F5F4;}.right{text-align:right;}';
 export const fullHtml = (title: string, inner: string) => `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(title)}</title><style>@page{size:A4;margin:14mm;}body{font-family:Arial,sans-serif;color:#1C1917;padding:24px;max-width:850px;margin:auto;}${DOC_CSS}</style></head><body>${inner}</body></html>`;
 
 /** A drawing (SVG text) as a PNG data URL, for the PDF. */
@@ -190,7 +197,36 @@ export async function specPdf(state: any, spec: Spec): Promise<Blob | null> {
     y += 26 + exH;
   }
   const secHead = (t: string, note?: string) => { ensure(22); y += 6; text(String(t).toUpperCase(), X, y, { bold: true, size: 9.2, color: '#A44A22' }); if (note) { doc.setFont('helvetica', 'bold'); doc.setFontSize(9.2); text(`— ${note}`, X + doc.getTextWidth(pdfTxt(String(t).toUpperCase())) + 2.5, y + 0.4, { bold: true, size: 7.8, color: '#57534E' }); } y += 4.6; doc.setFillColor(164, 74, 34); doc.rect(X, y, CW, 0.6, 'F'); y += 3.5; };
+  // height of one table row (same measuring as the drawing below)
+  const tableRowH = (bl: any, r: any) => {
+    if (r.group) return 7.5;
+    const lines = bl.cols.map((c: any, i: number) => {
+      const v = r.cells[i];
+      if (c.type === 'img' || c.type === 'check') return [];
+      if (v && typeof v === 'object') return [...wrap(v.main || '', c.w - 4, 8.4, true), ...String(v.sub || '').split('\n').filter(Boolean).flatMap(par => wrap(par, c.w - 4, 7.6))];
+      return String(v == null ? '' : v).split('\n').flatMap(par => wrap(par, c.w - 4, 8.1));
+    });
+    let h = Math.max(1, ...lines.map((l: any[]) => l.length)) * 3.7 + 3.6;
+    if (bl.cols.some((c: any) => c.type === 'img')) h = Math.max(h, (bl.imgH || 20) + 3);
+    return h;
+  };
+  const headH = (bl: any) => (bl.band ? 14 : bl.right ? 6.5 : 8.5);
+  // A room = its heading(s) + the table under them. If it does not fit in the space left on this page, start it on a
+  // new page. A room taller than a whole page carries on where it is, as long as its heading and first rows fit.
+  const keepRoomTogether = (bi: number) => {
+    let k = bi, need = 0;
+    while (k < spec.blocks.length && spec.blocks[k].type === 'heading') { need += headH(spec.blocks[k]); k++; }
+    const t: any = spec.blocks[k];
+    if (!t || t.type !== 'table') return;
+    const rows = t.rows.map((r: any) => tableRowH(t, r) + 0.2);
+    const whole = need + 8 + rows.reduce((a: number, b: number) => a + b, 0) + 3;
+    const first = need + 8 + rows.slice(0, 3).reduce((a: number, b: number) => a + b, 0);
+    const page = bottom - M;
+    if (y + whole <= bottom) return;            // fits where it is
+    if ((whole <= page || y + first > bottom) && y > M + 1) { doc.addPage(); y = M; }
+  };
   spec.blocks.forEach((bl: any, bi: number) => {
+    if (bl.type === 'heading' && (bi === 0 || spec.blocks[bi - 1].type !== 'heading')) keepRoomTogether(bi);
     if (bl.type === 'heading' && bl.band) { ensure(26); y += 4; doc.setFillColor(164, 74, 34); doc.roundedRect(X, y, CW, 8.5, 1.5, 1.5, 'F'); text(String(bl.text).toUpperCase(), X + 3, y + 2.4, { bold: true, size: 9.4, color: '#FFFFFF' }); if (bl.right) text(bl.right, X + CW - 3, y + 2.6, { bold: true, size: 8.6, color: '#FFFFFF', align: 'right' }); y += 10; }
     else if (bl.type === 'heading' && bl.right) { ensure(24); y += 3; text(bl.text, X, y, { bold: true, size: 10 }); text(bl.right, X + CW, y + 0.4, { bold: true, size: 8.4, color: '#57534E', align: 'right' }); y += 3.5; }
     else if (bl.type === 'heading') { ensure(14); y += 2; text(bl.text, X, y, { bold: true, size: 10.5, color: '#A44A22' }); y += 6.5; }
