@@ -19,6 +19,7 @@ import {
   setMeta, setRoomGroup, setSegment, setVerFlag, setVerMeta, summary, syncFromActive, tierCfg, tierRate, tierSpecs, toggleLabour, toggleRateMode, toggleRateSync, type Inline,
 } from './lib/boq';
 import { tierPct } from './lib/catalog';
+import { ONGOING_LABEL, ongoingOf } from './lib/estflow';
 
 export function Area({ value, onValue, ...rest }: { value: string; onValue: (v: string) => void } & Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'>) {
   const [v, setV] = useState<string | null>(null);
@@ -45,6 +46,14 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
       <section className="card empty"><h3>No estimates yet</h3><p>Start a 3-option estimate (A, B &amp; C).</p>{canEdit && <button type="button" className="btn pri" onClick={() => newEstimate(state)}>New estimate</button>}</section></div>
   );
   const k = boq.activeVersion; const v = boq.versions[k]; const sm = summary(v);
+  // a client's running / extra-work estimates sit next to Options A, B & C (and the other way round), not as separate picks
+  const cid: string = boq.ongoingType ? (boq.clientId || '') : ((state.clients || []).some((c: any) => c.id === id) ? id : '');
+  const ogs = cid ? ongoingOf(state, cid) : [];
+  // the client's estimate is shown as one card: the approved option, else the option last worked on
+  const mainB: any = boq.ongoingType && cid ? (state.boqs || {})[cid] : null;
+  const isOg = (r: any) => Boolean(((state.boqs || {})[r.id] || {}).ongoingType);
+  const pickRecs = records.some(r => !isOg(r)) ? records.filter(r => !isOg(r)) : records;
+  const pickVal = pickRecs.some(r => r.id === id) ? id : pickRecs.some(r => r.id === cid) ? cid : id;
   const sums: any = { A: summary(boq.versions.A), B: summary(boq.versions.B), C: summary(boq.versions.C) };
   const seg = boqSeg(boq); const cat = catalog(state);
   const fc = feesCombinedOn(v);
@@ -135,8 +144,8 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
       <section className="card bq-top">
         <div className="bq-acts">
           <input className="inp" type="search" aria-label="Search estimates" placeholder="Search by client name or EST no..." value={search} onChange={e => setSearch(e.target.value)} />
-          <select className="inp bq-pick" aria-label="Choose estimate" value={id} onChange={e => selectEstimate(e.target.value)}>
-            {search && !matched.length ? <option value={id}>No match for "{search}" (0)</option> : records.map((r, i) => <option key={r.id} value={r.id}>{(i === 0 && search ? `(${matched.length} found) ` : '') + recordLabel(state, r)}</option>)}
+          <select className="inp bq-pick" aria-label="Choose estimate" value={pickVal} onChange={e => selectEstimate(e.target.value)}>
+            {search && !matched.length ? <option value={id}>No match for "{search}" (0)</option> : pickRecs.map((r, i) => <option key={r.id} value={r.id}>{(i === 0 && search ? `(${matched.length} found) ` : '') + recordLabel(state, r)}</option>)}
           </select>
           <select className="inp" aria-label="Residential or commercial rates" value={seg} disabled={!canEdit} onChange={e => setSegment(state, id, e.target.value)}><option value="residential">🏠 Residential rates</option><option value="commercial">🏢 Commercial rates</option></select>
         </div>
@@ -161,12 +170,15 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
           <summary><span><b>{boq.clientName || 'Add client & estimate details'}</b><small className="mut"> {metaBits}</small></span>{boq.approvedVersion && boq.versions[boq.approvedVersion] && <span className="tag ok">✓ Approved: Option {boq.approvedVersion}</span>}<span className="mut sm">Edit details</span></summary>
           <div className="bq-meta">{meta('estimateNo', 'Estimate / Quote No *', 'text', 'EST-2026-041')}{meta('estimateDate', 'Estimate Date *', 'date')}{meta('validUntil', 'Valid Until Date', 'date')}{meta('clientName', 'Client Name *', 'text', 'e.g., Rajesh & Madhuri Chitale')}{meta('clientContact', 'Client Phone / Email', 'text', '9823077412')}{meta('siteAddress', 'Project / Site Address *', 'text', 'Flat, Society, Area, Pune')}</div>
         </details>
-        <div className="bq-opts">{(boq.isFinal ? ['A'] : KEYS as unknown as string[]).map(x => { const d = sums[x].grandTotal - sums.A.grandTotal; const app = boq.approvedVersion === x; return (
+        <div className="bq-opts">{mainB && [mainB.approvedVersion && mainB.versions && mainB.versions[mainB.approvedVersion] ? mainB.approvedVersion : (mainB.activeVersion || 'A')].map(x => mainB.versions && mainB.versions[x] && <LinkCard key={'m' + x} tag={`OPTION ${x} • ${tags[x]}`} ok={mainB.approvedVersion === x} title={mainB.versions[x].title} v={mainB.versions[x]} money={money} go={() => { selectOption(cid, x); selectEstimate(cid); }} />)}
+          {boq.ongoingType && ogs.filter(o => o.id !== id && ogs.findIndex(z => z.id === id) > ogs.indexOf(o)).map(o => <OgCard key={o.id} o={o} money={money} />)}
+          {(boq.isFinal ? ['A'] : KEYS as unknown as string[]).map(x => { const d = sums[x].grandTotal - sums.A.grandTotal; const app = boq.approvedVersion === x; return (
           <button type="button" key={x} className={'bq-opt' + (k === x ? ' on' : '') + (app ? ' app' : '')} aria-pressed={k === x} onClick={() => k !== x && selectOption(id, x)}>
             <span className="bq-oh"><span className="tag">{boq.ongoingType === 'extra' ? 'EXTRA WORK • on top of the approved estimate' : boq.ongoingType === 'running' ? 'RUNNING ESTIMATE • add items as the site goes on' : boq.isFinal ? `FINAL ESTIMATE • from Option ${boq.fromOption || 'A'}` : `OPTION ${x} • ${tags[x]}`}</span>{app ? <span className="tag ok">✓ Approved</span> : k === x ? <small>Editing</small> : null}</span>
             <b className="bq-ot">{boq.versions[x].title}</b>
             <span className="bq-ov"><strong>{money ? formatINR(sums[x].grandTotal) : `${sums[x].itemCount} Items`}</strong><small>{boq.versions[x].rooms.length} Rooms • {sums[x].itemCount} Items • {x === 'A' ? 'Base Tier (1.0x)' : d >= 0 ? `+${formatINR(d)} vs Opt A` : `${formatINR(d)} vs Opt A`}</small></span>
-          </button>); })}</div>
+          </button>); })}
+          {ogs.filter(o => o.id !== id && (!boq.ongoingType || ogs.findIndex(z => z.id === id) < ogs.indexOf(o))).map(o => <OgCard key={o.id} o={o} money={money} />)}</div>
         <div className="bq-tools">
           {money && <button type="button" className={'btn sm' + (state.boqSeparateRates ? ' pri' : '')} onClick={() => toggleRateMode(state)}>{state.boqSeparateRates ? '⇄ Combined Rate' : '⇄ Mat + Lab Rates'}</button>}
           <span className="tag">{sm.itemCount} Line Item{sm.itemCount === 1 ? '' : 's'}</span>
@@ -233,4 +245,21 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
       </Dialog>}
     </div>
   );
+}
+
+/** A card that switches to another estimate of the same client (an option of the main estimate). */
+function LinkCard({ tag, ok, title, v, money, go }: { tag: string; ok?: boolean; title: string; v: any; money: boolean; go: () => void }) {
+  const sm = summary(v);
+  return (
+    <button type="button" className="bq-opt bq-link" onClick={go} title="Open">
+      <span className="bq-oh"><span className="tag">{tag}</span>{ok ? <span className="tag ok">✓ Approved</span> : <small>Open →</small>}</span>
+      <b className="bq-ot">{title}</b>
+      <span className="bq-ov"><strong>{money ? formatINR(sm.grandTotal) : `${sm.itemCount} Items`}</strong><small>{(v.rooms || []).length} Rooms • {sm.itemCount} Items</small></span>
+    </button>
+  );
+}
+/** The client's running estimate / extra work, shown next to Options A, B & C. */
+function OgCard({ o, money }: { o: { id: string; b: any }; money: boolean }) {
+  const b = o.b; const st = b.finalStatus || 'Draft';
+  return <LinkCard tag={`${b.ongoingType === 'running' ? '↻ ' : '＋ '}${(ONGOING_LABEL[b.ongoingType] || 'Estimate').toUpperCase()} • ${b.estimateNo || ''}${st === 'Approved' ? '' : ' • ' + st}`} ok={st === 'Approved'} title={b.versions.A.title} v={b.versions.A} money={money} go={() => selectEstimate(o.id)} />;
 }

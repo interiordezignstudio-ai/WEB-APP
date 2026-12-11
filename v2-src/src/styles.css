@@ -1107,6 +1107,8 @@ button.att-r { cursor: pointer; } button.att-r:hover { background: var(--chip); 
 .bq-opt { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--line); background: var(--surf); min-width: 0; }
 .bq-opt.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc); background: var(--soft); }
 .bq-opt:focus-visible { outline: 2px solid var(--acc); }
+.bq-opt.bq-link { border-style: dashed; }
+.bq-opt.bq-link:hover { border-color: var(--acc); }
 .bq-oh { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
 .bq-oh small { color: var(--acc); font-weight: 600; }
 .bq-ot { font-size: 14px; }
