@@ -6,7 +6,7 @@ import { trashArr } from './selections';
 import { STARTER_CATALOG } from './catalogStarter';
 
 export const CATALOG_CATEGORIES = ['Carpentry & Wardrobes', 'PU & Veneer Finishes', 'Modular Kitchen', 'False Ceiling & POP', 'Electrical & Lighting', 'Civil & Tiling', 'Painting & Wallpapers'];
-export const CAT_UNITS = ['sq ft', 'rft', 'nos', 'trips', 'lump sum'];
+export const CAT_UNITS = ['sq ft', 'cu ft', 'rft', 'nos', 'trips', 'lump sum'];
 export const SEG_RATE_KEYS = ['baseCost', 'materialRate', 'labourRate', 'sellingRate', 'materialRateB', 'labourRateB', 'rateB', 'materialRateC', 'labourRateC', 'rateC'];
 export const SEG_LABEL: Record<string, string> = { residential: 'Residential', commercial: 'Commercial' };
 const TIER_DEFAULT_PCT: Record<string, number> = { A: 0, B: 20, C: 45 };

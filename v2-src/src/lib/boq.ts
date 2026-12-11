@@ -6,7 +6,7 @@ import { getDateOffset } from './tasks';
 import { scoped } from './access';
 import { catalog, catChange, catSeg, catInSeg, tierMult, tierRate, tierSpecs, CATALOG_CATEGORIES } from './catalog';
 
-export const BOQ_UNITS = ['sq ft', 'rft', 'nos', 'trips', 'lump sum'];
+export const BOQ_UNITS = ['sq ft', 'cu ft', 'rft', 'nos', 'trips', 'lump sum'];
 export const KEYS = ['A', 'B', 'C'] as const;
 const TIER_DEFAULTS: Record<string, any> = {
   A: { name: 'Essential', title: 'Option A: Essential Laminate', scope: 'Essential 1mm Matte Laminate & BWP Marine Ply Package' },
