@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Dialog from './ui/Dialog';
 import { toast } from './lib/save';
 import { deliverPdfFile } from './lib/pdf';
-import { fullHtml, specHtml, specPdf, type Spec } from './lib/docspec';
+import { DOC_CSS, fullHtml, specHtml, specPdf, type Spec } from './lib/docspec';
 
 export default function DocPreview({ state, spec, close }: { state: any; spec: Spec; close: () => void }) {
   const [html, setHtml] = useState('');
@@ -17,21 +17,28 @@ export default function DocPreview({ state, spec, close }: { state: any; spec: S
     try { const b = await specPdf(state, spec); if (b) deliverPdfFile(b, base + '.pdf'); else toast('Could not load the PDF maker — check the internet and try again'); }
     finally { setBusy(false); }
   };
-  // print from a hidden frame inside the app — no new window, so on a phone the print screen closes straight back here
+  // Print the app's own page, showing only the document while printing — works on phones and home-screen apps,
+  // and the print screen closes straight back to this preview (no new tab).
   const print = () => {
-    document.getElementById('ids-print-frame')?.remove();
-    const f = document.createElement('iframe');
-    f.id = 'ids-print-frame'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
-    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none;';
-    document.body.appendChild(f);
-    const w = f.contentWindow; const d = w && w.document;
-    if (!w || !d) { f.remove(); toast('Printing is not available here — use Download PDF'); return; }
-    d.open(); d.write(fullHtml(title, html)); d.close();
-    const go = () => { try { w.focus(); w.print(); } catch { toast('Printing is not available here — use Download PDF'); } };
-    // wait for the logo / photos in the document before printing
-    const imgs = Array.from(d.images || []);
-    Promise.all(imgs.map(im => (im.complete ? Promise.resolve() : new Promise(r => { im.onload = im.onerror = () => r(null); setTimeout(() => r(null), 3000); })))).then(() => setTimeout(go, 150));
-    w.addEventListener('afterprint', () => setTimeout(() => f.remove(), 500));
+    if (!html) return;
+    document.getElementById('ids-print-root')?.remove(); document.getElementById('ids-print-style')?.remove();
+    const root = document.createElement('div'); root.id = 'ids-print-root'; root.innerHTML = html;
+    const st = document.createElement('style'); st.id = 'ids-print-style';
+    const scoped = DOC_CSS.replace(/(^|})\s*([^{}]+){/g, (_m, b, sel) => `${b}${sel.split(',').map((x: string) => '#ids-print-root ' + x.trim()).join(',')}{`);
+    st.textContent = `#ids-print-root{display:none;}
+@media print{@page{size:A4;margin:14mm;}
+html,body{height:auto!important;overflow:visible!important;background:#fff!important;}
+body>*:not(#ids-print-root){display:none!important;}
+#ids-print-root{display:block!important;font-family:Arial,sans-serif;color:#1C1917;max-width:850px;margin:0 auto;}
+${scoped}}`;
+    document.head.appendChild(st); document.body.appendChild(root);
+    const prevTitle = document.title; document.title = title;
+    const done = () => { document.title = prevTitle; window.removeEventListener('afterprint', done); setTimeout(() => { root.remove(); st.remove(); }, 300); };
+    window.addEventListener('afterprint', done);
+    const imgs = Array.from(root.querySelectorAll('img'));
+    Promise.all(imgs.map(im => (im.complete ? null : new Promise(r => { im.onload = im.onerror = () => r(null); setTimeout(() => r(null), 3000); })))).then(() => setTimeout(() => {
+      try { window.print(); } catch { done(); toast('Printing is not available here — use Download PDF and print from there'); }
+    }, 100));
   };
   const htmlCopy = () => {
     const url = URL.createObjectURL(new Blob([fullHtml(title, html)], { type: 'text/html' }));
