@@ -18,6 +18,9 @@ import LeadImport from './LeadImport';
 import { AddDiscussion, CallLog, EditEntry } from './LeadCalls';
 import WaSend from './WaSend';
 import { SiteReqEditor, SiteReqSection } from './SiteReq';
+import MeetForm, { MeetFormSection } from './MeetForm';
+import DocPreview from './DocPreview';
+import { mfSend, mfSpec } from './lib/meetform';
 import LeadFiles from './LeadFiles';
 import { convertLead } from './lib/onboard';
 import { openClientHint } from './lib/clients';
@@ -30,21 +33,28 @@ let newLeadHint = false;
 export function openNewLeadHint() { newLeadHint = true; }
 function takeNewLeadHint() { const h = newLeadHint; newLeadHint = false; return h; }
 
-// the filters are kept while the app is open (switching tabs); every reload starts at
-// All open leads · All sources · Everyone's leads · Newest first
-let srcMemo = 'ALL'; let stageMemo = 'ALL'; let mineMemo = false; let sortMemo: 'new' | 'due' = 'new';
+// The filters are kept while the app is open (switching tabs) and when the browser's Back button brings the
+// page back; a reload (or opening the app fresh) starts at All open leads · All sources · Everyone's leads · Newest first.
+const FILTER_KEY = 'ids_leads_filters';
+const cameBack = (() => { try { const n = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined; return !!n && n.type === 'back_forward'; } catch { return false; } })();
+const savedFilters: any = (() => { if (!cameBack) return {}; try { return JSON.parse(sessionStorage.getItem(FILTER_KEY) || '{}') || {}; } catch { return {}; } })();
+let srcMemo = typeof savedFilters.src === 'string' ? savedFilters.src : 'ALL';
+let stageMemo = typeof savedFilters.stage === 'string' ? savedFilters.stage : 'ALL';
+let mineMemo = savedFilters.mine === true;
+let sortMemo: 'new' | 'due' = savedFilters.sort === 'due' ? 'due' : 'new';
+const keepFilters = () => { try { sessionStorage.setItem(FILTER_KEY, JSON.stringify({ src: srcMemo, stage: stageMemo, mine: mineMemo, sort: sortMemo })); } catch { /* ignore */ } };
 
 export default function Leads({ state, staff, go }: { state: any; staff: any; go: (id: string) => void }) {
   const perms = staffPerms(state, staff);
   const [q, setQ] = useState('');
   const [stage, setStageRaw] = useState(stageMemo);
-  const setStage = (v: string) => { stageMemo = v; setStageRaw(v); };
+  const setStage = (v: string) => { stageMemo = v; keepFilters(); setStageRaw(v); };
   const [src, setSrcRaw] = useState<string>(srcMemo);
-  const setSrc = (v: string) => { srcMemo = v; setSrcRaw(v); };
+  const setSrc = (v: string) => { srcMemo = v; keepFilters(); setSrcRaw(v); };
   const [mine, setMineRaw] = useState(mineMemo);
-  const setMine = (v: boolean) => { mineMemo = v; setMineRaw(v); };
+  const setMine = (v: boolean) => { mineMemo = v; keepFilters(); setMineRaw(v); };
   const [sort, setSortRaw] = useState<'new' | 'due'>(sortMemo);
-  const setSort = (v: 'new' | 'due') => { sortMemo = v; setSortRaw(v); };
+  const setSort = (v: 'new' | 'due') => { sortMemo = v; keepFilters(); setSortRaw(v); };
   const [view, setView] = useState<'todo' | 'called' | 'all'>(['todo', 'called', 'all'].includes(state.leadCallView) ? state.leadCallView : 'todo');
   const [open, setOpen] = useState<string | null>(null);
   const [flow, setFlow] = useState<{ id: string; start: string; meetingId?: string } | null>(null);
@@ -213,6 +223,7 @@ export default function Leads({ state, staff, go }: { state: any; staff: any; go
 
 function LeadDetail({ state, l, perms, staff, team, name, close, startFlow, onCall, onWa, onConvert }: { onConvert: () => void; l: any; perms: any; staff: any; team: any[]; name: (e: string) => string; close: () => void; startFlow: (s: string, meetingId?: string) => void; onCall: () => void; onWa: () => void; state: any }) {
   const [sr, setSr] = useState(false);
+  const [mf, setMf] = useState(false); const [mfDoc, setMfDoc] = useState<any>(null);
   const closed = CLOSED.includes(l.stage); const nx = leadNext(l); const due = nx && nx.at ? whenLabel(nx.at) : null;
   const r = l.requirements || {};
   const upcoming = (l.meetings || []).filter((m: any) => m.status === 'scheduled').sort((a: any, b: any) => String(a.start).localeCompare(String(b.start)));
@@ -283,6 +294,7 @@ function LeadDetail({ state, l, perms, staff, team, name, close, startFlow, onCa
         );
       })}</div>}
       {l.estimate && <div className="ld-sec"><h3>Estimate</h3><p className="pmut0">Sent {l.estimate.sentDate || ''}{perms.canSeeMoney && l.estimate.amount ? ' · ' + formatINR(l.estimate.amount) : ''}{l.estimate.estNo ? ' · ' + l.estimate.estNo : ''} · by {name(l.estimate.by)}</p></div>}
+      <MeetFormSection l={l} open={() => setMf(true)} preview={() => setMfDoc(mfSpec(state, l, staff, name))} send={() => mfSend(state, l, staff, name)} />
       <SiteReqSection state={state} l={l} staff={staff} name={name} edit={() => setSr(true)} />
       <LeadFiles l={l} staff={staff} canEdit={perms.canEditLeads !== false} />
       {(r.scope?.length || r.style || r.decisionMaker || r.notes) ? <div className="ld-sec"><h3>Requirements</h3><p className="pmut0">{[r.scope?.join(', '), r.style && r.style !== 'Not decided' ? r.style : '', r.decisionMaker ? 'Decides: ' + r.decisionMaker : '', r.notes].filter(Boolean).join(' · ')}</p></div> : null}
@@ -301,6 +313,8 @@ function LeadDetail({ state, l, perms, staff, team, name, close, startFlow, onCa
         )) : <p className="none">No calls yet. Use “+ Add call / discussion” to record one, also for earlier dates.</p>}
       </div>
       {sr && <SiteReqEditor l={l} staff={staff} close={() => setSr(false)} />}
+      {mf && <MeetForm state={state} l={l} staff={staff} name={name} close={() => setMf(false)} />}
+      {mfDoc && <DocPreview state={state} spec={mfDoc} close={() => setMfDoc(null)} />}
       {disc && <AddDiscussion l={l} staff={staff} team={team} close={() => setDisc(false)} />}
       {editing && <EditEntry l={l} a={editing} staff={staff} team={team} close={() => setEditAct(null)} />}
     </Dialog>

@@ -17,10 +17,21 @@ export default function DocPreview({ state, spec, close }: { state: any; spec: S
     try { const b = await specPdf(state, spec); if (b) deliverPdfFile(b, base + '.pdf'); else toast('Could not load the PDF maker — check the internet and try again'); }
     finally { setBusy(false); }
   };
+  // print from a hidden frame inside the app — no new window, so on a phone the print screen closes straight back here
   const print = () => {
-    const w = window.open('', '_blank');
-    if (!w) { toast('Allow pop-ups to print'); return; }
-    w.document.write(fullHtml(title, html)); w.document.close(); w.focus(); setTimeout(() => w.print(), 400);
+    document.getElementById('ids-print-frame')?.remove();
+    const f = document.createElement('iframe');
+    f.id = 'ids-print-frame'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none;';
+    document.body.appendChild(f);
+    const w = f.contentWindow; const d = w && w.document;
+    if (!w || !d) { f.remove(); toast('Printing is not available here — use Download PDF'); return; }
+    d.open(); d.write(fullHtml(title, html)); d.close();
+    const go = () => { try { w.focus(); w.print(); } catch { toast('Printing is not available here — use Download PDF'); } };
+    // wait for the logo / photos in the document before printing
+    const imgs = Array.from(d.images || []);
+    Promise.all(imgs.map(im => (im.complete ? Promise.resolve() : new Promise(r => { im.onload = im.onerror = () => r(null); setTimeout(() => r(null), 3000); })))).then(() => setTimeout(go, 150));
+    w.addEventListener('afterprint', () => setTimeout(() => f.remove(), 500));
   };
   const htmlCopy = () => {
     const url = URL.createObjectURL(new Blob([fullHtml(title, html)], { type: 'text/html' }));
@@ -30,6 +41,7 @@ export default function DocPreview({ state, spec, close }: { state: any; spec: S
   return (
     <Dialog title={title} onClose={close} wide>
       <div className="doc-acts">
+        <button type="button" className="btn sm doc-back" onClick={close} aria-label="Back">← Back</button>
         <button type="button" className="btn sm pri" onClick={pdf} aria-busy={busy}>{busy ? 'Making PDF…' : 'Download PDF'}</button>
         <button type="button" className="btn sm" onClick={print} disabled={!html}>Print</button>
         <button type="button" className="btn sm" onClick={htmlCopy} disabled={!html}>HTML copy</button>
