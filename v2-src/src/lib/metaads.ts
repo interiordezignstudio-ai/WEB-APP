@@ -164,7 +164,7 @@ export function disconnectMetaAds() { pageToken = ''; const c = metaAdsCfg(); se
 // Any device that can reach the helper (the admin's computer, or a linked staff phone) brings them into Leads.
 const AFTER_KEY = 'ids_meta_inbox_after'; // this device: the newest batch it has brought in
 export const helperReady = () => Boolean(adminHelper());
-export type HelperMeta = { connected: boolean; pageName?: string; last?: number; error?: string } | null;
+export type HelperMeta = { connected: boolean; pageName?: string; last?: number; error?: string; merge?: boolean } | null;
 let helperMeta: HelperMeta = null; let helperOld = 0;
 export const helperMetaStatus = () => helperMeta;
 /** Connect the Page on the helper: Facebook's short sign-in is swapped there (with the App Secret) for one that doesn't run out. */
@@ -194,7 +194,7 @@ export async function pullHelperInbox(me: any, opts: { manual?: boolean } = {}):
   catch (e: any) { if (/unknown action/i.test(e.message || '')) { helperOld = Date.now(); return { added: [], msg: opts.manual ? 'Your helper is an older copy — paste the new helper script and deploy a new version' : '' }; } throw e; }
   helperOld = 0;
   const was = helperMeta;
-  helperMeta = { connected: Boolean(r.connected), pageName: r.pageName, last: r.last, error: r.error };
+  helperMeta = { connected: Boolean(r.connected), pageName: r.pageName, last: r.last, error: r.error, merge: Boolean(r.merge) }; // merge: the helper adds leads to Leads itself
   if (JSON.stringify(was) !== JSON.stringify(helperMeta)) window.dispatchEvent(new Event('ids-meta-ads'));
   const leads: any[] = r.leads || [];
   if (!leads.length) return { added: [], msg: opts.manual ? 'No new Meta leads' : '' };

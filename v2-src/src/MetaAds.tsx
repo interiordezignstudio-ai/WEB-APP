@@ -37,7 +37,8 @@ export function MetaAdsCard({ state, staff }: { state: any; staff: any }) {
   else if (hm && hm.connected) body = (
     <>
       <div className="ls-row"><div className="rt"><b>Connected 24/7: {hm.pageName}</b>
-        <small>Your helper collects new leads every 5 minutes, even when every device is closed{hm.last ? ` · last collected ${hhmm(hm.last)}` : ''} · {count} Meta lead{count === 1 ? '' : 's'} in the app</small>
+        <small>{hm.merge ? 'Your helper adds new leads to Leads every 5 minutes — every device sees them, even when all the others are closed' : 'Your helper collects new leads every 5 minutes'}{hm.last ? ` · last collected ${hhmm(hm.last)}` : ''} · {count} Meta lead{count === 1 ? '' : 's'} in the app</small>
+        {!hm.merge && <small className="late">Your helper is an older copy: new leads reach Leads only when a device that can open the helper is on. Update it once so leads come in with every device closed — in <b>Staff phones</b> below tap <b>Copy helper script</b>, paste it over the old one in script.google.com, then Deploy → Manage deployments → ✎ → Version: New version → Deploy.</small>}
         {hm.error && <small className="late">Facebook said: {hm.error} — connect again below if this keeps showing.</small>}
       </div></div>
       <div className="bk-acts">
