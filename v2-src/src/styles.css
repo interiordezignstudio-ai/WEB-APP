@@ -1108,6 +1108,8 @@ button.att-r { cursor: pointer; } button.att-r:hover { background: var(--chip); 
 .bq-opt.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc); background: var(--soft); }
 .bq-opt:focus-visible { outline: 2px solid var(--acc); }
 .bq-opt.bq-link { border-style: dashed; }
+.ma-247 { display: grid; gap: 8px; margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.ma-247 .btn { justify-self: start; }
 .bq-opt.bq-link:hover { border-color: var(--acc); }
 .bq-oh { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
 .bq-oh small { color: var(--acc); font-weight: 600; }

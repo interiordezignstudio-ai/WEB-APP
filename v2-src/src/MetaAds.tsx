@@ -64,7 +64,7 @@ export function MetaAdsCard({ state, staff }: { state: any; staff: any }) {
       </div>
     </>
   );
-  else if (login) body = pagePicker();
+  else if (login && !c.pageId) body = pagePicker();
   else if (!c.pageId) body = (
     <>
       <p className="mut">App ID {c.appId} saved. Sign in with the Facebook account that manages the studio’s Page and allow access to its leads.</p>
@@ -88,6 +88,12 @@ export function MetaAdsCard({ state, staff }: { state: any; staff: any }) {
           <small>{count} Meta lead{count === 1 ? '' : 's'} in the app{c.lastAt ? ` · last checked ${hhmm(c.lastAt)}` : ''} · checked every 2 minutes while the app is open on this device</small>
           {relog && <small className="late">Facebook needs you to sign in again on this device before new leads can come in.</small>}
         </div></div>
+        {helper && <div className="ma-247">
+          <p className="mut sm"><b>Only this device brings in leads.</b> Switch to 24/7 so new leads reach every phone even when this device is off. Paste the <b>App Secret</b> (developers.facebook.com → your app → App settings → Basic → App secret → Show), then sign in to Facebook once.</p>
+          <input className="inp full" type="password" autoComplete="off" aria-label="Meta App Secret" placeholder="App Secret" value={secret} onChange={e => setSecret(e.target.value.trim())} />
+          <button type="button" className="btn pri" disabled={busy || secret.length < 10} onClick={signIn}>Switch to 24/7</button>
+        </div>}
+        {login && pagePicker()}
         <div className="bk-acts">
           {relog ? <button type="button" className="btn pri" disabled={busy} onClick={signIn}>Sign in to Facebook</button>
             : <button type="button" className="btn" disabled={busy} onClick={check}>Check now</button>}
