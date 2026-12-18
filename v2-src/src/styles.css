@@ -1116,6 +1116,10 @@ button.att-r { cursor: pointer; } button.att-r:hover { background: var(--chip); 
 .cat-parts td { text-align: right; padding: 8px 6px; border-top: 1px solid var(--line); vertical-align: top; }
 .cat-parts td small { display: block; color: var(--mut); }
 .cat-parts tr.tot td { font-weight: 700; border-top: 2px solid var(--line); }
+.bq-part td { background: var(--soft); border-top: 0; }
+.bq-part .bq-pn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-left: 10px; font-size: 13px; }
+.bq-ps { color: var(--mut); font-size: 13px; white-space: nowrap; }
+.bq-ps small { display: block; font-size: 11px; }
 .ma-247 { display: grid; gap: 8px; margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
 .ma-247 .btn { justify-self: start; }
 .bq-opt.bq-link:hover { border-color: var(--acc); }

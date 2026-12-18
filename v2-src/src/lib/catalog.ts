@@ -96,7 +96,8 @@ export function comboTier(state: any, parts: any[], seg: string, k: string) {
 /** The parts of a combo as an estimate line keeps them, for one option: name, specifications and rate. */
 export function comboLineParts(state: any, c: any, list: any[], seg: string, k: string) {
   const parts = comboParts(list, c && c.parts); if (!parts.length) return undefined;
-  return parts.map(p => { const x = catSeg(p, seg); return { name: p.name, specs: tierSpecs(x, k), rate: tierRate(state, x, k) }; });
+  const tp = (x: any, f: string) => (k !== 'A' && Number(x[f + k]) > 0 ? Number(x[f + k]) : Math.round((Number(x[f]) || 0) * tierMult(state, k)));
+  return parts.map(p => { const x = catSeg(p, seg); return { name: p.name, specs: tierSpecs(x, k), rate: tierRate(state, x, k), unit: x.unit || 'sq ft', mat: x.labourOnly ? 0 : tp(x, 'materialRate'), lab: tp(x, 'labourRate') }; });
 }
 /** Fill a combo's rates and specifications from its parts (the parts' rates as they are now). */
 export function comboFill(state: any, c: any, list: any[]) {

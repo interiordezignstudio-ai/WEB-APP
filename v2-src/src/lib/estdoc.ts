@@ -142,6 +142,12 @@ export function estimateSpec(state: any, id: string, boq: any): Spec {
   // If the line's rate was changed by hand, the parts are shared out in the same proportion so they still add up.
   const partRows = (it: any): any[] => {
     const ps: any[] = Array.isArray(it.parts) ? it.parts.filter((x: any) => x && x.name) : []; if (!ps.length) return [];
+    if (it.partSizes) {
+      // each part has its own size: its own dimensions, quantity, rate and amount
+      const line = (Number(it.qty) || 0) * (Number(it.rate) || 0), tot = ps.reduce((t, x) => t + (Number(x.qty) || 0) * (Number(x.rate) || 0), 0);
+      const f = tot > 0 ? line / tot : 1;
+      return ps.map(x => { const pr = Math.round((Number(x.rate) || 0) * f); return { fill: '#FAFAF9', cells: ['', { main: `↳ ${x.name}`, sub: x.specs || '' }, x.len && x.ht ? `${x.len} × ${x.ht}` : '—', String(x.qty ?? ''), x.unit || '', formatINR(pr), formatINR((Number(x.qty) || 0) * pr)] }; });
+    }
     const rate = Number(it.rate) || 0, sum = ps.reduce((t, x) => t + (Number(x.rate) || 0), 0), qty = Number(it.qty) || 0;
     let left = rate;
     return ps.map((x, n) => {
