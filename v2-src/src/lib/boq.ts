@@ -283,7 +283,10 @@ export function addCatalogItem(id: string, catId: string, r: number) {
     const qty = ci.unit === 'sq ft' && len > 0 && ht > 0 ? Number((len * ht).toFixed(2)) : (Number(ci.defaultQty) || 1);
     const mat = tierPart(data, ci, pk, 'material'), lab = tierPart(data, ci, pk, 'labour');
     const parts = comboLineParts(data, raw, catalog(data), boqSeg(boq), pk);
-    v.rooms[rIdx].items.push({ id: uid('bi'), code: ci.code || '', desc: ci.name, specs: tierSpecs(ci, pk), len, ht, qty, unit: ci.unit, materialRate: ci.labourOnly ? 0 : mat, labourRate: lab, rate: ci.labourOnly && lab > 0 ? lab : tierRate(data, ci, pk), ...(ci.labourOnly ? { labourOnly: true } : {}), ...(parts ? { parts } : {}) });
+    const line: any = { id: uid('bi'), code: ci.code || '', desc: ci.name, specs: tierSpecs(ci, pk), len, ht, qty, unit: ci.unit, materialRate: ci.labourOnly ? 0 : mat, labourRate: lab, rate: ci.labourOnly && lab > 0 ? lab : tierRate(data, ci, pk), ...(ci.labourOnly ? { labourOnly: true } : {}), ...(parts ? { parts } : {}) };
+    // a combo whose parts have their own default sizes: each part starts at its size
+    if (parts && raw.partDims && parts.every((p: any) => raw.partDims[p.cid])) { parts.forEach((p: any) => { const pd = raw.partDims[p.cid]; p.len = Number(pd.len) || 0; p.ht = Number(pd.ht) || 0; p.qty = Number(pd.qty) || 0; }); applyPartSizes(line); }
+    v.rooms[rIdx].items.push(line);
     data.activeBoqClientId = id; name = ci.name;
   });
   if (name) toast(`Added “${name}” → rates & specs synced across Options A, B & C`);

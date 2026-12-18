@@ -49,7 +49,8 @@ export function catChange(fn: (data: any) => void | false): boolean {
 function nextCode(list: any[]) { const nums = list.map(c => Number(String(c.code || '').replace(/\D/g, '')) || 0); return `CAT-${Math.max(100, ...nums) + 1}`; }
 
 export type Rates = Record<string, string>;
-export type CatDraft = { parts: string[]; id: string; code: string; segment: string; category: string; name: string; specs: string; specsB: string; specsC: string; unit: string; labourOnly: boolean; qty: string; len: string; ht: string; active: string; rates: { residential: Rates; commercial: Rates | null } };
+export type PartDim = { len: string; ht: string; qty: string };
+export type CatDraft = { parts: string[]; partDims: Record<string, PartDim>; id: string; code: string; segment: string; category: string; name: string; specs: string; specsB: string; specsC: string; unit: string; labourOnly: boolean; qty: string; len: string; ht: string; active: string; rates: { residential: Rates; commercial: Rates | null } };
 const s0 = (v: any) => (Number(v) ? String(v) : '');
 const ratesOf = (o: any): Rates => ({ baseCost: String(Number(o.baseCost) || 0), materialRate: String(Number(o.materialRate) || 0), labourRate: String(Number(o.labourRate) || 0), sellingRate: String(Number(o.sellingRate) || 0), materialRateB: s0(o.materialRateB), labourRateB: s0(o.labourRateB), rateB: s0(o.rateB), materialRateC: s0(o.materialRateC), labourRateC: s0(o.labourRateC), rateC: s0(o.rateC) });
 /** Rates as numbers, with the same fill-ins the studio app applies. */
@@ -66,6 +67,9 @@ export function catDraft(item: any, viewSeg: string): CatDraft {
   const res = writeRates(readRates(base));
   return {
     parts: item && Array.isArray(item.parts) ? item.parts.slice() : [],
+    partDims: item && Array.isArray(item.parts) ? Object.fromEntries(item.parts.map((pid: string) => { const o = (item.partDims || {})[pid];
+      // combos saved before parts had their own sizes start at the combo's size
+      return [pid, o ? { len: String(o.len || 0), ht: String(o.ht || 0), qty: String(o.qty || 1) } : { len: String(item.defaultLen || 0), ht: String(item.defaultHt || 0), qty: String(item.defaultQty || 1) }]; })) : {},
     id: item ? item.id : '', code: item ? item.code : '', segment: (item && item.segment) || (viewSeg === 'commercial' && !item ? 'commercial' : 'both'),
     category: item ? item.category : CATALOG_CATEGORIES[0], name: item ? item.name : '', specs: item ? item.specs || '' : '', specsB: item ? item.specsB || '' : '', specsC: item ? item.specsC || '' : '',
     unit: item ? item.unit : 'sq ft', labourOnly: Boolean(item && item.labourOnly), qty: String(item ? item.defaultQty || 1 : 1), len: String(item ? item.defaultLen || 0 : 7), ht: String(item ? item.defaultHt || 0 : 7),
@@ -97,7 +101,7 @@ export function comboTier(state: any, parts: any[], seg: string, k: string) {
 export function comboLineParts(state: any, c: any, list: any[], seg: string, k: string) {
   const parts = comboParts(list, c && c.parts); if (!parts.length) return undefined;
   const tp = (x: any, f: string) => (k !== 'A' && Number(x[f + k]) > 0 ? Number(x[f + k]) : Math.round((Number(x[f]) || 0) * tierMult(state, k)));
-  return parts.map(p => { const x = catSeg(p, seg); return { name: p.name, specs: tierSpecs(x, k), rate: tierRate(state, x, k), unit: x.unit || 'sq ft', mat: x.labourOnly ? 0 : tp(x, 'materialRate'), lab: tp(x, 'labourRate') }; });
+  return parts.map(p => { const x = catSeg(p, seg); return { cid: p.id, name: p.name, specs: tierSpecs(x, k), rate: tierRate(state, x, k), unit: x.unit || 'sq ft', mat: x.labourOnly ? 0 : tp(x, 'materialRate'), lab: tp(x, 'labourRate') }; });
 }
 /** Fill a combo's rates and specifications from its parts (the parts' rates as they are now). */
 export function comboFill(state: any, c: any, list: any[]) {
@@ -135,7 +139,13 @@ export function saveCatItem(d: CatDraft): string {
     Object.assign(payload, res);
     if (com) payload.com = com;
     const parts = (d.parts || []).filter(id => id !== payload.id);
-    if (parts.length) { payload.parts = parts; comboFill(data, payload, data.catalog); }
+    if (parts.length) {
+      payload.parts = parts; comboFill(data, payload, data.catalog);
+      // each part's own default size (e.g. carcass 6.3 × 3.3, shutters 6.3 × 3.5)
+      payload.partDims = Object.fromEntries(parts.map(pid => { const pd = (d.partDims || {})[pid] || { len: d.len, ht: d.ht, qty: d.qty }; const part = data.catalog.find((x: any) => x.id === pid);
+        const l = Number(pd.len) || 0, h = Number(pd.ht) || 0, sq = ((part && part.unit) || 'sq ft') === 'sq ft' && l > 0 && h > 0;
+        return [pid, { len: l, ht: h, qty: sq ? Number((l * h).toFixed(2)) : Number(pd.qty) || 1 }]; }));
+    }
     if (d.id) { const i = data.catalog.findIndex((c: any) => c.id === d.id); if (i < 0) return false; data.catalog[i] = payload; } else data.catalog.push(payload);
     // combos made with this item follow its new rates
     data.catalog.forEach((c: any) => { if (isCombo(c) && c.parts.includes(payload.id)) comboFill(data, c, data.catalog); });

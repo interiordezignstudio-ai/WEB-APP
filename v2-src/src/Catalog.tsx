@@ -5,7 +5,7 @@ import Dialog from './ui/Dialog';
 import { staffPerms } from './lib/access';
 import { formatINR } from './lib/home';
 import { toast } from './lib/save';
-import { CATALOG_CATEGORIES, CAT_UNITS, type CatDraft, SEG_LABEL, autofillBC, comboParts, comboTier, isCombo, catDraft, catInSeg, catSeg, catalog, deleteCatItem, dupCatItem, hasComRates, loadStarter, ratesFor, saveCatItem, tierPct, tierRate, tierSpecs } from './lib/catalog';
+import { CATALOG_CATEGORIES, CAT_UNITS, type CatDraft, type PartDim, SEG_LABEL, autofillBC, comboParts, comboTier, isCombo, catDraft, catInSeg, catSeg, catalog, deleteCatItem, dupCatItem, hasComRates, loadStarter, ratesFor, saveCatItem, tierPct, tierRate, tierSpecs } from './lib/catalog';
 
 const TIER_VIEWS: [string, string][] = [['ALL', 'All tiers'], ['A', 'Opt A'], ['B', 'Opt B'], ['C', 'Opt C']];
 
@@ -47,7 +47,7 @@ export default function Catalog({ state, staff }: { state: any; staff: any }) {
             <div className="cat-it">
               <b>{it.name}{isCombo(raw) && <span className="tag info">Combo · {raw.parts.length} part{raw.parts.length === 1 ? '' : 's'}</span>}{raw.segment === 'residential' ? <span className="tag">Residential only</span> : raw.segment === 'commercial' ? <span className="tag">Commercial only</span> : null}</b>
               {tv === 'A' ? sA && <small className="sp a"><i>Opt A</i>{sA}</small> : tv === 'B' ? sB && <small className="sp b"><i>Opt B</i>{sB}</small> : tv === 'C' ? sC && <small className="sp c"><i>Opt C</i>{sC}</small> : <>{sA && <small className="sp a"><strong>Opt A:</strong> {sA}</small>}{it.specsB && <small className="sp b"><strong>Opt B:</strong> {it.specsB}</small>}{it.specsC && <small className="sp c"><strong>Opt C:</strong> {it.specsC}</small>}</>}
-              <small className="cat-def">{it.labourOnly && <span className="tag">🔨 Labour only</span>}Default: {it.defaultLen && it.defaultHt && it.unit === 'sq ft' ? `${it.defaultLen} × ${it.defaultHt} ft (${it.defaultQty} sq ft)` : `${it.defaultQty} ${it.unit}`}</small>
+              <small className="cat-def">{it.labourOnly && <span className="tag">🔨 Labour only</span>}Default: {isCombo(it) && it.partDims ? comboParts(catalog(state), it.parts).map((p: any) => { const x = it.partDims[p.id] || {}; return `${p.name} ${x.len && x.ht && p.unit === 'sq ft' ? `${x.len} × ${x.ht}` : `${x.qty || 1} ${p.unit}`}`; }).join(' · ') : it.defaultLen && it.defaultHt && it.unit === 'sq ft' ? `${it.defaultLen} × ${it.defaultHt} ft (${it.defaultQty} sq ft)` : `${it.defaultQty} ${it.unit}`}</small>
             </div>
             <span className="cat-c"><span className="tag">{it.category}</span></span>
             <span className="cat-n" data-l="Base cost">{cost ? formatINR(bc) : '—'}</span>
@@ -93,7 +93,7 @@ function CatForm({ state, d0, cost, close }: { state: any; d0: CatDraft; cost: b
         <div className="cat-made"><small>Made of</small><span className="seg cat-seg" role="group" aria-label="Made of">
           <button type="button" className={!combo ? 'on' : ''} aria-pressed={!combo} onClick={() => setCombo(false)}>Own rates</button>
           <button type="button" className={combo ? 'on' : ''} aria-pressed={combo} onClick={() => setCombo(true)}>Parts from catalog</button></span></div>
-        {combo ? <ComboParts state={state} d={d} setParts={parts => set('parts', parts)} /> : <div className="cat-rates">
+        {combo ? <ComboParts state={state} d={d} setParts={parts => set('parts', parts)} setDims={dims => set('partDims', dims)} /> : <div className="cat-rates">
           <div className="cat-rh">
             <span className="cat-rl"><small>Rates for</small><span className="seg cat-seg" role="group" aria-label="Rates for">{(['residential', 'commercial'] as const).map(x => <button type="button" key={x} className={d.active === x ? 'on' : ''} aria-pressed={d.active === x} onClick={() => switchSeg(x)}>{x === 'residential' ? '🏠 Residential' : '🏢 Commercial'}</button>)}</span></span>
             <span className="cat-rl"><button type="button" className="btn sm" title={`Calculate Opt B (+${pB}%) & Opt C (+${pC}%) from Opt A`} onClick={() => { setD(x => { const cur = autofillBC(state, ratesFor(x, x.active)); return { ...x, rates: x.active === 'commercial' ? { ...x.rates, commercial: cur } : { ...x.rates, residential: cur } }; }); toast(`Calculated Option B (+${pB}%) & Option C (+${pC}%) from Option A — feel free to customize!`); }}>Auto-fill B &amp; C from Opt A</button>
@@ -110,7 +110,7 @@ function CatForm({ state, d0, cost, close }: { state: any; d0: CatDraft; cost: b
         </div>}
         <div className="fgrid">
           <label className="fl"><small>Unit *</small><select className="inp full" value={d.unit} onChange={e => set('unit', e.target.value)}>{CAT_UNITS.map(u => <option key={u}>{u}</option>)}</select></label>
-          {sqft ? <><label className="fl"><small>Default length (ft)</small><input className="inp full num" type="number" step="0.1" value={d.len} onChange={e => set('len', e.target.value)} /></label><label className="fl"><small>Default height / width (ft)</small><input className="inp full num" type="number" step="0.1" value={d.ht} onChange={e => set('ht', e.target.value)} /></label></>
+          {combo ? null : sqft ? <><label className="fl"><small>Default length (ft)</small><input className="inp full num" type="number" step="0.1" value={d.len} onChange={e => set('len', e.target.value)} /></label><label className="fl"><small>Default height / width (ft)</small><input className="inp full num" type="number" step="0.1" value={d.ht} onChange={e => set('ht', e.target.value)} /></label></>
             : <label className="fl"><small>Default qty *</small><input className="inp full num" type="number" step="0.01" value={d.qty} onChange={e => set('qty', e.target.value)} /></label>}
           {cost && !combo && <label className="fl"><small>Internal base cost (₹)</small><input className="inp full num" type="number" value={r.baseCost} onChange={e => setR('baseCost', e.target.value)} /></label>}
           <label className="fl wide cat-lo"><input type="checkbox" checked={d.labourOnly} onChange={e => set('labourOnly', e.target.checked)} /><span><b>Labour only</b> — the client supplies the material (e.g. civil work, painting labour)</span></label>
@@ -122,33 +122,37 @@ function CatForm({ state, d0, cost, close }: { state: any; d0: CatDraft; cost: b
 }
 
 /** A combo item's parts: each part is priced in the catalog; the combo adds them up for Options A, B & C. */
-function ComboParts({ state, d, setParts }: { state: any; d: CatDraft; setParts: (p: string[]) => void }) {
+function ComboParts({ state, d, setParts, setDims }: { state: any; d: CatDraft; setParts: (p: string[]) => void; setDims: (x: Record<string, PartDim>) => void }) {
   const list = catalog(state);
   const parts = comboParts(list, d.parts);
   const missing = d.parts.filter(id => !list.some((x: any) => x.id === id)).length;
   const seg = d.active === 'commercial' ? 'commercial' : 'residential';
   const tiers = (['A', 'B', 'C'] as const).map(k => comboTier(state, parts, seg, k));
   const pick = list.filter((x: any) => !isCombo(x) && x.id !== d.id && !d.parts.includes(x.id)).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
-  const units = new Set(parts.map((p: any) => p.unit));
+  const dim = (p: any): PartDim => d.partDims[p.id] || { len: String(p.defaultLen || 0), ht: String(p.defaultHt || 0), qty: String(p.defaultQty || 1) };
+  const setDim = (p: any, f: keyof PartDim, v: string) => setDims({ ...d.partDims, [p.id]: { ...dim(p), [f]: v } });
+  const pq = (p: any) => { const x = dim(p), l = Number(x.len) || 0, h = Number(x.ht) || 0; return (p.unit || 'sq ft') === 'sq ft' && l > 0 && h > 0 ? Number((l * h).toFixed(2)) : Number(x.qty) || 0; };
+  const add = (id: string) => { const p = list.find((x: any) => x.id === id); setDims({ ...d.partDims, [id]: { len: String((p && p.defaultLen) || 0), ht: String((p && p.defaultHt) || 0), qty: String((p && p.defaultQty) || 1) } }); setParts([...d.parts, id]); };
   return (
     <div className="cat-rates">
-      <p className="cat-hint">Price each part separately in the catalog. The estimate shows one line with the total rate and amount, and under it a row for each part with its own rate, amount and specifications. When you change a part’s rates, this item follows.</p>
+      <p className="cat-hint">Price each part separately in the catalog. The estimate shows one line with the total rate and amount, and under it a row for each part with its own rate, amount and specifications. Give each part its own default size — the estimate starts each part at that size. When you change a part’s rates, this item follows.</p>
       <div className="cat-tier tA">
         <div className="cat-th"><b>Parts</b><small>{seg === 'commercial' ? 'Commercial rates' : 'Residential rates'}</small></div>
         {parts.length ? <table className="cat-parts">
-          <thead><tr><th>Part</th><th>Opt A</th><th>Opt B</th><th>Opt C</th><th /></tr></thead>
+          <thead><tr><th>Part</th><th>Default size</th><th>Opt A</th><th>Opt B</th><th>Opt C</th><th /></tr></thead>
           <tbody>
             {parts.map((p: any, i: number) => <tr key={p.id}>
               <td><b>{p.name}</b>{(Number(p.materialRate) > 0 || Number(p.labourRate) > 0) && <small>Mat {formatINR(p.materialRate || 0)} + Lab {formatINR(p.labourRate || 0)}</small>}</td>
+              <td className="cat-psz">{(p.unit || 'sq ft') === 'sq ft' ? <><input className="inp num" type="number" step="0.1" aria-label={`${p.name} length`} value={dim(p).len} onChange={e => setDim(p, 'len', e.target.value)} /><span>×</span><input className="inp num" type="number" step="0.1" aria-label={`${p.name} height / width`} value={dim(p).ht} onChange={e => setDim(p, 'ht', e.target.value)} /><small>{pq(p)} sq ft</small></>
+                : <><input className="inp num" type="number" step="0.01" aria-label={`${p.name} qty`} value={dim(p).qty} onChange={e => setDim(p, 'qty', e.target.value)} /><small>{p.unit}</small></>}</td>
               {tiers.map((t, k) => <td key={k}>{formatINR(t.each[i].rate)}</td>)}
               <td><button type="button" className="btn sm danger" aria-label={`Remove ${p.name}`} onClick={() => setParts(d.parts.filter(x => x !== p.id))}>✕</button></td>
             </tr>)}
-            <tr className="tot"><td>Total rate per {d.unit}</td>{tiers.map((t, k) => <td key={k}>{formatINR(t.total)}</td>)}<td /></tr>
+            <tr className="tot"><td>Total at these sizes</td><td />{tiers.map((t, k) => <td key={k}>{formatINR(Math.round(parts.reduce((s: number, p: any, i: number) => s + pq(p) * t.each[i].rate, 0)))}</td>)}<td /></tr>
           </tbody>
         </table> : <p className="mut sm">No parts yet — add the items this is made of (for example the wardrobe carcass and the shutters).</p>}
         {missing > 0 && <p className="late sm">{missing} part{missing === 1 ? ' was' : 's were'} deleted from the catalog and no longer counts.</p>}
-        {units.size > 1 && <p className="late sm">The parts use different units ({[...units].join(', ')}) — their rates are still added together per {d.unit}.</p>}
-        <select className="inp full" aria-label="Add a part" value="" onChange={e => { if (e.target.value) setParts([...d.parts, e.target.value]); }}>
+        <select className="inp full" aria-label="Add a part" value="" onChange={e => { if (e.target.value) add(e.target.value); }}>
           <option value="">+ Add a part from the catalog…</option>
           {pick.map((x: any) => <option key={x.id} value={x.id}>{x.name} — {formatINR(tierRate(state, x, 'A'))}/{x.unit}</option>)}
         </select>
