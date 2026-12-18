@@ -5,7 +5,7 @@ import Dialog from './ui/Dialog';
 import { staffPerms } from './lib/access';
 import { formatINR } from './lib/home';
 import { toast } from './lib/save';
-import { CATALOG_CATEGORIES, CAT_UNITS, type CatDraft, type PartDim, SEG_LABEL, autofillBC, comboParts, comboTier, isCombo, catDraft, catInSeg, catSeg, catalog, deleteCatItem, dupCatItem, hasComRates, loadStarter, ratesFor, saveCatItem, tierPct, tierRate, tierSpecs } from './lib/catalog';
+import { CATALOG_CATEGORIES, CAT_UNITS, type CatDraft, type PartDim, SEG_LABEL, readRates, autofillBC, comboParts, comboTier, isCombo, catDraft, catInSeg, catSeg, catalog, deleteCatItem, dupCatItem, hasComRates, loadStarter, ratesFor, saveCatItem, tierPct, tierRate, tierSpecs } from './lib/catalog';
 
 const TIER_VIEWS: [string, string][] = [['ALL', 'All tiers'], ['A', 'Opt A'], ['B', 'Opt B'], ['C', 'Opt C']];
 
@@ -64,6 +64,8 @@ export default function Catalog({ state, staff }: { state: any; staff: any }) {
   );
 }
 
+// a fresh set of own rates when a combo gets its own rate for the first time (its saved rates are the parts' sums)
+const writeRatesBlank = () => Object.fromEntries(Object.entries(readRates({} as any)).map(([k]) => [k, /B$|C$/.test(k) ? '' : '0'])) as any;
 const TIERS: [string, string, string][] = [['A', 'Option A · Essential (base)', ''], ['B', 'Option B · Premium', 'B'], ['C', 'Option C · Luxury', 'C']];
 
 function CatForm({ state, d0, cost, close }: { state: any; d0: CatDraft; cost: boolean; close: () => void }) {
@@ -93,7 +95,9 @@ function CatForm({ state, d0, cost, close }: { state: any; d0: CatDraft; cost: b
         <div className="cat-made"><small>Made of</small><span className="seg cat-seg" role="group" aria-label="Made of">
           <button type="button" className={!combo ? 'on' : ''} aria-pressed={!combo} onClick={() => setCombo(false)}>Own rates</button>
           <button type="button" className={combo ? 'on' : ''} aria-pressed={combo} onClick={() => setCombo(true)}>Parts from catalog</button></span></div>
-        {combo ? <ComboParts state={state} d={d} setParts={parts => set('parts', parts)} setDims={dims => set('partDims', dims)} /> : <div className="cat-rates">
+        {combo && <label className="fl wide cat-lo"><input type="checkbox" checked={d.ownToo} onChange={e => { const on = e.target.checked; setD(x => ({ ...x, ownToo: on, ...(on && !d0.ownToo && x.parts.length ? { specs: '', specsB: '', specsC: '', rates: { residential: writeRatesBlank(), commercial: null } } : {}) })); }} /><span><b>This item has its own rate and size too</b> — e.g. the bed box, with the headboard added as a part</span></label>}
+        {(!combo || d.ownToo) && <div className="cat-rates">
+          {combo && <div className="cat-th"><b>Own rate — {d.name.trim() || 'this item'} itself</b><small>The parts below are added on top</small></div>}
           <div className="cat-rh">
             <span className="cat-rl"><small>Rates for</small><span className="seg cat-seg" role="group" aria-label="Rates for">{(['residential', 'commercial'] as const).map(x => <button type="button" key={x} className={d.active === x ? 'on' : ''} aria-pressed={d.active === x} onClick={() => switchSeg(x)}>{x === 'residential' ? '🏠 Residential' : '🏢 Commercial'}</button>)}</span></span>
             <span className="cat-rl"><button type="button" className="btn sm" title={`Calculate Opt B (+${pB}%) & Opt C (+${pC}%) from Opt A`} onClick={() => { setD(x => { const cur = autofillBC(state, ratesFor(x, x.active)); return { ...x, rates: x.active === 'commercial' ? { ...x.rates, commercial: cur } : { ...x.rates, residential: cur } }; }); toast(`Calculated Option B (+${pB}%) & Option C (+${pC}%) from Option A — feel free to customize!`); }}>Auto-fill B &amp; C from Opt A</button>
@@ -108,9 +112,10 @@ function CatForm({ state, d0, cost, close }: { state: any; d0: CatDraft; cost: b
             </div>
           ); })}
         </div>}
+        {combo && <ComboParts state={state} d={d} setParts={parts => set('parts', parts)} setDims={dims => set('partDims', dims)} />}
         <div className="fgrid">
           <label className="fl"><small>Unit *</small><select className="inp full" value={d.unit} onChange={e => set('unit', e.target.value)}>{CAT_UNITS.map(u => <option key={u}>{u}</option>)}</select></label>
-          {combo ? null : sqft ? <><label className="fl"><small>Default length (ft)</small><input className="inp full num" type="number" step="0.1" value={d.len} onChange={e => set('len', e.target.value)} /></label><label className="fl"><small>Default height / width (ft)</small><input className="inp full num" type="number" step="0.1" value={d.ht} onChange={e => set('ht', e.target.value)} /></label></>
+          {combo && !d.ownToo ? null : sqft ? <><label className="fl"><small>Default length (ft)</small><input className="inp full num" type="number" step="0.1" value={d.len} onChange={e => set('len', e.target.value)} /></label><label className="fl"><small>Default height / width (ft)</small><input className="inp full num" type="number" step="0.1" value={d.ht} onChange={e => set('ht', e.target.value)} /></label></>
             : <label className="fl"><small>Default qty *</small><input className="inp full num" type="number" step="0.01" value={d.qty} onChange={e => set('qty', e.target.value)} /></label>}
           {cost && !combo && <label className="fl"><small>Internal base cost (₹)</small><input className="inp full num" type="number" value={r.baseCost} onChange={e => setR('baseCost', e.target.value)} /></label>}
           <label className="fl wide cat-lo"><input type="checkbox" checked={d.labourOnly} onChange={e => set('labourOnly', e.target.checked)} /><span><b>Labour only</b> — the client supplies the material (e.g. civil work, painting labour)</span></label>
@@ -128,6 +133,10 @@ function ComboParts({ state, d, setParts, setDims }: { state: any; d: CatDraft; 
   const missing = d.parts.filter(id => !list.some((x: any) => x.id === id)).length;
   const seg = d.active === 'commercial' ? 'commercial' : 'residential';
   const tiers = (['A', 'B', 'C'] as const).map(k => comboTier(state, parts, seg, k));
+  // the item's own rate and size, when it has one (added to the total)
+  const ownR = d.ownToo ? readRates(ratesFor(d, seg)) : null; const ol = Number(d.len) || 0, oh = Number(d.ht) || 0;
+  const ownQ = ownR ? (d.unit === 'sq ft' && ol > 0 && oh > 0 ? ol * oh : Number(d.qty) || 0) : 0;
+  const ownAmt = (k: string) => (ownR ? ownQ * tierRate(state, ownR, k) : 0);
   const pick = list.filter((x: any) => !isCombo(x) && x.id !== d.id && !d.parts.includes(x.id)).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
   const dim = (p: any): PartDim => d.partDims[p.id] || { len: String(p.defaultLen || 0), ht: String(p.defaultHt || 0), qty: String(p.defaultQty || 1) };
   const setDim = (p: any, f: keyof PartDim, v: string) => setDims({ ...d.partDims, [p.id]: { ...dim(p), [f]: v } });
@@ -148,7 +157,7 @@ function ComboParts({ state, d, setParts, setDims }: { state: any; d: CatDraft; 
               {tiers.map((t, k) => <td key={k}>{formatINR(t.each[i].rate)}</td>)}
               <td><button type="button" className="btn sm danger" aria-label={`Remove ${p.name}`} onClick={() => setParts(d.parts.filter(x => x !== p.id))}>✕</button></td>
             </tr>)}
-            <tr className="tot"><td>Total at these sizes</td><td />{tiers.map((t, k) => <td key={k}>{formatINR(Math.round(parts.reduce((s: number, p: any, i: number) => s + pq(p) * t.each[i].rate, 0)))}</td>)}<td /></tr>
+            <tr className="tot"><td>Total at these sizes{ownR ? <small>incl. own rate</small> : null}</td><td />{tiers.map((t, k) => <td key={k}>{formatINR(Math.round(ownAmt('ABC'[k]) + parts.reduce((s: number, p: any, i: number) => s + pq(p) * t.each[i].rate, 0)))}</td>)}<td /></tr>
           </tbody>
         </table> : <p className="mut sm">No parts yet — add the items this is made of (for example the wardrobe carcass and the shutters).</p>}
         {missing > 0 && <p className="late sm">{missing} part{missing === 1 ? ' was' : 's were'} deleted from the catalog and no longer counts.</p>}

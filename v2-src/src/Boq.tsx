@@ -101,7 +101,8 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
             <td className="bq-desc"><Field className="inp full b" aria-label="Item title" placeholder="Scope Item Title (e.g., Queen Size Bed)" value={it.desc || ''} onValue={x => setItemText(id, r, i, 'desc', x)} />
               <Area className="inp full bq-spec" rows={2} aria-label="Specifications" placeholder="Specifications: Ply grade, laminate/PU finish, hardware brand, headboard..." value={it.specs || ''} onValue={x => setItemText(id, r, i, 'specs', x)} />
               <button type="button" className={'lo-chip' + (it.labourOnly ? ' on' : '')} onClick={() => toggleLabour(id, r, i)}>🔨 {it.labourOnly ? 'Labour only' : 'Labour only?'}</button></td>
-            {it.partSizes ? <><td className="bq-ps">—</td><td className="bq-ps">—</td><td className="bq-ps"><b>1</b></td><td className="bq-ps">set</td></> : <>
+            {it.partSizes && it.parts?.[0]?.own ? <>{(['len', 'ht', 'qty'] as const).map(f => <td key={f}><Field className={'inp num' + (f === 'qty' ? ' b' : '')} type="number" step={f === 'qty' ? 0.01 : 0.1} aria-label={`${it.desc} ${f === 'len' ? 'length' : f === 'ht' ? 'height / width' : 'qty'}`} value={it.parts[0][f] || 0} onValue={x => setPartNum(id, r, i, 0, f, x)} /></td>)}<td className="bq-ps">{it.parts[0].unit}</td></>
+            : it.partSizes ? <><td className="bq-ps">—</td><td className="bq-ps">—</td><td className="bq-ps"><b>1</b></td><td className="bq-ps">set</td></> : <>
             <td>{num(r, i, it, 'len', 'Length')}</td><td>{num(r, i, it, 'ht', 'Height / width')}</td><td>{num(r, i, it, 'qty', 'Qty', { className: 'inp num b' })}</td>
             <td><select className="inp sm" aria-label="Unit" value={it.unit} onChange={e => setItemUnit(id, r, i, e.target.value)}>{[...new Set(BOQ_UNITS.concat([it.unit]).filter(Boolean))].map(u => <option key={u}>{u}</option>)}</select></td></>}
             {money && (split ? <>
@@ -110,16 +111,16 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
               <td>{num(r, i, it, 'rate', 'Rate', { className: 'inp num b' })}{it.labourOnly && <small className="lo-rate">LABOUR RATE</small>}</td>
               <td className="bq-amt"><b>{formatINR(lineAmt(it))}</b><small>M: {formatINR(s.matTotal)}</small><small className="ok">L: {formatINR(s.labTotal)}</small></td>
             </> : <>
-              <td>{it.partSizes ? <span className="bq-ps"><b>{formatINR(it.rate)}</b><small>total of parts</small></span> : num(r, i, it, 'rate', 'Rate', { className: 'inp num b' })}{it.labourOnly && <small className="lo-rate">LABOUR RATE</small>}</td>
+              <td>{it.partSizes && it.parts?.[0]?.own ? <span className="bq-ps"><b>{formatINR(it.parts[0].rate)}</b><small>own rate · amount incl. parts</small></span> : it.partSizes ? <span className="bq-ps"><b>{formatINR(it.rate)}</b><small>total of parts</small></span> : num(r, i, it, 'rate', 'Rate', { className: 'inp num b' })}{it.labourOnly && <small className="lo-rate">LABOUR RATE</small>}</td>
               <td className="bq-amt"><b>{formatINR(lineAmt(it))}</b>{it.labourOnly && <small className="lo-rate">Labour only</small>}</td>
             </>)}
             <td><button type="button" className="btn sm danger" aria-label="Delete item" onClick={() => deleteItem(state, id, r, i)}>✕</button></td>
-          </tr>{Array.isArray(it.parts) && it.parts.map((p: any, pi: number) => {
+          </tr>{Array.isArray(it.parts) && it.parts.map((p: any, pi: number) => { if (p.own && it.partSizes) return null; // shown on the line itself
             const own = Boolean(it.partSizes); const len = own ? p.len : it.len, ht = own ? p.ht : it.ht, qty = own ? p.qty : it.qty;
             const pn = (f: 'len' | 'ht' | 'qty', v: any, label: string) => <Field className="inp num" type="number" step={f === 'qty' ? 0.01 : 0.1} aria-label={`${p.name} ${label}`} value={v || 0} onValue={x => setPartNum(id, r, i, pi, f, x)} />;
             return <tr key={(it.id || i) + '-p' + pi} className="bq-part">
               <td />
-              <td className="bq-desc"><span className="bq-pn">↳ <b>{p.name}</b>{pi === it.parts.length - 1 && (own ? <button type="button" className="btn sm" onClick={() => oneSizeParts(id, r, i)}>Use one size for all parts</button> : <small className="mut">Change a part’s size to give each part its own size</small>)}</span></td>
+              <td className="bq-desc"><span className="bq-pn">↳ <b>{p.name}</b>{pi === it.parts.length - 1 && !it.parts[0]?.own && (own ? <button type="button" className="btn sm" onClick={() => oneSizeParts(id, r, i)}>Use one size for all parts</button> : <small className="mut">Change a part’s size to give each part its own size</small>)}</span></td>
               <td>{pn('len', len, 'length')}</td><td>{pn('ht', ht, 'height / width')}</td><td>{pn('qty', qty, 'qty')}</td><td className="bq-ps">{p.unit || it.unit}</td>
               {money && (split ? <><td /><td /><td className="bq-ps">{formatINR(p.rate)}</td><td className="bq-amt">{formatINR((Number(qty) || 0) * (Number(p.rate) || 0))}</td></> : <><td className="bq-ps">{formatINR(p.rate)}</td><td className="bq-amt">{formatINR((Number(qty) || 0) * (Number(p.rate) || 0))}</td></>)}
               <td />
