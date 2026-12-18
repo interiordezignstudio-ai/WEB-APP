@@ -138,30 +138,13 @@ export function estimateSpec(state: any, id: string, boq: any): Spec {
   const name = boq.clientName || (client && client.name) || 'Valued Client';
   const contact = boq.clientContact || (client && client.phone) || '';
   const estNo = `${boq.estimateNo || 'EST-2026-041'} (Option ${k})`;
-  // a combo line (e.g. wardrobe = carcass + shutters): a row for each part under it, its rate and amount.
-  // If the line's rate was changed by hand, the parts are shared out in the same proportion so they still add up.
-  const partRows = (it: any): any[] => {
-    const ps: any[] = Array.isArray(it.parts) ? it.parts.filter((x: any) => x && x.name) : []; if (!ps.length) return [];
-    if (it.partSizes) {
-      // each part has its own size: its own dimensions, quantity, rate and amount
-      const line = (Number(it.qty) || 0) * (Number(it.rate) || 0), tot = ps.reduce((t, x) => t + (Number(x.qty) || 0) * (Number(x.rate) || 0), 0);
-      const f = tot > 0 ? line / tot : 1;
-      return ps.map(x => { const pr = Math.round((Number(x.rate) || 0) * f); return { fill: '#FAFAF9', cells: ['', { main: `↳ ${x.name}`, sub: x.specs || '' }, x.len && x.ht ? `${x.len} × ${x.ht}` : '—', String(x.qty ?? ''), x.unit || '', formatINR(pr), formatINR((Number(x.qty) || 0) * pr)] }; });
-    }
-    const rate = Number(it.rate) || 0, sum = ps.reduce((t, x) => t + (Number(x.rate) || 0), 0), qty = Number(it.qty) || 0;
-    let left = rate;
-    return ps.map((x, n) => {
-      const pr = n === ps.length - 1 ? left : (sum > 0 ? Math.round((Number(x.rate) || 0) * rate / sum) : 0); left -= pr;
-      return { fill: '#FAFAF9', cells: ['', { main: `↳ ${x.name}`, sub: x.specs || '' }, '', String(it.qty ?? ''), it.unit || '', formatINR(pr), formatINR(qty * pr)] };
-    });
-  };
   const blocks: SpecBlock[] = [];
   const groups = (v.groups || []).length > 0;
   v.rooms.forEach((r: any, i: number) => {
     if (groups && r.group && (i === 0 || (v.rooms[i - 1].group || '') !== r.group)) blocks.push({ type: 'heading', band: true, text: r.group, right: `Section Total: ${formatINR(v.rooms.filter((x: any) => (x.group || '') === r.group).reduce((s: number, x: any) => s + roomAmt(x), 0))}` });
     blocks.push({ type: 'heading', text: r.name, right: `Room Sub-Total: ${formatINR(roomAmt(r))}` });
     blocks.push({ type: 'table', cols: [{ label: '#', w: 8 }, { label: 'Scope Description & Specifications', w: 76 }, { label: 'Dim (ft)', w: 19, align: 'right' }, { label: 'Qty', w: 15, align: 'right' }, { label: 'Unit', w: 16 }, { label: 'Rate (₹)', w: 25, align: 'right' }, { label: 'Amount (₹)', w: 27, align: 'right' }],
-      rows: (r.items || []).flatMap((it: any, j: number) => [{ cells: [String(j + 1), { main: it.desc || '', sub: partRows(it).length ? `Made of ${partRows(it).length} parts (below)` : it.specs ? `Specifications: ${it.specs}` : '' }, it.len && it.ht ? `${it.len} × ${it.ht}` : '—', String(it.qty ?? ''), it.unit || '', formatINR(it.rate) + (it.labourOnly ? '\nLABOUR ONLY' : ''), formatINR((Number(it.qty) || 0) * (Number(it.rate) || 0))] }, ...partRows(it)]) });
+      rows: (r.items || []).map((it: any, j: number) => ({ cells: [String(j + 1), { main: it.desc || '', sub: it.specs ? `Specifications: ${it.specs}` : '' }, it.len && it.ht ? `${it.len} × ${it.ht}` : '—', String(it.qty ?? ''), it.unit || '', formatINR(it.rate) + (it.labourOnly ? '\nLABOUR ONLY' : ''), formatINR((Number(it.qty) || 0) * (Number(it.rate) || 0))] })) });
   });
   const tot: [string, string, any?][] = [['BOQ Work Sub-Total', formatINR(sm.subtotal)]];
   feeLines(v, sm).forEach(([l, a]) => tot.push([l, formatINR(a)]));

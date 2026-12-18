@@ -49,8 +49,7 @@ export function catChange(fn: (data: any) => void | false): boolean {
 function nextCode(list: any[]) { const nums = list.map(c => Number(String(c.code || '').replace(/\D/g, '')) || 0); return `CAT-${Math.max(100, ...nums) + 1}`; }
 
 export type Rates = Record<string, string>;
-export type PartDim = { len: string; ht: string; qty: string };
-export type CatDraft = { parts: string[]; partDims: Record<string, PartDim>; ownToo: boolean; id: string; code: string; segment: string; category: string; name: string; specs: string; specsB: string; specsC: string; unit: string; labourOnly: boolean; qty: string; len: string; ht: string; active: string; rates: { residential: Rates; commercial: Rates | null } };
+export type CatDraft = { id: string; code: string; segment: string; category: string; name: string; specs: string; specsB: string; specsC: string; unit: string; labourOnly: boolean; qty: string; len: string; ht: string; active: string; rates: { residential: Rates; commercial: Rates | null } };
 const s0 = (v: any) => (Number(v) ? String(v) : '');
 const ratesOf = (o: any): Rates => ({ baseCost: String(Number(o.baseCost) || 0), materialRate: String(Number(o.materialRate) || 0), labourRate: String(Number(o.labourRate) || 0), sellingRate: String(Number(o.sellingRate) || 0), materialRateB: s0(o.materialRateB), labourRateB: s0(o.labourRateB), rateB: s0(o.rateB), materialRateC: s0(o.materialRateC), labourRateC: s0(o.labourRateC), rateC: s0(o.rateC) });
 /** Rates as numbers, with the same fill-ins the studio app applies. */
@@ -63,19 +62,14 @@ export function readRates(r: Rates) {
 }
 const writeRates = (o: any): Rates => Object.fromEntries(SEG_RATE_KEYS.map(k => { const v = Number(o[k]) || 0; return [k, v ? String(v) : /B$|C$/.test(k) ? '' : '0']; }));
 export function catDraft(item: any, viewSeg: string): CatDraft {
-  const own = item && item.own; // a combo with its own rate too: its own part (e.g. the bed box)
-  const base = own ? ratesOf(own) : item ? ratesOf(item) : { baseCost: '1200', materialRate: '1250', labourRate: '550', sellingRate: '1800', materialRateB: '', labourRateB: '', rateB: '', materialRateC: '', labourRateC: '', rateC: '' };
+  const base = item ? ratesOf(item) : { baseCost: '1200', materialRate: '1250', labourRate: '550', sellingRate: '1800', materialRateB: '', labourRateB: '', rateB: '', materialRateC: '', labourRateC: '', rateC: '' };
   const res = writeRates(readRates(base));
   return {
-    parts: item && Array.isArray(item.parts) ? item.parts.slice() : [], ownToo: Boolean(own),
-    partDims: item && Array.isArray(item.parts) ? Object.fromEntries(item.parts.map((pid: string) => { const o = (item.partDims || {})[pid];
-      // combos saved before parts had their own sizes start at the combo's size
-      return [pid, o ? { len: String(o.len || 0), ht: String(o.ht || 0), qty: String(o.qty || 1) } : { len: String(item.defaultLen || 0), ht: String(item.defaultHt || 0), qty: String(item.defaultQty || 1) }]; })) : {},
     id: item ? item.id : '', code: item ? item.code : '', segment: (item && item.segment) || (viewSeg === 'commercial' && !item ? 'commercial' : 'both'),
-    category: item ? item.category : CATALOG_CATEGORIES[0], name: item ? item.name : '', specs: own ? own.specs || '' : item ? item.specs || '' : '', specsB: own ? own.specsB || '' : item ? item.specsB || '' : '', specsC: own ? own.specsC || '' : item ? item.specsC || '' : '',
-    unit: item ? item.unit : 'sq ft', labourOnly: Boolean(item && item.labourOnly), qty: String(own ? own.qty || 1 : item ? item.defaultQty || 1 : 1), len: String(own ? own.len || 0 : item ? item.defaultLen || 0 : 7), ht: String(own ? own.ht || 0 : item ? item.defaultHt || 0 : 7),
+    category: item ? item.category : CATALOG_CATEGORIES[0], name: item ? item.name : '', specs: item ? item.specs || '' : '', specsB: item ? item.specsB || '' : '', specsC: item ? item.specsC || '' : '',
+    unit: item ? item.unit : 'sq ft', labourOnly: Boolean(item && item.labourOnly), qty: String(item ? item.defaultQty || 1 : 1), len: String(item ? item.defaultLen || 0 : 7), ht: String(item ? item.defaultHt || 0 : 7),
     active: viewSeg === 'commercial' ? 'commercial' : 'residential',
-    rates: { residential: res, commercial: (own ? hasComRates(own) : item && hasComRates(item)) ? writeRates(readRates({ ...base, ...(own || item).com })) : null },
+    rates: { residential: res, commercial: item && hasComRates(item) ? writeRates(readRates({ ...base, ...item.com })) : null },
   };
 }
 /** Rates shown in the window for a segment — commercial starts as a copy of residential. */
@@ -85,43 +79,6 @@ export function autofillBC(state: any, r: Rates): Rates {
   const out = { ...r };
   (['B', 'C'] as const).forEach(k => { const m = tierMult(state, k); const mat = Math.round(matA * m), lab = Math.round(labA * m); out['materialRate' + k] = mat ? String(mat) : ''; out['labourRate' + k] = lab ? String(lab) : ''; out['rate' + k] = String(mat || lab ? mat + lab : Math.round(totA * m)); });
   return out;
-}
-// ---- combo items: an item made of other catalog items (e.g. wardrobe = carcass + shutters) ----
-// Each part keeps its own rates in the catalog; the combo's rates and specifications are worked out from its parts
-// and saved on the combo like any other item, so estimates (and the studio app) use it as a normal item.
-export const isCombo = (it: any) => Boolean(it && Array.isArray(it.parts) && it.parts.length);
-export function comboParts(list: any[], ids: string[]) { return (ids || []).map(id => list.find(x => x.id === id)).filter(x => x && !isCombo(x)); }
-/** One option's numbers for a combo: total, and material / labour when every part has them. */
-export function comboTier(state: any, parts: any[], seg: string, k: string) {
-  const ps = parts.map(p => catSeg(p, seg)); const sfx = k === 'A' ? '' : k;
-  const sum = (f: (p: any) => number) => ps.reduce((t, p) => t + (Number(f(p)) || 0), 0);
-  const split = k === 'A' || ps.every(p => Number(p['materialRate' + sfx]) > 0 || Number(p['labourRate' + sfx]) > 0);
-  return { total: sum(p => tierRate(state, p, k)), mat: split ? sum(p => p['materialRate' + sfx]) : 0, lab: split ? sum(p => p['labourRate' + sfx]) : 0, each: ps.map(p => ({ name: p.name, rate: tierRate(state, p, k) })) };
-}
-/** The parts of a combo as an estimate line keeps them, for one option: name, specifications and rate. */
-export function comboLineParts(state: any, c: any, list: any[], seg: string, k: string) {
-  const parts = comboParts(list, c && c.parts); if (!parts.length) return undefined;
-  const tp = (x: any, f: string) => (k !== 'A' && Number(x[f + k]) > 0 ? Number(x[f + k]) : Math.round((Number(x[f]) || 0) * tierMult(state, k)));
-  const own = c.own ? [{ ...c.own, id: c.id, name: c.name, unit: c.unit, labourOnly: c.labourOnly, own: true }] : [];
-  return [...own, ...parts].map((p: any) => { const x = catSeg(p, seg); return { cid: p.id, ...(p.own ? { own: true } : {}), name: p.name, specs: tierSpecs(x, k), rate: tierRate(state, x, k), unit: x.unit || 'sq ft', mat: x.labourOnly ? 0 : tp(x, 'materialRate'), lab: tp(x, 'labourRate') }; });
-}
-/** Fill a combo's rates and specifications from its parts (the parts' rates as they are now). */
-export function comboFill(state: any, c: any, list: any[]) {
-  const parts0 = comboParts(list, c.parts); if (!parts0.length) return;
-  const parts = c.own ? [{ ...c.own, name: c.name, unit: c.unit }, ...parts0] : parts0;
-  const rates = (seg: string) => {
-    const o: any = { baseCost: parts.reduce((t, p) => t + (Number(catSeg(p, seg).baseCost) || 0), 0) };
-    (['A', 'B', 'C'] as const).forEach(k => { const t = comboTier(state, parts, seg, k); const sfx = k === 'A' ? '' : k; o['materialRate' + sfx] = t.mat; o['labourRate' + sfx] = t.lab; o[k === 'A' ? 'sellingRate' : 'rate' + k] = t.total; });
-    return o;
-  };
-  Object.assign(c, rates('residential'));
-  if (parts.some(hasComRates)) c.com = rates('commercial'); else delete c.com;
-  (['A', 'B', 'C'] as const).forEach(k => {
-    const t = comboTier(state, parts, 'residential', k);
-    void t;
-    const lines = parts.map(p => { const sp = tierSpecs(p, k); return sp ? `${p.name}: ${sp}` : ''; }).filter(Boolean);
-    c[k === 'A' ? 'specs' : 'specs' + k] = lines.join('\n');
-  });
 }
 export function saveCatItem(d: CatDraft): string {
   const name = d.name.trim(); if (!name) return 'Add the item title';
@@ -141,21 +98,10 @@ export function saveCatItem(d: CatDraft): string {
     };
     Object.assign(payload, res);
     if (com) payload.com = com;
-    const parts = (d.parts || []).filter(id => id !== payload.id);
-    if (parts.length) {
-      payload.parts = parts;
-      // its own rate too (e.g. the bed box, with the headboard as a part)
-      if (d.ownToo) { payload.own = { ...res, ...(com ? { com } : {}), specs: payload.specs, specsB: payload.specsB, specsC: payload.specsC, len, ht, qty }; delete payload.com; }
-      comboFill(data, payload, data.catalog);
-      // each part's own default size (e.g. carcass 6.3 × 3.3, shutters 6.3 × 3.5)
-      payload.partDims = Object.fromEntries(parts.map(pid => { const pd = (d.partDims || {})[pid] || { len: d.len, ht: d.ht, qty: d.qty }; const part = data.catalog.find((x: any) => x.id === pid);
-        const l = Number(pd.len) || 0, h = Number(pd.ht) || 0, sq = ((part && part.unit) || 'sq ft') === 'sq ft' && l > 0 && h > 0;
-        return [pid, { len: l, ht: h, qty: sq ? Number((l * h).toFixed(2)) : Number(pd.qty) || 1 }]; }));
-      if (payload.own) payload.partDims[payload.id] = { len, ht, qty };
-    }
-    if (d.id) { const i = data.catalog.findIndex((c: any) => c.id === d.id); if (i < 0) return false; data.catalog[i] = payload; } else data.catalog.push(payload);
-    // combos made with this item follow its new rates
-    data.catalog.forEach((c: any) => { if (isCombo(c) && c.parts.includes(payload.id)) comboFill(data, c, data.catalog); });
+    if (d.id) { const i = data.catalog.findIndex((c: any) => c.id === d.id); if (i < 0) return false;
+      // keep data saved while combo items existed (parts and their sizes) — nothing reads it now, but it is not thrown away
+      ['parts', 'partDims', 'own'].forEach(k => { if (data.catalog[i][k] !== undefined) payload[k] = data.catalog[i][k]; });
+      data.catalog[i] = payload; } else data.catalog.push(payload);
     saved = payload.name;
   });
   if (!ok) return 'Could not save. Please try again.';

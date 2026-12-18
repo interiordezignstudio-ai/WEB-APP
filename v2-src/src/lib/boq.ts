@@ -4,7 +4,7 @@
 import { saveStudio, toast, uid } from './save';
 import { getDateOffset } from './tasks';
 import { scoped } from './access';
-import { catalog, catChange, catSeg, catInSeg, comboLineParts, tierMult, tierRate, tierSpecs, CATALOG_CATEGORIES } from './catalog';
+import { catalog, catChange, catSeg, catInSeg, tierMult, tierRate, tierSpecs, CATALOG_CATEGORIES } from './catalog';
 
 export const BOQ_UNITS = ['sq ft', 'cu ft', 'rft', 'nos', 'trips', 'lump sum'];
 export const KEYS = ['A', 'B', 'C'] as const;
@@ -147,10 +147,7 @@ export function syncAll(data: any, boq: any, sourceKey?: string) {
     tgt.rooms = (src.rooms || []).map((roomSrc: any, rIdx: number) => {
       const existing = (tgt.rooms || [])[rIdx];
       return { name: roomSrc.name, group: roomSrc.group || '', items: (roomSrc.items || []).map((itemSrc: any, iIdx: number) => {
-        const cRaw = itemSrc.code ? cat.find((c: any) => c.code === itemSrc.code) : null;
-        const cm = cRaw ? catSeg(cRaw, seg) : null;
-        // a combo line (e.g. wardrobe = carcass + shutters) keeps its parts, each at this option's rate
-        const parts = cRaw ? comboLineParts(data, cRaw, cat, seg, tk) : (Array.isArray(itemSrc.parts) ? JSON.parse(JSON.stringify(itemSrc.parts)) : undefined);
+        const cm = itemSrc.code ? catSeg(cat.find((c: any) => c.code === itemSrc.code), seg) : null;
         const computedRate = cm ? tierRate(data, cm, tk) : Math.round(((Number(itemSrc.rate) || 0) / srcMult) * tMult);
         const prev = existing && existing.items ? existing.items[iIdx] : null;
         const computedSpecs = cm ? tierSpecs(cm, tk) : prev && prev.specs && prev.specs !== itemSrc.specs ? prev.specs : tierSpecs({ specs: itemSrc.specs || '' }, tk);
@@ -158,17 +155,13 @@ export function syncAll(data: any, boq: any, sourceKey?: string) {
         const mat = cm ? (tk === 'B' && Number(cm.materialRateB) > 0 ? Number(cm.materialRateB) : tk === 'C' && Number(cm.materialRateC) > 0 ? Number(cm.materialRateC) : Math.round((Number(cm.materialRate) || 0) * tMult)) : Math.round(bMat * tMult);
         const lab = cm ? (tk === 'B' && Number(cm.labourRateB) > 0 ? Number(cm.labourRateB) : tk === 'C' && Number(cm.labourRateC) > 0 ? Number(cm.labourRateC) : Math.round((Number(cm.labourRate) || 0) * tMult)) : Math.round(bLab * tMult);
         const own = findOwn(roomSrc, rIdx, itemSrc, iIdx); const keep = own && Boolean(own.labourOnly) === Boolean(itemSrc.labourOnly);
-        const out: any = { id: prev && prev.id ? prev.id : uid('bi'), code: itemSrc.code || '', desc: itemSrc.desc, specs: computedSpecs, len: Number(itemSrc.len) || 0, ht: Number(itemSrc.ht) || 0, qty: Number(itemSrc.qty) || 0, unit: itemSrc.unit || 'sq ft',
+        return { id: prev && prev.id ? prev.id : uid('bi'), code: itemSrc.code || '', desc: itemSrc.desc, specs: computedSpecs, len: Number(itemSrc.len) || 0, ht: Number(itemSrc.ht) || 0, qty: Number(itemSrc.qty) || 0, unit: itemSrc.unit || 'sq ft',
           materialRate: itemSrc.labourOnly ? 0 : mat, labourRate: lab, rate: itemSrc.labourOnly ? (cm && lab > 0 ? lab : computedRate) : computedRate,
           ...(itemSrc.labourOnly ? { labourOnly: true } : {}),
-          ...(parts && parts.length ? { parts } : {}),
-          ...(keep ? { id: own.id || prev?.id || uid('bi'), rate: Number(own.rate) || 0, materialRate: Number(own.materialRate) || 0, labourRate: Number(own.labourRate) || 0 } : {}) };
-        // parts with their own sizes: same sizes in every option, each at that option's rate
-        if (itemSrc.partSizes && Array.isArray(itemSrc.parts) && out.parts) {
-          out.parts.forEach((p: any, n: number) => { const sp = itemSrc.parts[n] || itemSrc.parts.find((x: any) => x.name === p.name) || {}; p.len = Number(sp.len) || 0; p.ht = Number(sp.ht) || 0; p.qty = Number(sp.qty) || 0; });
-          applyPartSizes(out);
-        }
-        return out;
+          ...(keep ? { id: own.id || prev?.id || uid('bi'), rate: Number(own.rate) || 0, materialRate: Number(own.materialRate) || 0, labourRate: Number(own.labourRate) || 0 } : {}),
+          // lines saved while combo items existed ("1 set" at the total of its parts): keep this option's own total, and the parts data
+          ...(itemSrc.partSizes ? (prev && prev.partSizes ? { rate: Number(prev.rate) || 0, materialRate: Number(prev.materialRate) || 0, labourRate: Number(prev.labourRate) || 0, partSizes: true, parts: prev.parts }
+            : { rate: Math.round(((Number(itemSrc.rate) || 0) / srcMult) * tMult), materialRate: Math.round(bMat * tMult), labourRate: Math.round(bLab * tMult), partSizes: true, parts: JSON.parse(JSON.stringify(itemSrc.parts || [])) }) : {}) };
       }) };
     });
   });
@@ -282,11 +275,7 @@ export function addCatalogItem(id: string, catId: string, r: number) {
     const len = Number(ci.defaultLen) || 0, ht = Number(ci.defaultHt) || 0;
     const qty = ci.unit === 'sq ft' && len > 0 && ht > 0 ? Number((len * ht).toFixed(2)) : (Number(ci.defaultQty) || 1);
     const mat = tierPart(data, ci, pk, 'material'), lab = tierPart(data, ci, pk, 'labour');
-    const parts = comboLineParts(data, raw, catalog(data), boqSeg(boq), pk);
-    const line: any = { id: uid('bi'), code: ci.code || '', desc: ci.name, specs: tierSpecs(ci, pk), len, ht, qty, unit: ci.unit, materialRate: ci.labourOnly ? 0 : mat, labourRate: lab, rate: ci.labourOnly && lab > 0 ? lab : tierRate(data, ci, pk), ...(ci.labourOnly ? { labourOnly: true } : {}), ...(parts ? { parts } : {}) };
-    // a combo whose parts have their own default sizes: each part starts at its size
-    if (parts && raw.partDims && parts.every((p: any) => raw.partDims[p.cid])) { parts.forEach((p: any) => { const pd = raw.partDims[p.cid]; p.len = Number(pd.len) || 0; p.ht = Number(pd.ht) || 0; p.qty = Number(pd.qty) || 0; }); applyPartSizes(line); }
-    v.rooms[rIdx].items.push(line);
+    v.rooms[rIdx].items.push({ id: uid('bi'), code: ci.code || '', desc: ci.name, specs: tierSpecs(ci, pk), len, ht, qty, unit: ci.unit, materialRate: ci.labourOnly ? 0 : mat, labourRate: lab, rate: ci.labourOnly && lab > 0 ? lab : tierRate(data, ci, pk), ...(ci.labourOnly ? { labourOnly: true } : {}) });
     data.activeBoqClientId = id; name = ci.name;
   });
   if (name) toast(`Added “${name}” → rates & specs synced across Options A, B & C`);
@@ -302,35 +291,6 @@ export function addInline(id: string, r: number, f: Inline, split: boolean) {
   toast('Item added to this estimate (Options A, B & C) — not saved to the Item Catalog'); return true;
 }
 export const setItemText = (id: string, r: number, i: number, k: 'desc' | 'specs', val: string) => boqChange(id, ({ v }) => { const it = v.rooms[r]?.items[i]; if (!it) return false; it[k] = val; }, k === 'desc');
-// ---- combo lines whose parts have their own sizes (e.g. carcass 8 × 6, shutters 8 × 7) ----
-// The line becomes "1 set" at the total of its parts, so every total, fee and the studio app add it up as before.
-export function applyPartSizes(it: any) {
-  let tot = 0, mat = 0, lab = 0;
-  (it.parts || []).forEach((p: any) => { const q = Number(p.qty) || 0; tot += q * (Number(p.rate) || 0); mat += q * (Number(p.mat) || 0); lab += q * (Number(p.lab) || 0); });
-  // parts saved before material/labour were kept per part: share the total out as the line did before
-  if (!(it.parts || []).some((p: any) => p.mat != null || p.lab != null)) { const r0 = Number(it.rate) || 0; mat = r0 > 0 ? tot * (Number(it.materialRate) || 0) / r0 : 0; lab = r0 > 0 ? tot * (Number(it.labourRate) || 0) / r0 : 0; }
-  it.partSizes = true; it.len = 0; it.ht = 0; it.qty = 1; it.unit = 'set';
-  it.rate = Math.round(tot); it.materialRate = it.labourOnly ? 0 : Math.round(mat); it.labourRate = Math.round(lab);
-}
-export function setPartNum(id: string, r: number, i: number, pi: number, f: 'len' | 'ht' | 'qty', raw: string) {
-  return boqChange(id, ({ v }) => {
-    const it = v.rooms[r]?.items[i]; const ps = it && it.parts; if (!ps || !ps[pi]) return false;
-    if (!it.partSizes) ps.forEach((p: any) => { p.len = Number(it.len) || 0; p.ht = Number(it.ht) || 0; p.qty = Number(it.qty) || 0; p.unit = p.unit || it.unit; });
-    const p = ps[pi]; p[f] = Number(raw) || 0;
-    if (f !== 'qty' && (p.unit || 'sq ft') === 'sq ft' && p.len > 0 && p.ht > 0) p.qty = Number((p.len * p.ht).toFixed(2));
-    applyPartSizes(it);
-  });
-}
-/** Back to one size for the whole line (the first part's size). */
-export function oneSizeParts(id: string, r: number, i: number) {
-  boqChange(id, ({ v }) => {
-    const it = v.rooms[r]?.items[i]; if (!it || !it.partSizes || !(it.parts || []).length) return false;
-    const p0 = it.parts[0]; const sum = (f: string) => it.parts.reduce((t: number, p: any) => t + (Number(p[f]) || 0), 0);
-    it.len = Number(p0.len) || 0; it.ht = Number(p0.ht) || 0; it.qty = Number(p0.qty) || 0; it.unit = p0.unit || 'sq ft';
-    it.rate = sum('rate'); it.materialRate = it.labourOnly ? 0 : sum('mat'); it.labourRate = sum('lab');
-    delete it.partSizes; it.parts.forEach((p: any) => { delete p.len; delete p.ht; delete p.qty; });
-  });
-}
 export function setItemNum(id: string, r: number, i: number, field: string, raw: string) {
   const val = Number(raw) || 0;
   return boqChange(id, ({ v }) => {
