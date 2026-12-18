@@ -4,7 +4,7 @@
 import { saveStudio, toast, uid } from './save';
 import { getDateOffset } from './tasks';
 import { scoped } from './access';
-import { catalog, catChange, catSeg, catInSeg, tierMult, tierRate, tierSpecs, CATALOG_CATEGORIES } from './catalog';
+import { catalog, catChange, catSeg, catInSeg, comboLineParts, tierMult, tierRate, tierSpecs, CATALOG_CATEGORIES } from './catalog';
 
 export const BOQ_UNITS = ['sq ft', 'cu ft', 'rft', 'nos', 'trips', 'lump sum'];
 export const KEYS = ['A', 'B', 'C'] as const;
@@ -147,7 +147,10 @@ export function syncAll(data: any, boq: any, sourceKey?: string) {
     tgt.rooms = (src.rooms || []).map((roomSrc: any, rIdx: number) => {
       const existing = (tgt.rooms || [])[rIdx];
       return { name: roomSrc.name, group: roomSrc.group || '', items: (roomSrc.items || []).map((itemSrc: any, iIdx: number) => {
-        const cm = itemSrc.code ? catSeg(cat.find((c: any) => c.code === itemSrc.code), seg) : null;
+        const cRaw = itemSrc.code ? cat.find((c: any) => c.code === itemSrc.code) : null;
+        const cm = cRaw ? catSeg(cRaw, seg) : null;
+        // a combo line (e.g. wardrobe = carcass + shutters) keeps its parts, each at this option's rate
+        const parts = cRaw ? comboLineParts(data, cRaw, cat, seg, tk) : itemSrc.parts;
         const computedRate = cm ? tierRate(data, cm, tk) : Math.round(((Number(itemSrc.rate) || 0) / srcMult) * tMult);
         const prev = existing && existing.items ? existing.items[iIdx] : null;
         const computedSpecs = cm ? tierSpecs(cm, tk) : prev && prev.specs && prev.specs !== itemSrc.specs ? prev.specs : tierSpecs({ specs: itemSrc.specs || '' }, tk);
@@ -158,6 +161,7 @@ export function syncAll(data: any, boq: any, sourceKey?: string) {
         return { id: prev && prev.id ? prev.id : uid('bi'), code: itemSrc.code || '', desc: itemSrc.desc, specs: computedSpecs, len: Number(itemSrc.len) || 0, ht: Number(itemSrc.ht) || 0, qty: Number(itemSrc.qty) || 0, unit: itemSrc.unit || 'sq ft',
           materialRate: itemSrc.labourOnly ? 0 : mat, labourRate: lab, rate: itemSrc.labourOnly ? (cm && lab > 0 ? lab : computedRate) : computedRate,
           ...(itemSrc.labourOnly ? { labourOnly: true } : {}),
+          ...(parts && parts.length ? { parts } : {}),
           ...(keep ? { id: own.id || prev?.id || uid('bi'), rate: Number(own.rate) || 0, materialRate: Number(own.materialRate) || 0, labourRate: Number(own.labourRate) || 0 } : {}) };
       }) };
     });
@@ -272,7 +276,8 @@ export function addCatalogItem(id: string, catId: string, r: number) {
     const len = Number(ci.defaultLen) || 0, ht = Number(ci.defaultHt) || 0;
     const qty = ci.unit === 'sq ft' && len > 0 && ht > 0 ? Number((len * ht).toFixed(2)) : (Number(ci.defaultQty) || 1);
     const mat = tierPart(data, ci, pk, 'material'), lab = tierPart(data, ci, pk, 'labour');
-    v.rooms[rIdx].items.push({ id: uid('bi'), code: ci.code || '', desc: ci.name, specs: tierSpecs(ci, pk), len, ht, qty, unit: ci.unit, materialRate: ci.labourOnly ? 0 : mat, labourRate: lab, rate: ci.labourOnly && lab > 0 ? lab : tierRate(data, ci, pk), ...(ci.labourOnly ? { labourOnly: true } : {}) });
+    const parts = comboLineParts(data, raw, catalog(data), boqSeg(boq), pk);
+    v.rooms[rIdx].items.push({ id: uid('bi'), code: ci.code || '', desc: ci.name, specs: tierSpecs(ci, pk), len, ht, qty, unit: ci.unit, materialRate: ci.labourOnly ? 0 : mat, labourRate: lab, rate: ci.labourOnly && lab > 0 ? lab : tierRate(data, ci, pk), ...(ci.labourOnly ? { labourOnly: true } : {}), ...(parts ? { parts } : {}) });
     data.activeBoqClientId = id; name = ci.name;
   });
   if (name) toast(`Added “${name}” → rates & specs synced across Options A, B & C`);
