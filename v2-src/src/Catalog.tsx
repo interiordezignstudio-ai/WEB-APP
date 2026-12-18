@@ -71,7 +71,11 @@ function CatForm({ state, d0, cost, close }: { state: any; d0: CatDraft; cost: b
   const [tab, setTab] = useState('ALL');
   const set = (k: keyof CatDraft, v: any) => setD(x => ({ ...x, [k]: v }));
   const r = ratesFor(d, d.active);
-  const setR = (k: string, v: string) => setD(x => { const cur = { ...ratesFor(x, x.active), [k]: v }; return { ...x, rates: x.active === 'commercial' ? { ...x.rates, commercial: cur } : { ...x.rates, residential: cur } }; });
+  // typing a material or labour rate fills that option's total rate with material + labour (the total can still be typed over)
+  const setR = (k: string, v: string) => setD(x => { const cur: any = { ...ratesFor(x, x.active), [k]: v };
+    const m = k.match(/^(materialRate|labourRate)(B|C)?$/);
+    if (m) { const sfx = m[2] || ''; const mat = cur['materialRate' + sfx], lab = cur['labourRate' + sfx]; const has = (n: any) => String(n ?? '').trim() !== '';
+      if (has(mat) || has(lab)) cur[sfx ? 'rate' + sfx : 'sellingRate'] = String((Number(mat) || 0) + (Number(lab) || 0)); } return { ...x, rates: x.active === 'commercial' ? { ...x.rates, commercial: cur } : { ...x.rates, residential: cur } }; });
   const switchSeg = (seg: string) => setD(x => ({ ...x, active: seg, rates: seg === 'commercial' && !x.rates.commercial ? x.rates : x.rates }));
   const pB = tierPct(state, 'B'), pC = tierPct(state, 'C');
   const save = () => { const err = saveCatItem(d); if (err) { toast(err); return; } close(); };
