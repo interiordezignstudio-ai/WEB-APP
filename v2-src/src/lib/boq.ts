@@ -4,7 +4,7 @@
 import { saveStudio, toast, uid } from './save';
 import { getDateOffset } from './tasks';
 import { scoped } from './access';
-import { catalog, catChange, catSeg, catInSeg, tierMult, tierRate, tierSpecs, CATALOG_CATEGORIES, childTier, isParent, kidQty, lineKids } from './catalog';
+import { catalog, catChange, catSeg, catInSeg, tierMult, tierRate, tierSpecs, CATALOG_CATEGORIES, childItems, isParent, kidQty } from './catalog';
 
 export const BOQ_UNITS = ['sq ft', 'cu ft', 'rft', 'nos', 'trips', 'lump sum'];
 export const KEYS = ['A', 'B', 'C'] as const;
@@ -44,8 +44,27 @@ export function ensureBoq(data: any, id: string) {
     boq.activeVersion = 'A'; boq.approvedVersion = '';
     boq.versions = { A: { title: 'Option A: Essential Laminate', scopeOfWork: legacyScope, includeGst: legacyGst, rooms: JSON.parse(JSON.stringify(legacyRooms)) }, B: { title: 'Option B: Premium PU & Acrylic', scopeOfWork: legacyScope, includeGst: legacyGst, rooms: [{ name: 'Living Room', items: [] }] }, C: { title: 'Option C: Luxury Veneer & Custom', scopeOfWork: legacyScope, includeGst: legacyGst, rooms: [{ name: 'Living Room', items: [] }] } };
   }
+  migrateKids(boq);
   return boq;
 }
+/** Parent lines saved with their children inside them ("kids", 1 set at the children's total) become a parent line
+ *  with its own calculation followed by the children as their own lines. The room total stays the same: the parent's
+ *  own rate starts at 0, the children keep their amounts. */
+export function migrateKids(boq: any) {
+  Object.values(boq.versions || {}).forEach((v: any) => (v.rooms || []).forEach((room: any) => {
+    if (!(room.items || []).some((it: any) => Array.isArray(it.kids))) return;
+    room.items = room.items.flatMap((it: any) => {
+      if (!Array.isArray(it.kids)) return [it];
+      const id = it.id || uid('bi'); const unit = 'sq ft'; const len = Number(it.len) || 0, ht = Number(it.ht) || 0;
+      const par = { ...it, id, unit, qty: kidQty(unit, len, ht, 1), rate: 0, materialRate: 0, labourRate: 0 }; delete par.kids;
+      const kids = it.kids.map((kd: any) => ({ id: uid('bi'), code: kd.code || '', cid: kd.cid || '', kidOf: id, desc: kd.name || '', specs: kd.specs || '', len: Number(kd.len) || 0, ht: Number(kd.ht) || 0, qty: Number(kd.qty) || 0, unit: kd.unit || 'sq ft', rate: Number(kd.rate) || 0, materialRate: Number(kd.mat) || 0, labourRate: Number(kd.lab) || 0 }));
+      return [par, ...kids];
+    });
+  }));
+}
+/** Does any option of this estimate still hold parent lines in the old form? */
+export const needsKidMigration = (boq: any) => Object.values((boq && boq.versions) || {}).some((v: any) => (v.rooms || []).some((r: any) => (r.items || []).some((it: any) => Array.isArray(it.kids))));
+export const runKidMigration = (id: string) => boqChange(id, () => {}, false);
 export const activeKey = (boq: any) => (['A', 'B', 'C'].includes(boq.activeVersion) ? boq.activeVersion : 'A');
 /** Which estimate is open and its data, for showing — writes nothing. */
 export function boqView(state: any, staff: any, search: string) {
@@ -145,8 +164,8 @@ export function syncAll(data: any, boq: any, sourceKey?: string) {
       if (hit) usedPrev.add(hit); return hit || null;
     };
     tgt.rooms = (src.rooms || []).map((roomSrc: any, rIdx: number) => {
-      const existing = (tgt.rooms || [])[rIdx];
-      return { name: roomSrc.name, group: roomSrc.group || '', items: (roomSrc.items || []).map((itemSrc: any, iIdx: number) => {
+      const existing = (tgt.rooms || [])[rIdx]; const idMap: Record<string, string> = {};
+      const room = { name: roomSrc.name, group: roomSrc.group || '', items: (roomSrc.items || []).map((itemSrc: any, iIdx: number) => {
         const cm = itemSrc.code ? catSeg(cat.find((c: any) => c.code === itemSrc.code), seg) : null;
         const computedRate = cm ? tierRate(data, cm, tk) : Math.round(((Number(itemSrc.rate) || 0) / srcMult) * tMult);
         const prev = existing && existing.items ? existing.items[iIdx] : null;
@@ -161,20 +180,14 @@ export function syncAll(data: any, boq: any, sourceKey?: string) {
           ...(keep ? { id: own.id || prev?.id || uid('bi'), rate: Number(own.rate) || 0, materialRate: Number(own.materialRate) || 0, labourRate: Number(own.labourRate) || 0 } : {}),
           // lines saved while combo items existed ("1 set" at the total of its parts): keep this option's own total, and the parts data
           ...(itemSrc.partSizes ? (prev && prev.partSizes ? { rate: Number(prev.rate) || 0, materialRate: Number(prev.materialRate) || 0, labourRate: Number(prev.labourRate) || 0, partSizes: true, parts: prev.parts }
-            : { rate: Math.round(((Number(itemSrc.rate) || 0) / srcMult) * tMult), materialRate: Math.round(bMat * tMult), labourRate: Math.round(bLab * tMult), partSizes: true, parts: JSON.parse(JSON.stringify(itemSrc.parts || [])) }) : {}) };
-        // a parent line (e.g. wardrobe): same children and sizes, each child at this option's rate
-        if (Array.isArray(itemSrc.kids)) {
-          const prevKids = keep && Array.isArray(own.kids) ? own.kids : [];
-          out.kids = itemSrc.kids.map((kd: any, n: number) => {
-            const c = kd.cid ? cat.find((x: any) => x.id === kd.cid) : null; const mine = prevKids.find((x: any) => x.cid === kd.cid && x.name === kd.name) || null;
-            const t = mine ? { rate: Number(mine.rate) || 0, mat: Number(mine.mat) || 0, lab: Number(mine.lab) || 0, specs: mine.specs } : c ? childTier(data, c, seg, tk)
-              : { rate: Math.round(((Number(kd.rate) || 0) / srcMult) * tMult), mat: Math.round(((Number(kd.mat) || 0) / srcMult) * tMult), lab: Math.round(((Number(kd.lab) || 0) / srcMult) * tMult), specs: (prev && prev.kids && prev.kids[n] && prev.kids[n].specs) || kd.specs || '' };
-            return { cid: kd.cid || '', name: kd.name, specs: t.specs || '', unit: kd.unit || 'sq ft', rate: t.rate, mat: t.mat, lab: t.lab, len: Number(kd.len) || 0, ht: Number(kd.ht) || 0, qty: Number(kd.qty) || 0, ...(kd.fixed ? { fixed: true } : {}) };
-          });
-          out.specs = itemSrc.specs || ''; applyKids(out);
-        }
+            : { rate: Math.round(((Number(itemSrc.rate) || 0) / srcMult) * tMult), materialRate: Math.round(bMat * tMult), labourRate: Math.round(bLab * tMult), partSizes: true, parts: JSON.parse(JSON.stringify(itemSrc.parts || [])) }) : {}),
+          ...(itemSrc.kidOf ? { kidOf: itemSrc.kidOf, ...(itemSrc.cid ? { cid: itemSrc.cid } : {}) } : {}) };
+        if (itemSrc.id) idMap[itemSrc.id] = out.id;
         return out;
       }) };
+      // child lines point at their parent line in this option
+      room.items.forEach((x: any) => { if (x.kidOf) x.kidOf = idMap[x.kidOf] || x.kidOf; });
+      return room;
     });
   });
 }
@@ -207,8 +220,7 @@ export function setSegment(state: any, id: string, seg: string) {
     boq.segment = seg;
     if (!reprice) return; const cat = catalog(data);
     KEYS.forEach(k => { const v = boq.versions[k]; if (!v) return; const pk = boq.isFinal ? (boq.finalTier || 'A') : k;
-      (v.rooms || []).forEach((r: any) => (r.items || []).forEach((it: any) => { const raw = it.code && cat.find((c: any) => c.code === it.code); if (!raw || it.partSizes) return; const ci = catSeg(raw, seg);
-        if (Array.isArray(it.kids)) { it.kids.forEach((kd: any) => { const c = cat.find((x: any) => x.id === kd.cid); if (!c) return; const t = childTier(data, c, seg, pk); kd.rate = t.rate; kd.mat = t.mat; kd.lab = t.lab; }); applyKids(it); n++; return; }
+      (v.rooms || []).forEach((r: any) => (r.items || []).forEach((it: any) => { const raw = it.code && cat.find((c: any) => c.code === it.code); if (!raw) return; const ci = catSeg(raw, seg);
         it.rate = tierRate(data, ci, pk); it.materialRate = tierPart(data, ci, pk, 'material'); it.labourRate = tierPart(data, ci, pk, 'labour'); n++; })); });
   }, false);
   toast(reprice ? `${n} line${n === 1 ? '' : 's'} updated to ${lbl} rates` : `This estimate now uses ${lbl} rates`);
@@ -242,6 +254,7 @@ export function duplicateRoom(id: string, r: number) {
       const ver = boq.versions[k]; const room = ver && ver.rooms && ver.rooms[r]; if (!room) return;
       const copy = JSON.parse(JSON.stringify(room)); copy.name = nm;
       copy.items = (copy.items || []).map((it: any, i: number) => { const key = it.id || 'i' + i; ids[key] = ids[key] || uid('bi'); return { ...it, id: ids[key] }; });
+      copy.items.forEach((it: any) => { if (it.kidOf) { ids[it.kidOf] = ids[it.kidOf] || uid('bi'); it.kidOf = ids[it.kidOf]; } });
       ver.rooms.splice(r + 1, 0, copy);
     });
   }, false);
@@ -289,9 +302,10 @@ export function addCatalogItem(id: string, catId: string, r: number) {
     const qty = ci.unit === 'sq ft' && len > 0 && ht > 0 ? Number((len * ht).toFixed(2)) : (Number(ci.defaultQty) || 1);
     const mat = tierPart(data, ci, pk, 'material'), lab = tierPart(data, ci, pk, 'labour');
     const line: any = { id: uid('bi'), code: ci.code || '', desc: ci.name, specs: tierSpecs(ci, pk), len, ht, qty, unit: ci.unit, materialRate: ci.labourOnly ? 0 : mat, labourRate: lab, rate: ci.labourOnly && lab > 0 ? lab : tierRate(data, ci, pk), ...(ci.labourOnly ? { labourOnly: true } : {}) };
-    // a parent item (e.g. wardrobe): its children start at its size, each with its own rate and specifications
-    if (isParent(raw)) { const kids = lineKids(data, raw, catalog(data), boqSeg(boq), pk, len, ht); if (kids.length) { line.kids = kids; line.specs = ''; applyKids(line); } }
     v.rooms[rIdx].items.push(line);
+    // a parent item (e.g. single bed → headboard): each child comes in as its own line under it, at its own size and rate
+    if (isParent(raw)) childItems(catalog(data), raw.children).forEach((c: any) => { const x = catSeg(c, boqSeg(boq)); const l = Number(x.defaultLen) || 0, h = Number(x.defaultHt) || 0;
+      v.rooms[rIdx].items.push({ id: uid('bi'), code: x.code || '', cid: c.id, kidOf: line.id, desc: x.name, specs: tierSpecs(x, pk), len: l, ht: h, qty: kidQty(x.unit, l, h, Number(x.defaultQty) || 1), unit: x.unit, materialRate: x.labourOnly ? 0 : tierPart(data, x, pk, 'material'), labourRate: tierPart(data, x, pk, 'labour'), rate: x.labourOnly && tierPart(data, x, pk, 'labour') > 0 ? tierPart(data, x, pk, 'labour') : tierRate(data, x, pk), ...(x.labourOnly ? { labourOnly: true } : {}) }); });
     data.activeBoqClientId = id; name = ci.name;
   });
   if (name) toast(`Added “${name}” → rates & specs synced across Options A, B & C`);
@@ -311,40 +325,12 @@ export function setItemNum(id: string, r: number, i: number, field: string, raw:
   const val = Number(raw) || 0;
   return boqChange(id, ({ v }) => {
     const it = v.rooms[r]?.items[i]; if (!it) return false;
-    if (Array.isArray(it.kids)) { // parent line: its size goes to the children that follow it
-      if (field !== 'len' && field !== 'ht') return false;
-      it[field] = val; it.kids.forEach((kd: any) => { if (kd.fixed) return; kd[field] = val; kd.qty = kidQty(kd.unit, Number(kd.len) || 0, Number(kd.ht) || 0, Number(kd.qty) || 0); });
-      applyKids(it); return;
-    }
     it[field] = val;
     if ((field === 'len' || field === 'ht') && it.unit === 'sq ft') it.qty = Number(((Number(it.len) || 0) * (Number(it.ht) || 0)).toFixed(2));
     else if (field === 'materialRate' || field === 'labourRate') { if (it.labourOnly) it.materialRate = 0; it.rate = (Number(it.materialRate) || 0) + (Number(it.labourRate) || 0); }
     else if (field === 'rate') { if (it.labourOnly) { it.materialRate = 0; it.labourRate = val; } else { it.materialRate = Math.round(val * 0.68); it.labourRate = Math.max(0, val - it.materialRate); } }
   });
 }
-/** A parent line is "1 set" at the total of its children, so every total, fee and the studio app add it up as before. */
-export function applyKids(it: any) {
-  let tot = 0, mat = 0, lab = 0;
-  (it.kids || []).forEach((kd: any) => { const q = Number(kd.qty) || 0; tot += q * (Number(kd.rate) || 0); mat += q * (Number(kd.mat) || 0); lab += q * (Number(kd.lab) || 0); });
-  it.qty = 1; it.unit = 'set'; it.rate = Math.round(tot); it.materialRate = it.labourOnly ? 0 : Math.round(mat); it.labourRate = Math.round(lab);
-}
-/** A child's own size or quantity, changed by hand: it stops following the parent's size. */
-export function setKidNum(id: string, r: number, i: number, ki: number, f: 'len' | 'ht' | 'qty', raw: string) {
-  return boqChange(id, ({ v }) => {
-    const it = v.rooms[r]?.items[i]; const kd = it && it.kids && it.kids[ki]; if (!kd) return false;
-    kd[f] = Number(raw) || 0; kd.fixed = true;
-    if (f !== 'qty') kd.qty = kidQty(kd.unit, Number(kd.len) || 0, Number(kd.ht) || 0, Number(kd.qty) || 0);
-    applyKids(it);
-  });
-}
-/** The child follows the parent's size again. */
-export function kidFollow(id: string, r: number, i: number, ki: number) {
-  boqChange(id, ({ v }) => {
-    const it = v.rooms[r]?.items[i]; const kd = it && it.kids && it.kids[ki]; if (!kd) return false;
-    delete kd.fixed; kd.len = Number(it.len) || 0; kd.ht = Number(it.ht) || 0; kd.qty = kidQty(kd.unit, kd.len, kd.ht, Number(kd.qty) || 0); applyKids(it);
-  });
-}
-export const setKidSpecs = (id: string, r: number, i: number, ki: number, val: string) => boqChange(id, ({ v }) => { const kd = v.rooms[r]?.items[i]?.kids?.[ki]; if (!kd) return false; kd.specs = val; }, false);
 export function setItemUnit(id: string, r: number, i: number, unit: string) {
   boqChange(id, ({ v }) => { const it = v.rooms[r]?.items[i]; if (!it) return false; it.unit = unit;
     if (unit === 'sq ft' && Number(it.len) > 0 && Number(it.ht) > 0) it.qty = Number((Number(it.len) * Number(it.ht)).toFixed(2)); else if (unit === 'lump sum') it.qty = 1; else if (unit === 'trips' && !(Number(it.qty) > 0)) it.qty = 1; });
@@ -359,8 +345,16 @@ export function toggleLabour(id: string, r: number, i: number) {
   });
   toast(msg);
 }
-export const moveItem = (id: string, r: number, i: number, dir: number) => boqChange(id, ({ v }) => { const room = v.rooms[r]; const t = i + dir; if (!room || t < 0 || t >= room.items.length) return false; const [it] = room.items.splice(i, 1); room.items.splice(t, 0, it); });
-export function deleteItem(state: any, id: string, r: number, i: number) { const u = snapRooms(id, 'Item restored')(state); if (boqChange(id, ({ v }) => { if (!v.rooms[r]) return false; v.rooms[r].items.splice(i, 1); })) toast('Line item removed across Options A, B & C', u); }
+export const moveItem = (id: string, r: number, i: number, dir: number) => boqChange(id, ({ v }) => {
+  const room = v.rooms[r]; if (!room || !room.items[i]) return false;
+  // a parent moves with its child lines; a child moves among its parent's children
+  const items = room.items; const isKidOf = (x: any, p: any) => x && x.kidOf && p && x.kidOf === p.id;
+  if (items[i].kidOf) { const t = i + dir; if (!items[t] || items[t].kidOf !== items[i].kidOf) return false; const [it] = items.splice(i, 1); items.splice(t, 0, it); return; }
+  const blocks: any[][] = []; items.forEach((x: any) => { const last = blocks[blocks.length - 1]; if (last && isKidOf(x, last[0])) last.push(x); else blocks.push([x]); });
+  const b = blocks.findIndex(bl => bl[0] === items[i]); const t = b + dir; if (b < 0 || t < 0 || t >= blocks.length) return false;
+  [blocks[b], blocks[t]] = [blocks[t], blocks[b]]; room.items = blocks.flat();
+});
+export function deleteItem(state: any, id: string, r: number, i: number) { const u = snapRooms(id, 'Item restored')(state); if (boqChange(id, ({ v }) => { const room = v.rooms[r]; if (!room || !room.items[i]) return false; const pid = room.items[i].id; room.items.splice(i, 1); if (pid) room.items = room.items.filter((x: any) => x.kidOf !== pid); })) toast('Line item removed across Options A, B & C', u); }
 // whole estimates
 export function newEstimate(state: any) {
   const newId = uid('est'); let no = '';

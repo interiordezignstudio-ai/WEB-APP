@@ -69,7 +69,6 @@ const TIERS: [string, string, string][] = [['A', 'Option A · Essential (base)',
 function CatForm({ state, d0, cost, close }: { state: any; d0: CatDraft; cost: boolean; close: () => void }) {
   const [d, setD] = useState<CatDraft>(d0);
   const [tab, setTab] = useState('ALL');
-  const [par, setPar] = useState(d0.children.length > 0);
   const set = (k: keyof CatDraft, v: any) => setD(x => ({ ...x, [k]: v }));
   const r = ratesFor(d, d.active);
   // typing a material or labour rate fills that option's total rate with material + labour (the total can still be typed over)
@@ -79,7 +78,7 @@ function CatForm({ state, d0, cost, close }: { state: any; d0: CatDraft; cost: b
       if (has(mat) || has(lab)) cur[sfx ? 'rate' + sfx : 'sellingRate'] = String((Number(mat) || 0) + (Number(lab) || 0)); } return { ...x, rates: x.active === 'commercial' ? { ...x.rates, commercial: cur } : { ...x.rates, residential: cur } }; });
   const switchSeg = (seg: string) => setD(x => ({ ...x, active: seg, rates: seg === 'commercial' && !x.rates.commercial ? x.rates : x.rates }));
   const pB = tierPct(state, 'B'), pC = tierPct(state, 'C');
-  const save = () => { if (par && !d.children.length) { toast('Add at least one child item, or choose “Own rates”'); return; } const err = saveCatItem(par ? d : { ...d, children: [] }); if (err) { toast(err); return; } close(); };
+  const save = () => { const err = saveCatItem(d); if (err) { toast(err); return; } close(); };
   const sqft = d.unit === 'sq ft';
   const rin = (k: string, label: string, ph?: string) => <label className="fl"><small>{label}</small><input className="inp full num" type="number" inputMode="decimal" value={r[k]} placeholder={ph} onChange={e => setR(k, e.target.value)} /></label>;
   return (
@@ -90,10 +89,7 @@ function CatForm({ state, d0, cost, close }: { state: any; d0: CatDraft; cost: b
           <label className="fl"><small>Category *</small><select className="inp full" value={d.category} onChange={e => set('category', e.target.value)}>{CATALOG_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></label>
           <label className="fl wide"><small>Scope item title *</small><input className="inp full" required value={d.name} placeholder="e.g., Queen Size Hydraulic Storage Bed (5 x 6.5 ft)" onChange={e => set('name', e.target.value)} /></label>
         </div>
-        <div className="cat-made"><small>Priced by</small><span className="seg cat-seg" role="group" aria-label="Priced by">
-          <button type="button" className={!par ? 'on' : ''} aria-pressed={!par} onClick={() => setPar(false)}>Own rates</button>
-          <button type="button" className={par ? 'on' : ''} aria-pressed={par} onClick={() => setPar(true)}>Child items (e.g. carcass + shutters)</button></span></div>
-        {par ? <ChildItems state={state} d={d} setKids={k => set('children', k)} /> : <div className="cat-rates">
+        <div className="cat-rates">
           <div className="cat-rh">
             <span className="cat-rl"><small>Rates for</small><span className="seg cat-seg" role="group" aria-label="Rates for">{(['residential', 'commercial'] as const).map(x => <button type="button" key={x} className={d.active === x ? 'on' : ''} aria-pressed={d.active === x} onClick={() => switchSeg(x)}>{x === 'residential' ? '🏠 Residential' : '🏢 Commercial'}</button>)}</span></span>
             <span className="cat-rl"><button type="button" className="btn sm" title={`Calculate Opt B (+${pB}%) & Opt C (+${pC}%) from Opt A`} onClick={() => { setD(x => { const cur = autofillBC(state, ratesFor(x, x.active)); return { ...x, rates: x.active === 'commercial' ? { ...x.rates, commercial: cur } : { ...x.rates, residential: cur } }; }); toast(`Calculated Option B (+${pB}%) & Option C (+${pC}%) from Option A — feel free to customize!`); }}>Auto-fill B &amp; C from Opt A</button>
@@ -107,12 +103,13 @@ function CatForm({ state, d0, cost, close }: { state: any; d0: CatDraft; cost: b
               <label className="fl"><small>Option {k} specifications</small><textarea className="inp full" rows={2} value={(d as any)['specs' + sfx]} onChange={e => set(('specs' + sfx) as keyof CatDraft, e.target.value)} /></label>
             </div>
           ); })}
-        </div>}
+        </div>
+        <ChildItems state={state} d={d} setKids={k => set('children', k)} />
         <div className="fgrid">
           <label className="fl"><small>Unit *</small><select className="inp full" value={d.unit} onChange={e => set('unit', e.target.value)}>{CAT_UNITS.map(u => <option key={u}>{u}</option>)}</select></label>
-          {sqft ? <><label className="fl"><small>{par ? 'Default length (ft) — the children follow it' : 'Default length (ft)'}</small><input className="inp full num" type="number" step="0.1" value={d.len} onChange={e => set('len', e.target.value)} /></label><label className="fl"><small>Default height / width (ft)</small><input className="inp full num" type="number" step="0.1" value={d.ht} onChange={e => set('ht', e.target.value)} /></label></>
+          {sqft ? <><label className="fl"><small>Default length (ft)</small><input className="inp full num" type="number" step="0.1" value={d.len} onChange={e => set('len', e.target.value)} /></label><label className="fl"><small>Default height / width (ft)</small><input className="inp full num" type="number" step="0.1" value={d.ht} onChange={e => set('ht', e.target.value)} /></label></>
             : <label className="fl"><small>Default qty *</small><input className="inp full num" type="number" step="0.01" value={d.qty} onChange={e => set('qty', e.target.value)} /></label>}
-          {cost && !par && <label className="fl"><small>Internal base cost (₹)</small><input className="inp full num" type="number" value={r.baseCost} onChange={e => setR('baseCost', e.target.value)} /></label>}
+          {cost && <label className="fl"><small>Internal base cost (₹)</small><input className="inp full num" type="number" value={r.baseCost} onChange={e => setR('baseCost', e.target.value)} /></label>}
           <label className="fl wide cat-lo"><input type="checkbox" checked={d.labourOnly} onChange={e => set('labourOnly', e.target.checked)} /><span><b>Labour only</b> — the client supplies the material (e.g. civil work, painting labour)</span></label>
         </div>
         <div className="dlg-acts"><button type="button" className="btn" onClick={close}>Cancel</button><button type="submit" className="btn pri">Save catalog item</button></div>
@@ -130,19 +127,19 @@ function ChildItems({ state, d, setKids }: { state: any; d: CatDraft; setKids: (
   const pick = list.filter((x: any) => !isParent(x) && x.id !== d.id && !d.children.includes(x.id)).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
   return (
     <div className="cat-rates">
-      <p className="cat-hint">In an estimate you enter this item’s size; each child below starts at that size with its own rate and specifications, and shows as its own row under it. The item’s amount is the children added up.</p>
+      <p className="cat-hint">Optional — e.g. a bed with its headboard. This item keeps its own size, rates and total; each child comes into the estimate as its own line under it, with its own size, rate and total.</p>
       <div className="cat-tier tA">
-        <div className="cat-th"><b>Child items</b><small>{seg === 'commercial' ? 'Commercial rates' : 'Residential rates'}</small></div>
+        <div className="cat-th"><b>Child items (optional)</b><small>{seg === 'commercial' ? 'Commercial rates' : 'Residential rates'}</small></div>
         {kids.length ? <table className="cat-parts">
-          <thead><tr><th>Child item</th><th>Unit</th><th>Opt A</th><th>Opt B</th><th>Opt C</th><th /></tr></thead>
+          <thead><tr><th>Child item</th><th>Default size</th><th>Opt A</th><th>Opt B</th><th>Opt C</th><th /></tr></thead>
           <tbody>
             {kids.map((c: any) => <tr key={c.id}>
-              <td><b>{c.name}</b>{c.specs && <small>{c.specs}</small>}</td><td>{c.unit}</td>
+              <td><b>{c.name}</b>{c.specs && <small>{c.specs}</small>}</td><td>{c.unit === 'sq ft' && c.defaultLen && c.defaultHt ? `${c.defaultLen} × ${c.defaultHt}` : `${c.defaultQty || 1} ${c.unit}`}</td>
               {(['A', 'B', 'C'] as const).map(k => <td key={k}>{formatINR(childTier(state, c, seg, k).rate)}</td>)}
               <td><button type="button" className="btn sm danger" aria-label={`Remove ${c.name}`} onClick={() => setKids(d.children.filter(x => x !== c.id))}>✕</button></td>
             </tr>)}
           </tbody>
-        </table> : <p className="mut sm">No child items yet — add the catalog items this is made of (for example the wardrobe carcass and the shutters).</p>}
+        </table> : <p className="mut sm">No child items.</p>}
         {missing > 0 && <p className="late sm">{missing} child item{missing === 1 ? ' was' : 's were'} deleted from the catalog and no longer counts.</p>}
         <select className="inp full" aria-label="Add a child item" value="" onChange={e => { if (e.target.value) setKids([...d.children, e.target.value]); }}>
           <option value="">+ Add a child item from the catalog…</option>

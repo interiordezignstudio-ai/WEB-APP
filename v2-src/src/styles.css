@@ -1117,13 +1117,8 @@ button.att-r { cursor: pointer; } button.att-r:hover { background: var(--chip); 
 .cat-parts td small { display: block; color: var(--mut); }
 .bq-kid td { background: var(--soft); border-top: 0; }
 .bq-kid .bq-desc { padding-left: 28px; }
-.bq-kh { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-weight: 700; font-size: 14px; margin: 4px 0 6px; }
-.bq-kt { font: inherit; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); color: var(--mut); }
-button.bq-kt { cursor: pointer; } button.bq-kt:hover { border-color: var(--acc); color: var(--acc); }
-.bq-pnote { margin: 6px 0; font-size: 13px; color: var(--mut); }
-.bq-ps { color: var(--mut); font-size: 13px; white-space: nowrap; }
-.bq-ps small { display: block; font-size: 11px; }
-.ma-247 { display: grid; gap: 8px; margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.bq-krow { display: flex; align-items: center; gap: 6px; } .bq-krow > span { font-weight: 700; color: var(--mut); }
+button.ma-247 { display: grid; gap: 8px; margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
 .ma-247 .btn { justify-self: start; }
 .bq-opt.bq-link:hover { border-color: var(--acc); }
 .bq-oh { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
