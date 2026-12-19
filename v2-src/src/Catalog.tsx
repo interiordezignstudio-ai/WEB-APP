@@ -47,7 +47,7 @@ export default function Catalog({ state, staff }: { state: any; staff: any }) {
             <div className="cat-it">
               <b>{it.name}{isParent(raw) && <span className="tag info">Parent · {childItems(all, raw.children).map((c: any) => c.name).join(' + ')}</span>}{raw.segment === 'residential' ? <span className="tag">Residential only</span> : raw.segment === 'commercial' ? <span className="tag">Commercial only</span> : null}</b>
               {tv === 'A' ? sA && <small className="sp a"><i>Opt A</i>{sA}</small> : tv === 'B' ? sB && <small className="sp b"><i>Opt B</i>{sB}</small> : tv === 'C' ? sC && <small className="sp c"><i>Opt C</i>{sC}</small> : <>{sA && <small className="sp a"><strong>Opt A:</strong> {sA}</small>}{it.specsB && <small className="sp b"><strong>Opt B:</strong> {it.specsB}</small>}{it.specsC && <small className="sp c"><strong>Opt C:</strong> {it.specsC}</small>}</>}
-              <small className="cat-def">{it.labourOnly && <span className="tag">🔨 Labour only</span>}Default: {it.defaultLen && it.defaultHt && it.unit === 'sq ft' ? `${it.defaultLen} × ${it.defaultHt} ft (${it.defaultQty} sq ft)` : `${it.defaultQty} ${it.unit}`}</small>
+              <small className="cat-def">{it.labourOnly && <span className="tag">🔨 Labour only</span>}{Number(it.factor) > 0 && <span className="tag">Qty × {it.factor}</span>}Default: {it.defaultLen && it.defaultHt && it.unit === 'sq ft' ? `${it.defaultLen} × ${it.defaultHt} ft (${it.defaultQty} sq ft)` : `${it.defaultQty} ${it.unit}`}</small>
             </div>
             <span className="cat-c"><span className="tag">{it.category}</span></span>
             <span className="cat-n" data-l="Base cost">{cost ? formatINR(bc) : '—'}</span>
@@ -109,6 +109,7 @@ function CatForm({ state, d0, cost, close }: { state: any; d0: CatDraft; cost: b
           <label className="fl"><small>Unit *</small><select className="inp full" value={d.unit} onChange={e => set('unit', e.target.value)}>{CAT_UNITS.map(u => <option key={u}>{u}</option>)}</select></label>
           {sqft ? <><label className="fl"><small>Default length (ft)</small><input className="inp full num" type="number" step="0.1" value={d.len} onChange={e => set('len', e.target.value)} /></label><label className="fl"><small>Default height / width (ft)</small><input className="inp full num" type="number" step="0.1" value={d.ht} onChange={e => set('ht', e.target.value)} /></label></>
             : <label className="fl"><small>Default qty *</small><input className="inp full num" type="number" step="0.01" value={d.qty} onChange={e => set('qty', e.target.value)} /></label>}
+          <label className="fl"><small>Qty multiplier (×)</small><input className="inp full num" type="number" step="0.01" min="0" value={d.factor} placeholder="None — e.g. 1.5 for paint" onChange={e => set('factor', e.target.value)} /></label>
           {cost && <label className="fl"><small>Internal base cost (₹)</small><input className="inp full num" type="number" value={r.baseCost} onChange={e => setR('baseCost', e.target.value)} /></label>}
           <label className="fl wide cat-lo"><input type="checkbox" checked={d.labourOnly} onChange={e => set('labourOnly', e.target.checked)} /><span><b>Labour only</b> — the client supplies the material (e.g. civil work, painting labour)</span></label>
         </div>

@@ -147,7 +147,7 @@ export function estimateSpec(state: any, id: string, boq: any): Spec {
       rows: (() => { let no = 0; return (r.items || []).map((it: any) => {
         // a child line (e.g. the headboard under its bed): no number of its own, shaded, under its parent
         const kid = Boolean(it.kidOf) && (r.items || []).some((x: any) => x.id === it.kidOf); if (!kid) no++;
-        return ({ ...(kid ? { fill: '#FAFAF9' } : {}), cells: [kid ? '' : String(no), { main: (kid ? '↳ ' : '') + (it.desc || ''), sub: it.specs ? `Specifications: ${it.specs}` : '' }, it.len && it.ht ? `${it.len} × ${it.ht}` : '—', String(it.qty ?? ''), it.unit || '', formatINR(it.rate) + (it.labourOnly ? '\nLABOUR ONLY' : ''), formatINR((Number(it.qty) || 0) * (Number(it.rate) || 0))] }); }); })() });
+        return ({ ...(kid ? { fill: '#FAFAF9' } : {}), cells: [kid ? '' : String(no), { main: (kid ? '↳ ' : '') + (it.desc || ''), sub: it.specs ? `Specifications: ${it.specs}` : '' }, it.len && it.ht && !(Number(it.factor) > 0) ? `${it.len} × ${it.ht}` : '—', String(it.qty ?? ''), it.unit || '', formatINR(it.rate) + (it.labourOnly ? '\nLABOUR ONLY' : ''), formatINR((Number(it.qty) || 0) * (Number(it.rate) || 0))] }); }); })() });
   });
   const tot: [string, string, any?][] = [['BOQ Work Sub-Total', formatINR(sm.subtotal)]];
   feeLines(v, sm).forEach(([l, a]) => tot.push([l, formatINR(a)]));

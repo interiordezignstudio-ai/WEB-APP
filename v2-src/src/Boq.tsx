@@ -13,7 +13,7 @@ import EstOnboard from './EstOnboard';
 import EstRef, { type RefPick, defaultRef } from './EstRef';
 import { comparisonSpec, estimateSpec } from './lib/estdoc';
 import {
-  BOQ_UNITS, CATALOG_CATEGORIES, KEYS, SCOPE_TAGS, addCatalogItem, addInline, addRoom, needsKidMigration, runKidMigration, addScopeTag, duplicateRoom, addSection, approve, blankInline, boqSeg, boqView, catInSeg, catSeg,
+  BOQ_UNITS, CATALOG_CATEGORIES, KEYS, SCOPE_TAGS, addCatalogItem, addInline, addRoom, setItemFactor, needsKidMigration, runKidMigration, addScopeTag, duplicateRoom, addSection, approve, blankInline, boqSeg, boqView, catInSeg, catSeg,
   clearAllRooms, combinedFeeLabel, deleteEstimate, deleteItem, deleteRoom, deleteSection, duplicateEstimate, feesCombinedOn, grpLayout, itemMatLab, lineAmt, moveItem, moveRoom,
   moveSection, newEstimate, recordLabel, renameRoom, renameSection, roomAmt, saveRevision, sectionHere, selectEstimate, selectOption, setFee, setItemNum, setItemText, setItemUnit,
   setMeta, setRoomGroup, setSegment, setVerFlag, setVerMeta, summary, syncFromActive, tierCfg, tierRate, tierSpecs, toggleLabour, toggleRateMode, toggleRateSync, type Inline,
@@ -103,8 +103,9 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
             <td className="nw"><button type="button" className="btn sm" title="Move item up" disabled={i === 0} onClick={() => moveItem(id, r, i, -1)}>↑</button><button type="button" className="btn sm" title="Move item down" disabled={i === room.items.length - 1} onClick={() => moveItem(id, r, i, 1)}>↓</button></td>
             <td className="bq-desc">{kid ? <div className="bq-krow"><span aria-hidden="true">↳</span><Field className="inp full b" aria-label="Item title" placeholder="Scope Item Title (e.g., Queen Size Bed)" value={it.desc || ''} onValue={x => setItemText(id, r, i, 'desc', x)} /></div> : <Field className="inp full b" aria-label="Item title" placeholder="Scope Item Title (e.g., Queen Size Bed)" value={it.desc || ''} onValue={x => setItemText(id, r, i, 'desc', x)} />}
               <Area className="inp full bq-spec" rows={2} aria-label="Specifications" placeholder="Specifications: Ply grade, laminate/PU finish, hardware brand, headboard..." value={it.specs || ''} onValue={x => setItemText(id, r, i, 'specs', x)} />
-              <button type="button" className={'lo-chip' + (it.labourOnly ? ' on' : '')} onClick={() => toggleLabour(id, r, i)}>🔨 {it.labourOnly ? 'Labour only' : 'Labour only?'}</button></td>
-            <td>{num(r, i, it, 'len', 'Length')}</td><td>{num(r, i, it, 'ht', 'Height / width')}</td><td>{num(r, i, it, 'qty', 'Qty', { className: 'inp num b' })}</td>
+              <button type="button" className={'lo-chip' + (it.labourOnly ? ' on' : '')} onClick={() => toggleLabour(id, r, i)}>🔨 {it.labourOnly ? 'Labour only' : 'Labour only?'}</button>
+              <label className={'lo-chip fx-chip' + (Number(it.factor) > 0 ? ' on' : '')} title="Qty multiplier — e.g. paint: carpet area × 1.5">Qty ×<Field className="fx-in" type="number" step={0.01} min={0} aria-label="Qty multiplier" placeholder="1" value={Number(it.factor) > 0 ? it.factor : ''} onValue={x => setItemFactor(id, r, i, x)} /></label></td>
+            <td>{num(r, i, it, 'len', 'Length')}</td><td>{num(r, i, it, 'ht', 'Height / width')}</td><td>{Number(it.factor) > 0 ? <><Field className="inp num b" type="number" step={0.01} aria-label="Qty before multiplier" value={it.baseQty || 0} onValue={x => setItemNum(id, r, i, 'qty', x)} /><small className="fx-q">× {it.factor} = <b>{it.qty}</b></small></> : num(r, i, it, 'qty', 'Qty', { className: 'inp num b' })}</td>
             <td><select className="inp sm" aria-label="Unit" value={it.unit} onChange={e => setItemUnit(id, r, i, e.target.value)}>{[...new Set(BOQ_UNITS.concat([it.unit]).filter(Boolean))].map(u => <option key={u}>{u}</option>)}</select></td>
             {money && (split ? <>
               <td><Field className="inp num" type="number" aria-label="Material rate" value={s.matRate} disabled={!!it.labourOnly} onValue={x => setItemNum(id, r, i, 'materialRate', x)} /></td>

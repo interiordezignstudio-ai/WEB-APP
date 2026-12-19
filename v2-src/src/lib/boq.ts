@@ -4,7 +4,7 @@
 import { saveStudio, toast, uid } from './save';
 import { getDateOffset } from './tasks';
 import { scoped } from './access';
-import { catalog, catChange, catSeg, catInSeg, tierMult, tierRate, tierSpecs, CATALOG_CATEGORIES, childItems, isParent, kidQty } from './catalog';
+import { catalog, catChange, catSeg, catInSeg, tierMult, tierRate, tierSpecs, CATALOG_CATEGORIES, childItems, isParent, kidQty, withFactor } from './catalog';
 
 export const BOQ_UNITS = ['sq ft', 'cu ft', 'rft', 'nos', 'trips', 'lump sum'];
 export const KEYS = ['A', 'B', 'C'] as const;
@@ -181,6 +181,7 @@ export function syncAll(data: any, boq: any, sourceKey?: string) {
           // lines saved while combo items existed ("1 set" at the total of its parts): keep this option's own total, and the parts data
           ...(itemSrc.partSizes ? (prev && prev.partSizes ? { rate: Number(prev.rate) || 0, materialRate: Number(prev.materialRate) || 0, labourRate: Number(prev.labourRate) || 0, partSizes: true, parts: prev.parts }
             : { rate: Math.round(((Number(itemSrc.rate) || 0) / srcMult) * tMult), materialRate: Math.round(bMat * tMult), labourRate: Math.round(bLab * tMult), partSizes: true, parts: JSON.parse(JSON.stringify(itemSrc.parts || [])) }) : {}),
+          ...(Number(itemSrc.factor) > 0 ? { factor: Number(itemSrc.factor), baseQty: Number(itemSrc.baseQty) || 0 } : {}),
           ...(itemSrc.kidOf ? { kidOf: itemSrc.kidOf, ...(itemSrc.cid ? { cid: itemSrc.cid } : {}) } : {}) };
         if (itemSrc.id) idMap[itemSrc.id] = out.id;
         return out;
@@ -302,10 +303,11 @@ export function addCatalogItem(id: string, catId: string, r: number) {
     const qty = ci.unit === 'sq ft' && len > 0 && ht > 0 ? Number((len * ht).toFixed(2)) : (Number(ci.defaultQty) || 1);
     const mat = tierPart(data, ci, pk, 'material'), lab = tierPart(data, ci, pk, 'labour');
     const line: any = { id: uid('bi'), code: ci.code || '', desc: ci.name, specs: tierSpecs(ci, pk), len, ht, qty, unit: ci.unit, materialRate: ci.labourOnly ? 0 : mat, labourRate: lab, rate: ci.labourOnly && lab > 0 ? lab : tierRate(data, ci, pk), ...(ci.labourOnly ? { labourOnly: true } : {}) };
+    if (Number(raw.factor) > 0) { line.factor = Number(raw.factor); line.baseQty = qty; line.qty = withFactor(qty, line.factor); }
     v.rooms[rIdx].items.push(line);
     // a parent item (e.g. single bed → headboard): each child comes in as its own line under it, at its own size and rate
     if (isParent(raw)) childItems(catalog(data), raw.children).forEach((c: any) => { const x = catSeg(c, boqSeg(boq)); const l = Number(x.defaultLen) || 0, h = Number(x.defaultHt) || 0;
-      v.rooms[rIdx].items.push({ id: uid('bi'), code: x.code || '', cid: c.id, kidOf: line.id, desc: x.name, specs: tierSpecs(x, pk), len: l, ht: h, qty: kidQty(x.unit, l, h, Number(x.defaultQty) || 1), unit: x.unit, materialRate: x.labourOnly ? 0 : tierPart(data, x, pk, 'material'), labourRate: tierPart(data, x, pk, 'labour'), rate: x.labourOnly && tierPart(data, x, pk, 'labour') > 0 ? tierPart(data, x, pk, 'labour') : tierRate(data, x, pk), ...(x.labourOnly ? { labourOnly: true } : {}) }); });
+      v.rooms[rIdx].items.push({ id: uid('bi'), code: x.code || '', cid: c.id, kidOf: line.id, desc: x.name, specs: tierSpecs(x, pk), len: l, ht: h, qty: withFactor(kidQty(x.unit, l, h, Number(x.defaultQty) || 1), x.factor), ...(Number(x.factor) > 0 ? { factor: Number(x.factor), baseQty: kidQty(x.unit, l, h, Number(x.defaultQty) || 1) } : {}), unit: x.unit, materialRate: x.labourOnly ? 0 : tierPart(data, x, pk, 'material'), labourRate: tierPart(data, x, pk, 'labour'), rate: x.labourOnly && tierPart(data, x, pk, 'labour') > 0 ? tierPart(data, x, pk, 'labour') : tierRate(data, x, pk), ...(x.labourOnly ? { labourOnly: true } : {}) }); });
     data.activeBoqClientId = id; name = ci.name;
   });
   if (name) toast(`Added “${name}” → rates & specs synced across Options A, B & C`);
@@ -325,15 +327,29 @@ export function setItemNum(id: string, r: number, i: number, field: string, raw:
   const val = Number(raw) || 0;
   return boqChange(id, ({ v }) => {
     const it = v.rooms[r]?.items[i]; if (!it) return false;
+    if (Number(it.factor) > 0 && (field === 'qty' || field === 'len' || field === 'ht')) { // qty = base (e.g. carpet area) × multiplier
+      if (field === 'qty') it.baseQty = val; else { it[field] = val; if (it.unit === 'sq ft' && Number(it.len) > 0 && Number(it.ht) > 0) it.baseQty = Number((Number(it.len) * Number(it.ht)).toFixed(2)); }
+      it.qty = withFactor(Number(it.baseQty) || 0, it.factor); return;
+    }
     it[field] = val;
     if ((field === 'len' || field === 'ht') && it.unit === 'sq ft') it.qty = Number(((Number(it.len) || 0) * (Number(it.ht) || 0)).toFixed(2));
     else if (field === 'materialRate' || field === 'labourRate') { if (it.labourOnly) it.materialRate = 0; it.rate = (Number(it.materialRate) || 0) + (Number(it.labourRate) || 0); }
     else if (field === 'rate') { if (it.labourOnly) { it.materialRate = 0; it.labourRate = val; } else { it.materialRate = Math.round(val * 0.68); it.labourRate = Math.max(0, val - it.materialRate); } }
   });
 }
+/** Set or clear a line's quantity multiplier (e.g. paint: carpet area × 1.5). */
+export function setItemFactor(id: string, r: number, i: number, raw: string) {
+  const f = Number(raw) || 0;
+  return boqChange(id, ({ v }) => {
+    const it = v.rooms[r]?.items[i]; if (!it) return false;
+    if (f > 0 && f !== 1) { if (!(Number(it.factor) > 0)) it.baseQty = Number(it.qty) || 0; it.factor = f; it.qty = withFactor(Number(it.baseQty) || 0, f); }
+    else if (Number(it.factor) > 0) { it.qty = Number(it.baseQty) || 0; delete it.factor; delete it.baseQty; }
+    else return false;
+  });
+}
 export function setItemUnit(id: string, r: number, i: number, unit: string) {
   boqChange(id, ({ v }) => { const it = v.rooms[r]?.items[i]; if (!it) return false; it.unit = unit;
-    if (unit === 'sq ft' && Number(it.len) > 0 && Number(it.ht) > 0) it.qty = Number((Number(it.len) * Number(it.ht)).toFixed(2)); else if (unit === 'lump sum') it.qty = 1; else if (unit === 'trips' && !(Number(it.qty) > 0)) it.qty = 1; });
+    if (unit === 'sq ft' && Number(it.len) > 0 && Number(it.ht) > 0) { it.qty = Number((Number(it.len) * Number(it.ht)).toFixed(2)); if (Number(it.factor) > 0) { it.baseQty = it.qty; it.qty = withFactor(it.qty, it.factor); } } else if (unit === 'lump sum') it.qty = 1; else if (unit === 'trips' && !(Number(it.qty) > 0)) it.qty = 1; });
   toast(`Unit: ${unit}${unit === 'trips' ? ' — enter the number of trips in Qty' : ''}`);
 }
 export function toggleLabour(id: string, r: number, i: number) {

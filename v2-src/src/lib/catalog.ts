@@ -49,7 +49,7 @@ export function catChange(fn: (data: any) => void | false): boolean {
 function nextCode(list: any[]) { const nums = list.map(c => Number(String(c.code || '').replace(/\D/g, '')) || 0); return `CAT-${Math.max(100, ...nums) + 1}`; }
 
 export type Rates = Record<string, string>;
-export type CatDraft = { children: string[]; id: string; code: string; segment: string; category: string; name: string; specs: string; specsB: string; specsC: string; unit: string; labourOnly: boolean; qty: string; len: string; ht: string; active: string; rates: { residential: Rates; commercial: Rates | null } };
+export type CatDraft = { children: string[]; factor: string; id: string; code: string; segment: string; category: string; name: string; specs: string; specsB: string; specsC: string; unit: string; labourOnly: boolean; qty: string; len: string; ht: string; active: string; rates: { residential: Rates; commercial: Rates | null } };
 const s0 = (v: any) => (Number(v) ? String(v) : '');
 const ratesOf = (o: any): Rates => ({ baseCost: String(Number(o.baseCost) || 0), materialRate: String(Number(o.materialRate) || 0), labourRate: String(Number(o.labourRate) || 0), sellingRate: String(Number(o.sellingRate) || 0), materialRateB: s0(o.materialRateB), labourRateB: s0(o.labourRateB), rateB: s0(o.rateB), materialRateC: s0(o.materialRateC), labourRateC: s0(o.labourRateC), rateC: s0(o.rateC) });
 /** Rates as numbers, with the same fill-ins the studio app applies. */
@@ -65,7 +65,7 @@ export function catDraft(item: any, viewSeg: string): CatDraft {
   const base = item ? ratesOf(item) : { baseCost: '1200', materialRate: '1250', labourRate: '550', sellingRate: '1800', materialRateB: '', labourRateB: '', rateB: '', materialRateC: '', labourRateC: '', rateC: '' };
   const res = writeRates(readRates(base));
   return {
-    children: item && Array.isArray(item.children) ? item.children.slice() : [],
+    children: item && Array.isArray(item.children) ? item.children.slice() : [], factor: item && Number(item.factor) > 0 ? String(item.factor) : '',
     id: item ? item.id : '', code: item ? item.code : '', segment: (item && item.segment) || (viewSeg === 'commercial' && !item ? 'commercial' : 'both'),
     category: item ? item.category : CATALOG_CATEGORIES[0], name: item ? item.name : '', specs: item ? item.specs || '' : '', specsB: item ? item.specsB || '' : '', specsC: item ? item.specsC || '' : '',
     unit: item ? item.unit : 'sq ft', labourOnly: Boolean(item && item.labourOnly), qty: String(item ? item.defaultQty || 1 : 1), len: String(item ? item.defaultLen || 0 : 7), ht: String(item ? item.defaultHt || 0 : 7),
@@ -99,6 +99,8 @@ export function saveCatItem(d: CatDraft): string {
     };
     Object.assign(payload, res);
     if (com) payload.com = com;
+    // quantity multiplier, e.g. paint: carpet area × 1.5
+    const fx = Number(d.factor) || 0; if (fx > 0 && fx !== 1) payload.factor = fx;
     const kids = (d.children || []).filter(id => id !== payload.id);
     if (kids.length) payload.children = kids; // its own rates stay its own; the children are priced on their own
     if (d.id) { const i = data.catalog.findIndex((c: any) => c.id === d.id); if (i < 0) return false;
@@ -149,3 +151,6 @@ export function childTier(state: any, child: any, seg: string, k: string) {
 }
 /** A child's quantity for a size: sq ft children are length × height, others keep their own default quantity. */
 export function kidQty(unit: string, len: number, ht: number, qty: number) { return unit === 'sq ft' && len > 0 && ht > 0 ? Number((len * ht).toFixed(2)) : qty; }
+
+/** A line's quantity with its multiplier (e.g. paint: carpet area 800 × 1.5 = 1,200). */
+export const withFactor = (base: number, factor: any) => (Number(factor) > 0 ? Number((base * Number(factor)).toFixed(2)) : base);
