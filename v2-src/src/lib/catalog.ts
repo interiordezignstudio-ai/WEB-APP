@@ -49,7 +49,7 @@ export function catChange(fn: (data: any) => void | false): boolean {
 function nextCode(list: any[]) { const nums = list.map(c => Number(String(c.code || '').replace(/\D/g, '')) || 0); return `CAT-${Math.max(100, ...nums) + 1}`; }
 
 export type Rates = Record<string, string>;
-export type CatDraft = { id: string; code: string; segment: string; category: string; name: string; specs: string; specsB: string; specsC: string; unit: string; labourOnly: boolean; qty: string; len: string; ht: string; active: string; rates: { residential: Rates; commercial: Rates | null } };
+export type CatDraft = { children: string[]; id: string; code: string; segment: string; category: string; name: string; specs: string; specsB: string; specsC: string; unit: string; labourOnly: boolean; qty: string; len: string; ht: string; active: string; rates: { residential: Rates; commercial: Rates | null } };
 const s0 = (v: any) => (Number(v) ? String(v) : '');
 const ratesOf = (o: any): Rates => ({ baseCost: String(Number(o.baseCost) || 0), materialRate: String(Number(o.materialRate) || 0), labourRate: String(Number(o.labourRate) || 0), sellingRate: String(Number(o.sellingRate) || 0), materialRateB: s0(o.materialRateB), labourRateB: s0(o.labourRateB), rateB: s0(o.rateB), materialRateC: s0(o.materialRateC), labourRateC: s0(o.labourRateC), rateC: s0(o.rateC) });
 /** Rates as numbers, with the same fill-ins the studio app applies. */
@@ -65,6 +65,7 @@ export function catDraft(item: any, viewSeg: string): CatDraft {
   const base = item ? ratesOf(item) : { baseCost: '1200', materialRate: '1250', labourRate: '550', sellingRate: '1800', materialRateB: '', labourRateB: '', rateB: '', materialRateC: '', labourRateC: '', rateC: '' };
   const res = writeRates(readRates(base));
   return {
+    children: item && Array.isArray(item.children) ? item.children.slice() : [],
     id: item ? item.id : '', code: item ? item.code : '', segment: (item && item.segment) || (viewSeg === 'commercial' && !item ? 'commercial' : 'both'),
     category: item ? item.category : CATALOG_CATEGORIES[0], name: item ? item.name : '', specs: item ? item.specs || '' : '', specsB: item ? item.specsB || '' : '', specsC: item ? item.specsC || '' : '',
     unit: item ? item.unit : 'sq ft', labourOnly: Boolean(item && item.labourOnly), qty: String(item ? item.defaultQty || 1 : 1), len: String(item ? item.defaultLen || 0 : 7), ht: String(item ? item.defaultHt || 0 : 7),
@@ -98,10 +99,14 @@ export function saveCatItem(d: CatDraft): string {
     };
     Object.assign(payload, res);
     if (com) payload.com = com;
+    const kids = (d.children || []).filter(id => id !== payload.id);
+    if (kids.length) { payload.children = kids; parentFill(data, payload, data.catalog); }
     if (d.id) { const i = data.catalog.findIndex((c: any) => c.id === d.id); if (i < 0) return false;
       // keep data saved while combo items existed (parts and their sizes) — nothing reads it now, but it is not thrown away
       ['parts', 'partDims', 'own'].forEach(k => { if (data.catalog[i][k] !== undefined) payload[k] = data.catalog[i][k]; });
       data.catalog[i] = payload; } else data.catalog.push(payload);
+    // parents with this item as a child follow its new rates
+    data.catalog.forEach((c: any) => { if (isParent(c) && c.children.includes(payload.id)) parentFill(data, c, data.catalog); });
     saved = payload.name;
   });
   if (!ok) return 'Could not save. Please try again.';
@@ -131,4 +136,34 @@ export function loadStarter() {
     if (!added) return false;
   });
   toast(added > 0 ? `Added ${added} Pune starter item${added === 1 ? '' : 's'} to your catalog` : 'All Pune starter items are already in your catalog');
+}
+
+// ---- parent items with child items (e.g. wardrobe → carcass + shutters) ----
+// Each child is its own catalog item with its own rates and specifications. In an estimate the parent line holds the
+// main size; its children follow that size (unless one is changed by hand) and the parent is "1 set" at their total.
+export const isParent = (it: any) => Boolean(it && Array.isArray(it.children) && it.children.length);
+export function childItems(list: any[], ids: string[]) { return (ids || []).map(id => list.find(x => x.id === id)).filter(x => x && !isParent(x)); }
+const tierPartOf = (state: any, x: any, f: string, k: string) => (k !== 'A' && Number(x[f + k]) > 0 ? Number(x[f + k]) : Math.round((Number(x[f]) || 0) * tierMult(state, k)));
+/** One option's rate, material, labour and specifications for a child catalog item. */
+export function childTier(state: any, child: any, seg: string, k: string) {
+  const x = catSeg(child, seg);
+  return { rate: tierRate(state, x, k), mat: x.labourOnly ? 0 : tierPartOf(state, x, 'materialRate', k), lab: tierPartOf(state, x, 'labourRate', k), specs: tierSpecs(x, k), unit: x.unit || 'sq ft' };
+}
+/** A child's quantity for a size: sq ft children are length × height, others keep their own default quantity. */
+export function kidQty(unit: string, len: number, ht: number, qty: number) { return unit === 'sq ft' && len > 0 && ht > 0 ? Number((len * ht).toFixed(2)) : qty; }
+/** The child rows a parent line starts with, for one option, at the parent's size. */
+export function lineKids(state: any, parent: any, list: any[], seg: string, k: string, len: number, ht: number) {
+  return childItems(list, parent.children).map((c: any) => { const t = childTier(state, c, seg, k);
+    return { cid: c.id, name: c.name, specs: t.specs, unit: t.unit, rate: t.rate, mat: t.mat, lab: t.lab, len, ht, qty: kidQty(t.unit, len, ht, Number(c.defaultQty) || 1) }; });
+}
+/** Fill a parent's own rates (per unit, the children added up) and specifications from its children — for the list and the studio app. */
+export function parentFill(state: any, p: any, list: any[]) {
+  const kids = childItems(list, p.children); if (!kids.length) return;
+  const rates = (seg: string) => { const o: any = {};
+    (['A', 'B', 'C'] as const).forEach(k => { const sfx = k === 'A' ? '' : k; const ts = kids.map(c => childTier(state, c, seg, k));
+      o['materialRate' + sfx] = ts.reduce((t, x) => t + x.mat, 0); o['labourRate' + sfx] = ts.reduce((t, x) => t + x.lab, 0); o[k === 'A' ? 'sellingRate' : 'rate' + k] = ts.reduce((t, x) => t + x.rate, 0); });
+    return o; };
+  Object.assign(p, rates('residential'));
+  if (kids.some(hasComRates)) p.com = rates('commercial'); else delete p.com;
+  (['A', 'B', 'C'] as const).forEach(k => { p[k === 'A' ? 'specs' : 'specs' + k] = kids.map(c => { const sp = tierSpecs(c, k); return sp ? `${c.name}: ${sp}` : ''; }).filter(Boolean).join('\n'); });
 }

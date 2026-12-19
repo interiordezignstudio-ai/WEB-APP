@@ -140,11 +140,13 @@ export function estimateSpec(state: any, id: string, boq: any): Spec {
   const estNo = `${boq.estimateNo || 'EST-2026-041'} (Option ${k})`;
   const blocks: SpecBlock[] = [];
   const groups = (v.groups || []).length > 0;
+  // a parent line's children (e.g. wardrobe → carcass, shutters): each with its own heading, specifications, size, rate and amount
+  const kidRows = (it: any): any[] => (Array.isArray(it.kids) ? it.kids : []).map((kd: any) => ({ fill: '#FAFAF9', cells: ['', { main: `↳ ${kd.name}`, sub: kd.specs || '' }, kd.len && kd.ht && kd.unit === 'sq ft' ? `${kd.len} × ${kd.ht}` : '—', String(kd.qty ?? ''), kd.unit || '', formatINR(kd.rate), formatINR((Number(kd.qty) || 0) * (Number(kd.rate) || 0))] }));
   v.rooms.forEach((r: any, i: number) => {
     if (groups && r.group && (i === 0 || (v.rooms[i - 1].group || '') !== r.group)) blocks.push({ type: 'heading', band: true, text: r.group, right: `Section Total: ${formatINR(v.rooms.filter((x: any) => (x.group || '') === r.group).reduce((s: number, x: any) => s + roomAmt(x), 0))}` });
     blocks.push({ type: 'heading', text: r.name, right: `Room Sub-Total: ${formatINR(roomAmt(r))}` });
     blocks.push({ type: 'table', cols: [{ label: '#', w: 8 }, { label: 'Scope Description & Specifications', w: 76 }, { label: 'Dim (ft)', w: 19, align: 'right' }, { label: 'Qty', w: 15, align: 'right' }, { label: 'Unit', w: 16 }, { label: 'Rate (₹)', w: 25, align: 'right' }, { label: 'Amount (₹)', w: 27, align: 'right' }],
-      rows: (r.items || []).map((it: any, j: number) => ({ cells: [String(j + 1), { main: it.desc || '', sub: it.specs ? `Specifications: ${it.specs}` : '' }, it.len && it.ht ? `${it.len} × ${it.ht}` : '—', String(it.qty ?? ''), it.unit || '', formatINR(it.rate) + (it.labourOnly ? '\nLABOUR ONLY' : ''), formatINR((Number(it.qty) || 0) * (Number(it.rate) || 0))] })) });
+      rows: (r.items || []).flatMap((it: any, j: number) => [{ cells: [String(j + 1), { main: it.desc || '', sub: Array.isArray(it.kids) && it.kids.length ? `Size ${it.len || 0} × ${it.ht || 0} ft · ${it.kids.map((kd: any) => kd.name).join(' and ')} below` : it.specs ? `Specifications: ${it.specs}` : '' }, it.len && it.ht ? `${it.len} × ${it.ht}` : '—', String(it.qty ?? ''), it.unit || '', formatINR(it.rate) + (it.labourOnly ? '\nLABOUR ONLY' : ''), formatINR((Number(it.qty) || 0) * (Number(it.rate) || 0))] }, ...kidRows(it)]) });
   });
   const tot: [string, string, any?][] = [['BOQ Work Sub-Total', formatINR(sm.subtotal)]];
   feeLines(v, sm).forEach(([l, a]) => tot.push([l, formatINR(a)]));

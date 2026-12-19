@@ -1108,6 +1108,21 @@ button.att-r { cursor: pointer; } button.att-r:hover { background: var(--chip); 
 .bq-opt.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc); background: var(--soft); }
 .bq-opt:focus-visible { outline: 2px solid var(--acc); }
 .bq-opt.bq-link { border-style: dashed; }
+.cat-made { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+.cat-made > small { text-transform: uppercase; letter-spacing: .04em; color: var(--mut); font-weight: 600; }
+.cat-parts { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 10px; }
+.cat-parts th { text-align: right; color: var(--mut); font-weight: 600; padding: 6px; }
+.cat-parts th:first-child, .cat-parts td:first-child { text-align: left; }
+.cat-parts td { text-align: right; padding: 8px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+.cat-parts td small { display: block; color: var(--mut); }
+.bq-kid td { background: var(--soft); border-top: 0; }
+.bq-kid .bq-desc { padding-left: 28px; }
+.bq-kh { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-weight: 700; font-size: 14px; margin: 4px 0 6px; }
+.bq-kt { font: inherit; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); color: var(--mut); }
+button.bq-kt { cursor: pointer; } button.bq-kt:hover { border-color: var(--acc); color: var(--acc); }
+.bq-pnote { margin: 6px 0; font-size: 13px; color: var(--mut); }
+.bq-ps { color: var(--mut); font-size: 13px; white-space: nowrap; }
+.bq-ps small { display: block; font-size: 11px; }
 .ma-247 { display: grid; gap: 8px; margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
 .ma-247 .btn { justify-self: start; }
 .bq-opt.bq-link:hover { border-color: var(--acc); }

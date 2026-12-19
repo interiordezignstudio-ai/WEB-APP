@@ -4,7 +4,7 @@
 import { saveStudio, toast, uid } from './save';
 import { getDateOffset } from './tasks';
 import { scoped } from './access';
-import { catalog, catChange, catSeg, catInSeg, tierMult, tierRate, tierSpecs, CATALOG_CATEGORIES } from './catalog';
+import { catalog, catChange, catSeg, catInSeg, tierMult, tierRate, tierSpecs, CATALOG_CATEGORIES, childTier, isParent, kidQty, lineKids } from './catalog';
 
 export const BOQ_UNITS = ['sq ft', 'cu ft', 'rft', 'nos', 'trips', 'lump sum'];
 export const KEYS = ['A', 'B', 'C'] as const;
@@ -155,13 +155,25 @@ export function syncAll(data: any, boq: any, sourceKey?: string) {
         const mat = cm ? (tk === 'B' && Number(cm.materialRateB) > 0 ? Number(cm.materialRateB) : tk === 'C' && Number(cm.materialRateC) > 0 ? Number(cm.materialRateC) : Math.round((Number(cm.materialRate) || 0) * tMult)) : Math.round(bMat * tMult);
         const lab = cm ? (tk === 'B' && Number(cm.labourRateB) > 0 ? Number(cm.labourRateB) : tk === 'C' && Number(cm.labourRateC) > 0 ? Number(cm.labourRateC) : Math.round((Number(cm.labourRate) || 0) * tMult)) : Math.round(bLab * tMult);
         const own = findOwn(roomSrc, rIdx, itemSrc, iIdx); const keep = own && Boolean(own.labourOnly) === Boolean(itemSrc.labourOnly);
-        return { id: prev && prev.id ? prev.id : uid('bi'), code: itemSrc.code || '', desc: itemSrc.desc, specs: computedSpecs, len: Number(itemSrc.len) || 0, ht: Number(itemSrc.ht) || 0, qty: Number(itemSrc.qty) || 0, unit: itemSrc.unit || 'sq ft',
+        const out: any = { id: prev && prev.id ? prev.id : uid('bi'), code: itemSrc.code || '', desc: itemSrc.desc, specs: computedSpecs, len: Number(itemSrc.len) || 0, ht: Number(itemSrc.ht) || 0, qty: Number(itemSrc.qty) || 0, unit: itemSrc.unit || 'sq ft',
           materialRate: itemSrc.labourOnly ? 0 : mat, labourRate: lab, rate: itemSrc.labourOnly ? (cm && lab > 0 ? lab : computedRate) : computedRate,
           ...(itemSrc.labourOnly ? { labourOnly: true } : {}),
           ...(keep ? { id: own.id || prev?.id || uid('bi'), rate: Number(own.rate) || 0, materialRate: Number(own.materialRate) || 0, labourRate: Number(own.labourRate) || 0 } : {}),
           // lines saved while combo items existed ("1 set" at the total of its parts): keep this option's own total, and the parts data
           ...(itemSrc.partSizes ? (prev && prev.partSizes ? { rate: Number(prev.rate) || 0, materialRate: Number(prev.materialRate) || 0, labourRate: Number(prev.labourRate) || 0, partSizes: true, parts: prev.parts }
             : { rate: Math.round(((Number(itemSrc.rate) || 0) / srcMult) * tMult), materialRate: Math.round(bMat * tMult), labourRate: Math.round(bLab * tMult), partSizes: true, parts: JSON.parse(JSON.stringify(itemSrc.parts || [])) }) : {}) };
+        // a parent line (e.g. wardrobe): same children and sizes, each child at this option's rate
+        if (Array.isArray(itemSrc.kids)) {
+          const prevKids = keep && Array.isArray(own.kids) ? own.kids : [];
+          out.kids = itemSrc.kids.map((kd: any, n: number) => {
+            const c = kd.cid ? cat.find((x: any) => x.id === kd.cid) : null; const mine = prevKids.find((x: any) => x.cid === kd.cid && x.name === kd.name) || null;
+            const t = mine ? { rate: Number(mine.rate) || 0, mat: Number(mine.mat) || 0, lab: Number(mine.lab) || 0, specs: mine.specs } : c ? childTier(data, c, seg, tk)
+              : { rate: Math.round(((Number(kd.rate) || 0) / srcMult) * tMult), mat: Math.round(((Number(kd.mat) || 0) / srcMult) * tMult), lab: Math.round(((Number(kd.lab) || 0) / srcMult) * tMult), specs: (prev && prev.kids && prev.kids[n] && prev.kids[n].specs) || kd.specs || '' };
+            return { cid: kd.cid || '', name: kd.name, specs: t.specs || '', unit: kd.unit || 'sq ft', rate: t.rate, mat: t.mat, lab: t.lab, len: Number(kd.len) || 0, ht: Number(kd.ht) || 0, qty: Number(kd.qty) || 0, ...(kd.fixed ? { fixed: true } : {}) };
+          });
+          out.specs = itemSrc.specs || ''; applyKids(out);
+        }
+        return out;
       }) };
     });
   });
@@ -195,7 +207,8 @@ export function setSegment(state: any, id: string, seg: string) {
     boq.segment = seg;
     if (!reprice) return; const cat = catalog(data);
     KEYS.forEach(k => { const v = boq.versions[k]; if (!v) return; const pk = boq.isFinal ? (boq.finalTier || 'A') : k;
-      (v.rooms || []).forEach((r: any) => (r.items || []).forEach((it: any) => { const raw = it.code && cat.find((c: any) => c.code === it.code); if (!raw) return; const ci = catSeg(raw, seg);
+      (v.rooms || []).forEach((r: any) => (r.items || []).forEach((it: any) => { const raw = it.code && cat.find((c: any) => c.code === it.code); if (!raw || it.partSizes) return; const ci = catSeg(raw, seg);
+        if (Array.isArray(it.kids)) { it.kids.forEach((kd: any) => { const c = cat.find((x: any) => x.id === kd.cid); if (!c) return; const t = childTier(data, c, seg, pk); kd.rate = t.rate; kd.mat = t.mat; kd.lab = t.lab; }); applyKids(it); n++; return; }
         it.rate = tierRate(data, ci, pk); it.materialRate = tierPart(data, ci, pk, 'material'); it.labourRate = tierPart(data, ci, pk, 'labour'); n++; })); });
   }, false);
   toast(reprice ? `${n} line${n === 1 ? '' : 's'} updated to ${lbl} rates` : `This estimate now uses ${lbl} rates`);
@@ -275,7 +288,10 @@ export function addCatalogItem(id: string, catId: string, r: number) {
     const len = Number(ci.defaultLen) || 0, ht = Number(ci.defaultHt) || 0;
     const qty = ci.unit === 'sq ft' && len > 0 && ht > 0 ? Number((len * ht).toFixed(2)) : (Number(ci.defaultQty) || 1);
     const mat = tierPart(data, ci, pk, 'material'), lab = tierPart(data, ci, pk, 'labour');
-    v.rooms[rIdx].items.push({ id: uid('bi'), code: ci.code || '', desc: ci.name, specs: tierSpecs(ci, pk), len, ht, qty, unit: ci.unit, materialRate: ci.labourOnly ? 0 : mat, labourRate: lab, rate: ci.labourOnly && lab > 0 ? lab : tierRate(data, ci, pk), ...(ci.labourOnly ? { labourOnly: true } : {}) });
+    const line: any = { id: uid('bi'), code: ci.code || '', desc: ci.name, specs: tierSpecs(ci, pk), len, ht, qty, unit: ci.unit, materialRate: ci.labourOnly ? 0 : mat, labourRate: lab, rate: ci.labourOnly && lab > 0 ? lab : tierRate(data, ci, pk), ...(ci.labourOnly ? { labourOnly: true } : {}) };
+    // a parent item (e.g. wardrobe): its children start at its size, each with its own rate and specifications
+    if (isParent(raw)) { const kids = lineKids(data, raw, catalog(data), boqSeg(boq), pk, len, ht); if (kids.length) { line.kids = kids; line.specs = ''; applyKids(line); } }
+    v.rooms[rIdx].items.push(line);
     data.activeBoqClientId = id; name = ci.name;
   });
   if (name) toast(`Added “${name}” → rates & specs synced across Options A, B & C`);
@@ -295,12 +311,40 @@ export function setItemNum(id: string, r: number, i: number, field: string, raw:
   const val = Number(raw) || 0;
   return boqChange(id, ({ v }) => {
     const it = v.rooms[r]?.items[i]; if (!it) return false;
+    if (Array.isArray(it.kids)) { // parent line: its size goes to the children that follow it
+      if (field !== 'len' && field !== 'ht') return false;
+      it[field] = val; it.kids.forEach((kd: any) => { if (kd.fixed) return; kd[field] = val; kd.qty = kidQty(kd.unit, Number(kd.len) || 0, Number(kd.ht) || 0, Number(kd.qty) || 0); });
+      applyKids(it); return;
+    }
     it[field] = val;
     if ((field === 'len' || field === 'ht') && it.unit === 'sq ft') it.qty = Number(((Number(it.len) || 0) * (Number(it.ht) || 0)).toFixed(2));
     else if (field === 'materialRate' || field === 'labourRate') { if (it.labourOnly) it.materialRate = 0; it.rate = (Number(it.materialRate) || 0) + (Number(it.labourRate) || 0); }
     else if (field === 'rate') { if (it.labourOnly) { it.materialRate = 0; it.labourRate = val; } else { it.materialRate = Math.round(val * 0.68); it.labourRate = Math.max(0, val - it.materialRate); } }
   });
 }
+/** A parent line is "1 set" at the total of its children, so every total, fee and the studio app add it up as before. */
+export function applyKids(it: any) {
+  let tot = 0, mat = 0, lab = 0;
+  (it.kids || []).forEach((kd: any) => { const q = Number(kd.qty) || 0; tot += q * (Number(kd.rate) || 0); mat += q * (Number(kd.mat) || 0); lab += q * (Number(kd.lab) || 0); });
+  it.qty = 1; it.unit = 'set'; it.rate = Math.round(tot); it.materialRate = it.labourOnly ? 0 : Math.round(mat); it.labourRate = Math.round(lab);
+}
+/** A child's own size or quantity, changed by hand: it stops following the parent's size. */
+export function setKidNum(id: string, r: number, i: number, ki: number, f: 'len' | 'ht' | 'qty', raw: string) {
+  return boqChange(id, ({ v }) => {
+    const it = v.rooms[r]?.items[i]; const kd = it && it.kids && it.kids[ki]; if (!kd) return false;
+    kd[f] = Number(raw) || 0; kd.fixed = true;
+    if (f !== 'qty') kd.qty = kidQty(kd.unit, Number(kd.len) || 0, Number(kd.ht) || 0, Number(kd.qty) || 0);
+    applyKids(it);
+  });
+}
+/** The child follows the parent's size again. */
+export function kidFollow(id: string, r: number, i: number, ki: number) {
+  boqChange(id, ({ v }) => {
+    const it = v.rooms[r]?.items[i]; const kd = it && it.kids && it.kids[ki]; if (!kd) return false;
+    delete kd.fixed; kd.len = Number(it.len) || 0; kd.ht = Number(it.ht) || 0; kd.qty = kidQty(kd.unit, kd.len, kd.ht, Number(kd.qty) || 0); applyKids(it);
+  });
+}
+export const setKidSpecs = (id: string, r: number, i: number, ki: number, val: string) => boqChange(id, ({ v }) => { const kd = v.rooms[r]?.items[i]?.kids?.[ki]; if (!kd) return false; kd.specs = val; }, false);
 export function setItemUnit(id: string, r: number, i: number, unit: string) {
   boqChange(id, ({ v }) => { const it = v.rooms[r]?.items[i]; if (!it) return false; it.unit = unit;
     if (unit === 'sq ft' && Number(it.len) > 0 && Number(it.ht) > 0) it.qty = Number((Number(it.len) * Number(it.ht)).toFixed(2)); else if (unit === 'lump sum') it.qty = 1; else if (unit === 'trips' && !(Number(it.qty) > 0)) it.qty = 1; });
