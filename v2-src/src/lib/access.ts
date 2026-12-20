@@ -23,6 +23,8 @@ export function normPerm(o: any): Perms {
   o = o || {};
   const out: any = { tabs: ACCESS_SCREENS.map(x => x[0]).filter(t => t === 'dashboard' || t === 'attendance' || (o.tabs || []).includes(t)).concat(['portfolio', 'social', 'matcalc', 'tasks']) };
   ABILITIES.forEach(k => { out[k] = Boolean(o[k]); });
+  // Vendors & rates: for people who see money and manage the catalog or payments (no new role setting needed)
+  if (out.canSeeMoney && (out.tabs.includes('catalog') || out.tabs.includes('payments') || out.tabs.includes('billing'))) out.tabs.push('vendors');
   out.canSeeFinance = out.canSeeMoney && (o.canSeeFinance !== undefined ? Boolean(o.canSeeFinance) : (out.tabs.includes('billing') || out.tabs.includes('payments')));
   return out;
 }

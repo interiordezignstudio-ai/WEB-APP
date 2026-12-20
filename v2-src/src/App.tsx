@@ -10,6 +10,7 @@ import Leads from './Leads';
 import Alerts from './Alerts';
 import Clients from './Clients';
 import Payments from './Payments';
+import Vendors from './Vendors';
 import QuickPay from './QuickPay';
 import Search from './Search';
 import { Morning, MORNING_EVENT } from './Phone';
@@ -43,7 +44,7 @@ const isDrawer = () => matchMedia(DRAWER_MQ).matches; // the studio app signs yo
 type Item = { id: string; label: string };
 const NAV: [string, Item[]][] = [
   ['Studio', [{ id: 'dashboard', label: 'Home' }, { id: 'tasks', label: 'Tasks & reminders' }, { id: 'leads', label: 'Leads' }, { id: 'clients', label: 'Clients' }, { id: 'portfolio', label: 'Our work' }, { id: 'social', label: 'Social calendar' }, { id: 'attendance', label: 'Attendance & work' }]],
-  ['Estimates & money', [{ id: 'quickboq', label: 'Quick BOQ' }, { id: 'matcalc', label: 'Material calculator' }, { id: 'catalog', label: 'Item catalog' }, { id: 'boq', label: 'BOQ builder' }, { id: 'billing', label: 'GST bills' }, { id: 'payments', label: 'Payments' }]],
+  ['Estimates & money', [{ id: 'quickboq', label: 'Quick BOQ' }, { id: 'matcalc', label: 'Material calculator' }, { id: 'catalog', label: 'Item catalog' }, { id: 'boq', label: 'BOQ builder' }, { id: 'billing', label: 'GST bills' }, { id: 'payments', label: 'Payments' }, { id: 'vendors', label: 'Vendors & rates' }]],
   ['Admin', [{ id: 'team', label: 'Team & roles' }, { id: 'backup', label: 'Sync & backup' }, { id: 'trash', label: 'Trash' }]],
 ];
 const ALL = NAV.flatMap(g => g[1]);
@@ -279,7 +280,7 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
           }} />
         </header>
         <main className="page" id="page" ref={pageRef} tabIndex={-1}><Fragment key={visit}>
-          {route === 'dashboard' ? <Home state={state} staff={staff} go={go} /> : route === 'tasks' ? <Tasks state={state} staff={staff} go={go} /> : route === 'leads' ? <Leads state={state} staff={staff} go={go} /> : route === 'clients' ? <Clients state={state} staff={staff} go={go} /> : route === 'payments' ? <Payments state={state} staff={staff} go={go} /> : route === 'billing' ? <Bills state={state} staff={staff} go={go} /> : route === 'attendance' ? <Attendance state={state} staff={staff} /> : route === 'social' ? <Social state={state} staff={staff} /> : route === 'team' ? <Team state={state} staff={staff} /> : route === 'quickboq' ? <QuickBoq state={state} staff={staff} /> : route === 'catalog' ? <Catalog state={state} staff={staff} /> : route === 'matcalc' ? <MatCalc state={state} staff={staff} /> : route === 'portfolio' ? <Portfolio state={state} staff={staff} /> : route === 'boq' ? <Boq state={state} staff={staff} /> : route === 'backup' ? <Backup state={state} staff={staff} /> : route === 'trash' ? <Trash state={state} staff={staff} /> : <Home state={state} staff={staff} go={go} />}
+          {route === 'dashboard' ? <Home state={state} staff={staff} go={go} /> : route === 'tasks' ? <Tasks state={state} staff={staff} go={go} /> : route === 'leads' ? <Leads state={state} staff={staff} go={go} /> : route === 'clients' ? <Clients state={state} staff={staff} go={go} /> : route === 'payments' ? <Payments state={state} staff={staff} go={go} /> : route === 'vendors' ? <Vendors state={state} staff={staff} /> : route === 'billing' ? <Bills state={state} staff={staff} go={go} /> : route === 'attendance' ? <Attendance state={state} staff={staff} /> : route === 'social' ? <Social state={state} staff={staff} /> : route === 'team' ? <Team state={state} staff={staff} /> : route === 'quickboq' ? <QuickBoq state={state} staff={staff} /> : route === 'catalog' ? <Catalog state={state} staff={staff} /> : route === 'matcalc' ? <MatCalc state={state} staff={staff} /> : route === 'portfolio' ? <Portfolio state={state} staff={staff} /> : route === 'boq' ? <Boq state={state} staff={staff} /> : route === 'backup' ? <Backup state={state} staff={staff} /> : route === 'trash' ? <Trash state={state} staff={staff} /> : <Home state={state} staff={staff} go={go} />}
         </Fragment></main>
         {morning && <Morning state={state} staff={staff} go={go} close={() => setMorning(false)} />}
         {find && <Search state={state} staff={staff} screens={ALL.filter(i => allowed(i.id))} go={id => { setVisit(v => v + 1); go(id); }} close={() => setFind(false)} />}
