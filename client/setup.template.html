@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Set up client proposals · Interior Dezign Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf9f7;color:#241f1a;font:16px/1.58 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+main{width:min(795px,100%);margin:auto;padding:38px 23px 64px}header{padding:16px 0 18px;border-top:2px solid #955431}
+small{font-weight:660;letter-spacing:.16em;text-transform:uppercase;font-size:11px;color:#8b4a2b}
+h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.1;letter-spacing:-.035em}h1{font-size:clamp(39px,6vw,61px);margin:28px 0 12px}
+h2{font-size:clamp(27px,4vw,34px);margin:6px 0 16px}p{margin:10px 0}a{color:#884322;text-underline-offset:3px}
+section{margin-bottom:15px;padding:clamp(18px,4vw,32px);background:#fff;border:1px solid #e7e2dc;border-radius:15px}
+b,strong{font-weight:625}code{font-size:.95em;color:#733917;overflow-wrap:anywhere}ol,ul{margin:10px 0;padding-left:1.4em}li{padding-left:4px;margin:9px 0}
+li::marker{color:#8f4827;font-variant-numeric:tabular-nums}.note{background:#f7f1e9;border-radius:10px;padding:15px 18px;color:#583825;font-size:14.5px;margin-top:18px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 10px}button{font:inherit;border-radius:9px;font-weight:570;border:1px solid #874327;padding:10px 15px;background:#874327;color:white;cursor:pointer;font-size:14px;min-height:44px}
+button:hover{background:#663823}textarea{width:100%;height:190px;font-size:12px}label{display:flex;gap:13px;padding:12px 0;border-top:1px solid #ece7e1;cursor:pointer}input{width:18px;height:18px;accent-color:#844128;flex:none;margin:4px 0}input:checked+span{color:#47654c}
+summary{cursor:pointer;font-weight:570;padding:10px 0}details+details{border-top:1px solid #eee8e2}
+footer,#feedback{font-size:14px;color:#685f56}footer{padding:12px 2px}dt{font-weight:650;margin-top:11px}dd{margin:0}
+#sampleWindow{width:min(1380px,98vw);height:96vh;height:96dvh;max-width:98vw;max-height:98dvh;padding:0;border:0;border-radius:12px;background:#faf9f7}#sampleWindow[open]{display:flex;flex-direction:column}#sampleWindow::backdrop{background:rgba(30,22,16,.52)}#sampleWindow iframe{width:100%;flex:1;min-height:0;border:0}#sampleWindow nav{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:8px 14px;border-bottom:1px solid #e9e4df}body:has(#sampleWindow[open]){overflow:hidden}
+@media print{#sampleWindow{display:none!important}body{font-size:10pt;background:white}main{padding:0}section{padding:10px 0;border:0}header{padding:0}.controls,textarea,#feedback{display:none}h2{break-after:avoid}li,label{break-inside:avoid}}
+</style></head>
+<body><main><header>
+<small>Interior Dezign Studio &nbsp; / &nbsp; Installation</small>
+<h1>Share your first proposal</h1>
+<p>Your existing GitHub Pages site runs the studio app. A separate Google Apps Script web app displays one published estimate. You need your usual GitHub repository and the studio Google account that already connects to Drive.</p>
+<div class="controls"><button id="try" aria-haspopup="dialog">Try the client proposal</button></div>
+<p class="note"><strong>Try a change.</strong> Select Luxury and drop Wall panelling under Living &amp; dining. Your total should fall from ₹13,40,822 to ₹12,47,379. The sample uses fictional details. It shows the WhatsApp message without sending it. For a real iPhone test, use a published test link from step 4.</p>
+<dialog id="sampleWindow" aria-label="Interactive sample"><nav><small>Sample proposal</small><button id="done">Close sample</button></nav><iframe title="Sample proposal for Baner Residence" sandbox="allow-scripts allow-downloads"></iframe></dialog>
+</header>
+<section><small>01 &nbsp; / &nbsp; GitHub Pages</small>
+<h2>Update your studio app</h2>
+<ol>
+<li>Open <a href="https://interiordezignstudio-ai.github.io/WEB-APP/v2/" target="_blank" rel="noopener">your current studio</a> in the browser you normally use. In <b>Sync, backup &amp; branding</b>, select <b>Download full backup</b>. Keep the backup private. Save the current Git commit for rollback.</li>
+<li>Extract <code>IDS_GitHub_Pages_v2.zip</code> or use the identical <code>v2/</code> folder in the full package. In GitHub Desktop, open or clone your existing <b>WEB-APP</b> repository, select its current Pages publishing branch and pull the latest changes. If another developer has changed the app since the supplied build, review their changes before replacing files.</li>
+<li>Copy only the contents of the supplied <code>v2/</code> into the existing <code>WEB-APP/v2/</code> folder. Allow replacement of matching files. Confirm you have <code>v2/index.html</code>, <code>v2/assets/</code>, <code>v2/planreader/</code> and <code>v2/proposal-preview.html</code>. The upload contains 49 files, including <code>v2/proposal-setup.json</code>. Avoid double nesting. Keep the existing root engine, manifest, service worker and companion pages in place.</li>
+<li>Review the changes in GitHub Desktop. Commit only files in <code>v2/</code> and push to the current Pages branch. Keep all backups, drawings, setup files and client details outside the repository. Leave the existing Pages configuration and domain unchanged.</li>
+<li>After publishing completes, reopen the same URL online in your usual browser profile. Refresh if needed. Check your client count, existing estimates and Drive status. If you unexpectedly see a new admin setup, stop and check the browser profile and address. Keep site data intact.</li>
+</ol>
+</section>
+<section><small>02 &nbsp; / &nbsp; Studio settings</small>
+<h2>Create a private proposals folder</h2>
+<ol>
+<li>Sign in as a studio administrator. Open <b>Sync, backup &amp; branding → Interactive proposals</b> on a device connected directly to the studio Google account. You can also go to <b>BOQ builder → Share proposal → Proposal settings</b> from an estimate. Staff sync relay connections cannot publish.</li>
+<li>Check the default WhatsApp number <b>+91 80939 35151</b>. Enter the correct receiving number with country code if needed.</li>
+<li>Choose <b>Create or find private folder</b> and authorise Google if asked. Copy the displayed folder ID. The app creates <b>IDS · Preview proposals</b> in My Drive. Keep it private and separate from your studio backup folder.</li>
+</ol>
+<p class="note">Never give clients a Drive folder, original file or studio app URL. The folder ID belongs in your private script settings. The web app reads a single proposal using the unique link.</p>
+</section>
+<section><small>03 &nbsp; / &nbsp; Google Apps Script</small>
+<h2>Connect the client viewer</h2>
+<p>Use the same studio Google account for this entire step. Create a <b>new, separate project</b> at <a href="https://script.google.com/" target="_blank" rel="noopener">script.google.com</a> and name it <b>IDS Client Proposals</b>. Leave any existing sync or staff script alone.</p>
+<div class="controls"><button data-file="Code.gs">Copy Code.gs</button><button data-file="Client.html">Copy Client.html</button><button data-file="appsscript.json">Copy appsscript.json</button></div>
+<p id="feedback" role="status">Each button copies the complete file. The same files are included in the apps-script folder.</p>
+<textarea readonly hidden id="manual" aria-label="Selected file contents"></textarea>
+<ol>
+<li>In the editor, replace the entire contents of <b>Code.gs</b> with the first file. Then use the plus next to Files, choose <b>HTML</b> and enter the name <b>Client</b>. Replace all default HTML with the second file. Match the capital C.</li>
+<li>Open <b>Project Settings</b> using the gear. Enable <b>Show “appsscript.json” manifest file in editor</b>. Under <b>Script properties</b>, choose <b>Add script property</b>. Use the exact name <code>PROPOSAL_FOLDER_ID</code> and the folder ID copied in step 2 as its value. Save the properties.</li>
+<li>Return to the editor. Replace all of <b>appsscript.json</b> with the third file. Save all files. Review the script and its Drive read permission. Google grants read access at the account level. The supplied code restricts its lookups to the configured folder and validates the link, revision stamp and expiry.</li>
+<li>In the editor open <b>Code.gs</b>, select <b>verifyStudio_</b> and choose <b>Run</b>. Review and authorise your own project. Confirm the execution log says <b>Proposal folder and viewer ready</b>. If the check fails, verify the folder name, ID, private access and complete Client file.</li>
+<li>Choose <b>Deploy → New deployment → Select type → Web app</b>. Set <b>Execute as</b> to <b>Me</b> and <b>Who has access</b> to <b>Anyone</b>, including signed-out users. Deploy and authorise your own project. If your organisation blocks anonymous apps, contact your Workspace administrator. Keep the folder private.</li>
+<li>Copy the deployed web app URL ending in <code>/exec</code>. In the studio's <b>Interactive proposals</b> settings, paste it into <b>Apps Script web app URL</b>. Leave the branded address blank for now. Select <b>Save proposal settings</b>.</li>
+</ol>
+<p class="note">The bare deployment address has no proposal key and should show an unavailable message. Use the complete generated link for a real test. The editor’s <code>/dev</code> URL is for editors only.</p>
+</section>
+<section><small>04 &nbsp; / &nbsp; First publication</small>
+<h2>Try it with a sample estimate</h2>
+<ol>
+<li>In <b>BOQ builder</b>, use a sample client with no private details. Give each line a name and check the three scopes. Use <b>Lock scope</b> for required work, then save version <b>V1</b>. A locked linked component also requires its parent.</li>
+<li>Choose <b>Share proposal</b>. Enter the project title, select the revision and set a future validity date. The link expires at the end of that day in India. Current and saved estimates using the same revision label share one link. Use a new label such as V2 for a different link.</li>
+<li>Choose <b>Upload plan</b> with a JPG, PNG or PDF of up to 40 MB and 15 pages. Review each converted page. Only attach approved content. Pages are compressed to JPEG, each below 700 KB and up to 2,800 pixels on the long side. Small drawing details may soften. Keep the original privately.</li>
+<li>Select <b>Itemised prices</b> or <b>Room totals only</b>. Material and labour sharing starts off. Enabling it deliberately reveals the BOQ split, including estimated allocations where applicable. Check the client name, written specifications, scope text, brand banner and all visible prices in <b>Preview as client</b>.</li>
+<li>Choose <b>Save draft</b>. If prompted, select <b>Connect &amp; check link</b>. Select <b>Generate client link</b> and confirm the publication. <b>Copy link</b> includes the entire private key after the # symbol.</li>
+<li>Open the complete URL in a signed-out browser and on your iPhone from WhatsApp. When the checks below pass, use <b>Send via WhatsApp</b> for the intended recipient. Always review the number and message before tapping Send. The client's reply is a request for review. It leaves the saved BOQ untouched.</li>
+</ol>
+<p class="note"><b>Before using a real client</b> remember that anyone who receives or forwards the link can open it until revoked or expired. Changes in totals can reveal individual costs even with room-only pricing. Lock sensitive items or share a fixed quote when exact price confidentiality is essential.</p>
+</section>
+<section><small>05 &nbsp; / &nbsp; Verification</small>
+<h2>Check before sending</h2>
+<p>Tick each check on this page. It keeps no personal data or progress after closing.</p>
+<label><input type="checkbox"><span>Client records, leads, project stages, catalogue, furniture images, calendar and the existing studio banner are still available. Your usual Drive sync succeeds.</span></label>
+<label><input type="checkbox"><span>Edit a test quantity in B and verify A and C. Drag a room, an item and a linked wardrobe group. Check all three options and the original studio A4 export.</span></label>
+<label><input type="checkbox"><span>Compare the three published starting totals with the BOQ. Drop an optional line, switch tiers and check room totals, percentage or fixed fees, discounts and GST. Required items stay included. Check Restore and Reset.</span></label>
+<label><input type="checkbox"><span>Check room-only pricing on the published page and PDF. No unit prices or material and labour splits should appear. Repeat with explicit item pricing. Check material-only GST separately if you use it.</span></label>
+<label><input type="checkbox"><span>Open a JPEG and a multi-page PDF plan. On iPhone check pinch, pan, zoom, page controls, sticky totals and portrait rotation. Choose <b>Download customised PDF</b> and then <b>Download PDF</b> on mobile. Use Safari if the embedded browser blocks downloads. Inspect the customised PDF for retained items, the correct revision and totals.</span></label>
+<label><input type="checkbox"><span>Open WhatsApp and check both the outgoing proposal and the return selection with grouped dropped items. Check the recipient before sending. Cancel to avoid sending a test message.</span></label>
+<label><input type="checkbox"><span>Test two dummy clients in a signed-out browser. Each link opens only its own data. A shortened or altered key should fail. Verify Update keeps the URL, V2 gets another URL, and Regenerate and Revoke invalidate the corresponding old links on fresh load.</span></label>
+</section>
+<section><small>Reference</small><h2>After setup</h2>
+<details><summary>Updates, revocation and safe handling</summary>
+<p>Editing your BOQ or saving a draft leaves the published copy unchanged. Select the same revision and <b>Update link</b> to replace it for all current holders. <b>Regenerate</b> replaces the key, while <b>Revoke link</b> stops new opens. To disable an earlier version, select its saved revision or the corresponding <b>Manage link</b> entry and refresh status.</p>
+<p>Revoke each published revision before deleting an estimate or changing clients. Revocation cannot recall previously loaded pages, screenshots, messages or PDFs. Old files and replaced drawing pages remain in private Drive storage. For emergency suspension of all links, archive the web app deployment under <b>Deploy → Manage deployments</b>.</p>
+<p>Recheck the title, drawing, contact, branding and prices whenever publishing from a saved revision. Its stored scope and locks are paired with the current project details and drawing. If selections are sensitive, use a client-authenticated delivery method instead of an anonymous link.</p>
+</details>
+<details><summary>Short branded links and other devices</summary>
+<p>The standard URL uses Google's deployment address. For a shorter link, host the <b>Download redirect page</b> file as <code>index.html</code> on a separate HTTPS origin you control. Choose a dedicated address ending with a slash, with no analytics or third-party scripts. Enter it as the <b>Verified short address</b>, save and retest. It receives the private key, so avoid public URL shorteners.</p>
+<p>The studio WhatsApp number is saved in the studio profile. Republish to update existing links. Connection settings belong to each publishing browser. Use <b>Find private folder</b> with the same account and deploy URL. Draft drawing pages stay in that device's IndexedDB. Reattach the original on other devices. The approved published pages remain in Drive.</p>
+</details>
+<details><summary>How client pricing and downloads work</summary>
+<p>The single client page receives a limited snapshot. It never loads your studio app, backup or browser storage. For room-only pricing, hidden discounts and private material-based GST, revised pricing comes from Apps Script. A connection is required, and updates can take a moment. Visible itemised estimates with no private pricing inputs recalculate in the browser.</p>
+<p>For linked items, dropping a parent excludes its attached components. Restoring a child also restores its parent. A final or single-scope estimate uses one option. Fixed fees follow the BOQ even if all optional work is dropped. The A4 client summary contains rendered pages of retained work and totals. It excludes the original drawing and is image-based. The original studio PDF export stays available separately.</p>
+<p>The client page keeps selections only while open. Long WhatsApp messages have a copy-and-paste fallback. This Drive version does not collect view counts.</p>
+</details>
+<details><summary>Connection issues, upgrades and rollback</summary>
+<p>For Google sign-in prompts, verify that the web app runs as the owner with anonymous access and that the address ends in <code>/exec</code>. For an unavailable link, check the full key, expiry date, private folder property and account. Use <b>Refresh status</b> before retrying a failed publish. Apps Script is subject to Google quotas and network delays.</p>
+<p>To update the script later, replace the files and use <b>Deploy → Manage deployments → Edit → New version → Deploy</b> on the existing deployment to preserve the URL. Rolling back the GitHub commit changes the studio interface only. Revoke unwanted links separately. Do not clear site storage.</p>
+<p>For source details and test commands, see <code>README.md</code> inside the extracted folder.</p></details>
+</section>
+<footer>Google documentation &nbsp; <a href="https://developers.google.com/apps-script/guides/web">Web app deployments</a> · <a href="https://developers.google.com/apps-script/guides/properties">Script properties</a> · <a href="https://developers.google.com/apps-script/guides/html/communication">Client requests</a> · <a href="https://developers.google.com/apps-script/guides/services/quotas">Quotas</a></footer>
+</main><script>
+const files=/*BUNDLED_FILES*/;
+const example=/*SAMPLE_DEMO*/;
+const dialog=document.getElementById('sampleWindow'),frame=dialog.querySelector('iframe');
+document.getElementById('try').addEventListener('click',()=>{
+ dialog.showModal();
+ frame.srcdoc=new TextDecoder().decode(Uint8Array.from(atob(example),c=>c.charCodeAt(0)));
+});
+document.getElementById('done').addEventListener('click',()=>dialog.close());
+dialog.addEventListener('close',()=>{frame.srcdoc=''});
+const manual=document.getElementById('manual'),feedback=document.getElementById('feedback');
+for(const button of document.querySelectorAll('[data-file]')){
+ button.addEventListener('click',async()=>{
+  const name=button.dataset.file;
+  const body=new TextDecoder().decode(Uint8Array.from(atob(files[name]),c=>c.charCodeAt(0)));
+  manual.hidden=true;
+  try{
+    await navigator.clipboard.writeText(body);
+    feedback.textContent=name+' copied. Paste all of it into the matching file in Apps Script.';
+  }catch{
+    manual.hidden=false;manual.value=body;manual.focus();manual.select();
+    feedback.textContent=name+' selected below. Press Ctrl+C or ⌘C, then paste into Apps Script.';
+  }
+ });
+}
+</script></body></html>

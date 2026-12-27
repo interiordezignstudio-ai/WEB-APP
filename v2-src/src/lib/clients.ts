@@ -8,7 +8,7 @@ export const STAGE_SHORT = ['Design', 'Civil & Ceiling', 'Carpentry', 'Finishes'
 export const CLIENT_STATUSES = ['Active', 'On Hold', 'Completed'];
 export const NOTE_TYPES = ['Site Visit', 'Client Call', 'Meeting', 'Decision', 'Issue', 'General'];
 export const OWNERS: [string, string][] = [['salesOwner', 'Sales / BD'], ['designOwner', 'Interior Designer'], ['siteOwner', 'Site Supervisor'], ['billingOwner', 'Billing / Accounts']];
-export const HUB_TABS: [string, string][] = [['overview', 'Overview'], ['estimate', 'Estimate'], ['selections', 'Selections & POs'], ['payments', 'Payments'], ['sitebills', 'Site Bills'], ['site', 'Site & Timeline'], ['tasks', 'Tasks'], ['notes', 'Site Notes'], ['files', 'Files & Links']];
+export const HUB_TABS: [string, string][] = [['overview', 'Overview'], ['furniture', 'Furniture'], ['estimate', 'Estimate'], ['selections', 'Selections & POs'], ['payments', 'Payments'], ['sitebills', 'Site Bills'], ['site', 'Site & Timeline'], ['tasks', 'Tasks'], ['notes', 'Site Notes'], ['files', 'Files & Links']];
 
 export function normalizeClient(c: any) {
   if (!Array.isArray(c.notes)) c.notes = [];

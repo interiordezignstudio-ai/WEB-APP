@@ -63,7 +63,7 @@ export default function QuickBoq({ state, staff }: { state: any; staff: any }) {
                 <div className={'qb-row' + (x.on ? '' : ' off')} key={x.line.id} data-id={x.line.id}>
                   <input type="checkbox" checked={x.on} aria-label={`Include ${x.line.name}`} onChange={e => qbChange(qq => { qq.inc[x.line.id] = e.target.checked; })} />
                   <span className="qb-n">{x.line.name}</span>
-                  <span className="qb-q">{x.line.basis === 'lump' ? <small>lump sum</small> : <><Field className={'inp num' + (x.overridden ? ' ov' : '')} type="number" min={0} aria-label={`${x.line.name} quantity`} title={x.overridden ? 'Changed by you — clear it to use the automatic number' : 'Worked out automatically — you can change it'} value={x.qty} onValue={v => qbChange(qq => { qq.qty[x.line.id] = v; })} onDone={v => { if (v === '') qbChange(qq => { delete qq.qty[x.line.id]; }); }} /><small>{b[2]}</small></>}</span>
+                  <span className="qb-q">{x.line.basis === 'lump' ? <small>lump sum</small> : <><Field className={'inp num' + (x.overridden ? ' ov' : '')} type="number" inputMode="decimal" min={0} aria-label={`${x.line.name} quantity`} title={x.overridden ? 'Changed by you — clear it to use the automatic number' : 'Worked out automatically — you can change it'} value={x.qty} onValue={v => qbChange(qq => { qq.qty[x.line.id] = v; })} onDone={v => { if (v === '') qbChange(qq => { delete qq.qty[x.line.id]; }); }} /><small>{b[2]}</small></>}</span>
                   <span className="qb-rate">{formatINR(x.line.r[ti])}{x.line.basis === 'lump' ? '' : ' / ' + b[2].replace(/s$/, '')}</span>
                   <span className="qb-amt">{x.on ? qbMoney(x.amt[q.tier]) : '—'}</span>
                 </div>

@@ -17,6 +17,7 @@ import ClientPayments from './ClientPayments';
 import ClientSiteBills from './ClientSiteBills';
 import ClientFiles from './ClientFiles';
 import ClientSite from './ClientSite';
+import ClientFurniture from './ClientFurniture';
 import ClientSelections from './ClientSelections';
 import ClientEstimate from './ClientEstimate';
 import Dialog from './ui/Dialog';
@@ -52,7 +53,7 @@ export default function Clients({ state, staff, go }: { state: any; staff: any; 
   return (
     <div className="wrap clients">
       <div className="ph">
-        <div><h1 className="ttl">Clients</h1><p className="pmut">Everything for each client in one place — details, tasks, site notes and money.</p></div>
+        <div><h1 className="ttl">Clients</h1><p className="pmut">Track project stages, tasks and site activity.</p></div>
         <div className="h-acts"><ImportProject done={imported} />{perms.canEditClients && <button type="button" className="btn pri" onClick={() => setAdding(true)}>+ Add client</button>}</div>
       </div>
       <div className={'hub' + (openOnPhone ? ' open' : '')}>
@@ -109,12 +110,13 @@ function AddClient({ state, onClose, onAdded }: { state: any; onClose: () => voi
 }
 
 function Workspace({ c, state, staff, perms, tab, setTab, back, go }: { c: any; state: any; staff: any; perms: any; tab: string; setTab: (t: string) => void; back: () => void; go?: (r: string) => void }) {
+  const [showTools,setTools]=useState(false);
   const tabs = HUB_TABS.filter(([k]) => perms.canSeeFinance || (k !== 'payments' && k !== 'sitebills'));
   const stageIdx = Math.max(0, EXEC_STAGES.indexOf(c.stage));
   const tasks = (state.tasks || []).filter((t: any) => t.clientId === c.id);
   const [wa, setWa] = useState(false);
   const [arc, setArc] = useState(false);
-  const counts: Record<string, number> = { tasks: tasks.filter((t: any) => !t.done).length, notes: c.notes.length, files: c.links.length + (c.driveUrl ? 1 : 0) };
+  const counts: Record<string, number> = { furniture:c.furnitureList?.length||0, tasks: tasks.filter((t: any) => !t.done).length, notes: c.notes.length, files: c.links.length + (c.driveUrl ? 1 : 0) };
   const ro = !perms.canEditClients;
   const drive = safeHttpUrl(c.driveUrl);
   return (
@@ -129,15 +131,16 @@ function Workspace({ c, state, staff, perms, tab, setTab, back, go }: { c: any; 
             if (setStatus(c.id, st) && st === 'Completed' && perms.canSeeFinance) setTimeout(() => { if (window.confirm(`${c.name} is completed 🎉\n\nDownload the project archive now? One ZIP with every estimate, PO, bill and payment statement as PDF, an Excel workbook, all photos, and a master file you can import back into the app any time.`)) setArc(true); }, 350);
           }}>{CLIENT_STATUSES.map(s => <option key={s}>{s}</option>)}</select>
         </div>
-        <div className="hub-acts">
+        <div className="hub-acts" data-open={showTools}>
+          <button type="button" className="btn client-tools" aria-expanded={showTools} onClick={()=>setTools(!showTools)}><Icon name={showTools?'close':'more'} size={17}/>{showTools?'Close':'More'}</button>
           {c.phone && <a className="btn sm" href={'tel:' + String(c.phone).replace(/[^\d+]/g, '')}><Icon name="phone" size={15} />Call</a>}
           {c.phone && <button type="button" className="btn sm" onClick={() => setWa(true)}>WhatsApp</button>}
-          <button type="button" className="btn sm" onClick={() => setTab('tasks')}>+ Task</button>
+          <button type="button" className="btn sm quick-task" onClick={() => setTab('tasks')}>+ Task</button>
           <button type="button" className="btn sm" onClick={() => setTab('notes')}>+ Site note</button>
           {drive && <a className="btn sm" href={drive} target="_blank" rel="noopener">Drive folder <Icon name="out" size={14} /></a>}
           <MouButton c={c} state={state} staff={staff} perms={perms} goBackup={() => { if (go) { go('backup'); setTimeout(() => document.getElementById('esign-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 250); } }} />
           <button type="button" className="btn sm" onClick={() => setTab('estimate')}>Estimate</button>
-          {perms.canSeeFinance && <button type="button" className="btn sm" onClick={() => setArc(true)} title="ZIP with every PDF, an Excel workbook, photos and a master file">📦 Project archive</button>}
+          {perms.canSeeFinance && <button type="button" className="btn sm" onClick={() => setArc(true)} title="ZIP with every PDF, an Excel workbook, photos and a master file">Project archive</button>}
           {perms.canEditClients && <button type="button" className="btn sm danger hub-del" onClick={() => { if (window.confirm(deleteClientQuestion(state, c)) && deleteClient(c.id, staff)) back(); }}>Delete client</button>}
         </div>
         <KeepBanner c={c} can={Boolean(perms.canEditClients)} />
@@ -150,12 +153,13 @@ function Workspace({ c, state, staff, perms, tab, setTab, back, go }: { c: any; 
         </div>
       </div>
       <div className="hub-tabs chips" role="tablist">
-        {tabs.map(([k, l]) => <button type="button" role="tab" key={k} aria-selected={tab === k} className={'chip' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}{counts[k] ? <b>{counts[k]}</b> : null}</button>)}
+        {tabs.map(([k, l]) => <button type="button" role="tab" key={k} aria-label={k==='furniture'?l:undefined} aria-selected={tab === k} className={'chip' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}{counts[k] ? <b>{counts[k]}</b> : null}</button>)}
       </div>
       {tab === 'overview' ? <Overview c={c} state={state} staff={staff} perms={perms} tasks={tasks} setTab={setTab} />
         : tab === 'tasks' ? <ClientTasks c={c} state={state} staff={staff} tasks={tasks} />
         : tab === 'notes' ? <Notes c={c} state={state} staff={staff} perms={perms} />
         : tab === 'payments' && perms.canSeeFinance ? <ClientPayments c={c} state={state} staff={staff} perms={perms} />
+        : tab === 'furniture' ? <ClientFurniture c={c} state={state} perms={perms} />
         : tab === 'estimate' ? <ClientEstimate c={c} state={state} perms={perms} />
         : tab === 'selections' ? <ClientSelections c={c} state={state} staff={staff} perms={perms} />
         : tab === 'site' ? <ClientSite c={c} state={state} staff={staff} perms={perms} />

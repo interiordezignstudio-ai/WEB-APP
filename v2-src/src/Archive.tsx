@@ -24,7 +24,7 @@ export function ArchiveDialog({ clientId, name, perms, close }: { clientId: stri
 /** "Import project" — bring a project back from its master file. */
 export function ImportProject({ done }: { done: (clientId: string) => void }) {
   return (
-    <label className="btn" title="Bring back a project from its master file (.idsproject.json)">⬆ Import project
+    <label className="btn" title="Bring back a project from its master file (.idsproject.json)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5"/></svg> Import project
       <input type="file" accept=".json,application/json" hidden aria-label="Import project file" onChange={async e => {
         const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
         const id = await importProjectFile(f, q => window.confirm(q)); if (id) done(id);

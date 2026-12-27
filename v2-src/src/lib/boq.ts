@@ -90,6 +90,32 @@ export function itemMatLab(it: any) {
   const labRate = hasSplit ? (Number(it.labourRate) || 0) : Math.max(0, rate - matRate);
   return { matTotal: qty * matRate, labTotal: qty * labRate, matRate, labRate };
 }
+export type RoomRateView = 'default' | 'combined' | 'split' | 'split-pdf';
+export function roomShowsSplit(room: any, defaultSplit: boolean): boolean {
+  if (room.rateView === 'combined') return false;
+  return room.rateView === 'split' || room.rateView === 'split-pdf' || defaultSplit;
+}
+export const roomPrintsSplit = (room: any) => room.rateView === 'split-pdf';
+export function rateSource(it: any, parts = itemMatLab(it)) {
+  if (it.labourOnly) return 'saved';
+  const rate = Number(it.rate) || 0;
+  const {matRate, labRate} = parts;
+  if (rate && !(Number(it.materialRate) > 0 || Number(it.labourRate) > 0)) return 'estimated';
+  // Allow one paisa of rounding when a hidden discount is folded into both rates.
+  return Math.abs(matRate + labRate - rate) > 0.010001 ? 'mismatch' : 'saved';
+}
+export function roomRateTotals(room: any) {
+  let material = 0, labour = 0, estimated = false, mismatch = false;
+  for (const it of room.items || []) {
+    const part = itemMatLab(it);
+    material += part.matTotal;
+    labour += part.labTotal;
+    const source = rateSource(it, part);
+    if (source === 'estimated') estimated = true;
+    if (source === 'mismatch') mismatch = true;
+  }
+  return {material, labour, estimated, mismatch};
+}
 export const lineAmt = (it: any) => (Number(it.qty) || 0) * (Number(it.rate) || 0);
 export const roomAmt = (r: any) => (r.items || []).reduce((s: number, it: any) => s + lineAmt(it), 0);
 export const feesCombinedOn = (v: any) => Boolean(v && v.feesCombined);
@@ -165,7 +191,7 @@ export function syncAll(data: any, boq: any, sourceKey?: string) {
     };
     tgt.rooms = (src.rooms || []).map((roomSrc: any, rIdx: number) => {
       const existing = (tgt.rooms || [])[rIdx]; const idMap: Record<string, string> = {};
-      const room = { name: roomSrc.name, group: roomSrc.group || '', items: (roomSrc.items || []).map((itemSrc: any, iIdx: number) => {
+      const room = { name: roomSrc.name, group: roomSrc.group || '', ...(roomSrc.rateView ? { rateView: roomSrc.rateView } : {}), items: (roomSrc.items || []).map((itemSrc: any, iIdx: number) => {
         const cm = itemSrc.code ? catSeg(cat.find((c: any) => c.code === itemSrc.code), seg) : null;
         const computedRate = cm ? tierRate(data, cm, tk) : Math.round(((Number(itemSrc.rate) || 0) / srcMult) * tMult);
         const prev = existing && existing.items ? existing.items[iIdx] : null;
@@ -177,6 +203,7 @@ export function syncAll(data: any, boq: any, sourceKey?: string) {
         const out: any = { id: prev && prev.id ? prev.id : uid('bi'), code: itemSrc.code || '', desc: itemSrc.desc, specs: computedSpecs, len: Number(itemSrc.len) || 0, ht: Number(itemSrc.ht) || 0, qty: Number(itemSrc.qty) || 0, unit: itemSrc.unit || 'sq ft',
           materialRate: itemSrc.labourOnly ? 0 : mat, labourRate: lab, rate: itemSrc.labourOnly ? (cm && lab > 0 ? lab : computedRate) : computedRate,
           ...(itemSrc.labourOnly ? { labourOnly: true } : {}),
+          ...(itemSrc.coreScope ? { coreScope: true } : {}),
           ...(keep ? { id: own.id || prev?.id || uid('bi'), rate: Number(own.rate) || 0, materialRate: Number(own.materialRate) || 0, labourRate: Number(own.labourRate) || 0 } : {}),
           // lines saved while combo items existed ("1 set" at the total of its parts): keep this option's own total, and the parts data
           ...(itemSrc.partSizes ? (prev && prev.partSizes ? { rate: Number(prev.rate) || 0, materialRate: Number(prev.materialRate) || 0, labourRate: Number(prev.labourRate) || 0, partSizes: true, parts: prev.parts }
@@ -237,7 +264,33 @@ export function toggleRateSync(state: any, id: string) {
     boqChange(id, ({ boq }) => { boq.ratesSeparate = false; }); toast('Rates synced again from Option ' + cur);
   }
 }
-export const toggleRateMode = (state: any) => { saveStudio(data => { data.boqSeparateRates = !data.boqSeparateRates; }); toast(!state.boqSeparateRates ? 'Switched to Separate Material + Labour + Combined Rate columns' : 'Switched to Combined Rate — material & labour figures hidden'); };
+// Match the displayed room by section, name and occurrence. Work on shallow copies
+// for sorting so changing a display preference never reprices, reorders or recreates items.
+export function setRoomRateView(id: string, index: number, view: RoomRateView) {
+  const ok = boqChange(id, ({boq, v}) => {
+    const ordered = (version: any) => {
+      const copy = {...version, rooms:(version?.rooms || []).map((room: any) => ({name:room.name, group:room.group, room}))};
+      grpNormalize(copy);
+      return copy.rooms;
+    };
+    const rooms = ordered(v);
+    const selected = rooms[index];
+    if (!selected) return false;
+    const matches = (r: any) => r.name === selected.name && r.group === selected.group;
+    const occurrence = rooms.slice(0, index).filter(matches).length;
+    for (const k of KEYS) {
+      const other = boq.versions[k];
+      if (!other || (boq.isFinal && other !== v)) continue;
+      const match = other === v ? selected : ordered(other).filter(matches)[occurrence];
+      if (!match) continue;
+      if (view === 'default') delete match.room.rateView;
+      else match.room.rateView = view;
+    }
+  }, false);
+  if (!ok) toast('Could not save this room’s rate display. Try again.');
+  return ok;
+}
+export const toggleRateMode = (state: any) => { saveStudio(data => { data.boqSeparateRates = !data.boqSeparateRates; }); toast(!state.boqSeparateRates ? 'Default rates now show material and labour. Room overrides stay in place.' : 'Default rates are combined. Room overrides stay in place.'); };
 export function approve(id: string) { let t = ''; boqChange(id, ({ boq }) => { boq.approvedVersion = boq.activeVersion; t = boq.versions[boq.activeVersion].title; }, false); toast(`Approved ${t} for GST Billing!`); }
 export function syncFromActive(id: string) { let k = ''; boqChange(id, ({ boq }) => { k = boq.activeVersion; }); toast(`Synced Option ${k} across all 3 options with respective tier rates!`); }
 export function clearAllRooms(state: any, id: string) { const u = snapRooms(id, 'Rooms restored')(state); boqChange(id, ({ boq }) => { KEYS.forEach(k => { if (boq.versions[k]) boq.versions[k].rooms = []; }); }, false); toast('Cleared all rooms & items across Options A, B & C', u); }
@@ -254,6 +307,7 @@ export function duplicateRoom(id: string, r: number) {
     KEYS.forEach(k => {
       const ver = boq.versions[k]; const room = ver && ver.rooms && ver.rooms[r]; if (!room) return;
       const copy = JSON.parse(JSON.stringify(room)); copy.name = nm;
+      if (roomPrintsSplit(copy)) copy.rateView = 'split';
       copy.items = (copy.items || []).map((it: any, i: number) => { const key = it.id || 'i' + i; ids[key] = ids[key] || uid('bi'); return { ...it, id: ids[key] }; });
       copy.items.forEach((it: any) => { if (it.kidOf) { ids[it.kidOf] = ids[it.kidOf] || uid('bi'); it.kidOf = ids[it.kidOf]; } });
       ver.rooms.splice(r + 1, 0, copy);
@@ -312,12 +366,14 @@ export function addCatalogItem(id: string, catId: string, r: number) {
   });
   if (name) toast(`Added “${name}” → rates & specs synced across Options A, B & C`);
 }
-export type Inline = { desc: string; specs: string; len: string; ht: string; unit: string; rate: string; mat: string; lab: string };
+export type Inline = { desc: string; specs: string; len: string; ht: string; unit: string; rate: string; mat: string; lab: string; customSplit?: boolean };
 export const blankInline = (): Inline => ({ desc: '', specs: '', len: '1', ht: '1', unit: 'sq ft', rate: '48500', mat: '33000', lab: '15500' });
 export function addInline(id: string, r: number, f: Inline, split: boolean) {
   const desc = f.desc.trim(); if (!desc) { toast('Enter a scope item title first'); return false; }
   const len = Number(f.len) || 0, ht = Number(f.ht) || 0, unit = f.unit || 'sq ft', rv = Number(f.rate) || 0;
-  const mat = split ? Number(f.mat) || 0 : Math.round(rv * 0.68); const lab = split ? Number(f.lab) || 0 : Math.max(0, rv - mat);
+  // Preserve any manually entered allocation if the room is folded back to a combined rate before Add.
+  const useParts = split || f.customSplit;
+  const mat = useParts ? Number(f.mat) || 0 : Math.round(rv * 0.68); const lab = useParts ? Number(f.lab) || 0 : Math.max(0, rv - mat);
   const rate = rv || mat + lab; const qty = unit === 'sq ft' ? Number((len * ht).toFixed(2)) : (len || 1);
   boqChange(id, ({ v }) => { if (!v.rooms[r]) return false; v.rooms[r].items.push({ id: uid('bi'), code: 'CUSTOM', desc, specs: f.specs.trim(), len, ht, qty, unit, materialRate: mat, labourRate: lab, rate }); });
   toast('Item added to this estimate (Options A, B & C) — not saved to the Item Catalog'); return true;
@@ -384,7 +440,11 @@ export function duplicateEstimate(id: string) {
   const newId = uid('est'); let no = '';
   saveStudio(data => { if (!data.customEstimates) data.customEstimates = []; const src = ensureBoq(data, id); no = nextEstNo(data); const name = src.clientName ? `${src.clientName} (Copy)` : 'Copied Client Estimate';
     data.customEstimates.unshift({ id: newId, estimateNo: no, clientName: name });
-    const c = JSON.parse(JSON.stringify(src)); delete c._mt; c.estimateNo = no; c.estimateDate = getDateOffset(0); c.clientName = name; c.approvedVersion = ''; data.boqs[newId] = c; data.activeBoqClientId = newId; });
+    const c = JSON.parse(JSON.stringify(src)); delete c._mt; c.estimateNo = no; c.estimateDate = getDateOffset(0); c.clientName = name; c.approvedVersion = '';
+    for (const k of KEYS) for (const room of c.versions[k]?.rooms || []) {
+      if (roomPrintsSplit(room)) room.rateView = 'split';
+    }
+    data.boqs[newId] = c; data.activeBoqClientId = newId; });
   toast(`Duplicated as ${no}`);
 }
 export function deleteEstimate(state: any, staff: any, id: string) {

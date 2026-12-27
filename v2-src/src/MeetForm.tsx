@@ -2,6 +2,7 @@
 // First meeting form on a lead (the studio's Client Meeting Questionnaire): tick the answers, see the lead score,
 // save it to the lead, and make the client PDF (meeting summary).
 import { useState } from 'react';
+import WorkPicker from './WorkPicker';
 import Dialog from './ui/Dialog';
 import DocPreview from './DocPreview';
 import { toast } from './lib/save';
@@ -43,6 +44,9 @@ export default function MeetForm({ state, l, staff, name, close }: { state: any;
   };
   const field = (fd: MfField) => {
     const v = f.a[fd.k];
+    if (fd.k==='services') return <div className="fl wide mf-f" key={fd.k}><small>{fd.label}</small>
+      <WorkPicker label={fd.label} options={fd.opts!} selected={v||[]} change={items=>set(fd.k,items)}/>
+    </div>;
     if (fd.type === 'one' || fd.type === 'many') {
       const list: string[] = fd.type === 'many' ? (v || []) : [];
       return <div className="fl wide mf-f" key={fd.k}><small>{fd.label}</small><div className="chips">{fd.opts!.map(o => {

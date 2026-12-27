@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Site requirements on a lead: the summary in the lead window, and the room-by-room editor — as the studio app.
 import { useEffect, useRef, useState } from 'react';
+import WorkPicker from './WorkPicker';
 import Dialog from './ui/Dialog';
 import { uid } from './lib/save';
 import { fmtDay } from './lib/site';
@@ -59,7 +60,7 @@ export function SiteReqEditor({ l, staff, close }: { l: any; staff: any; close: 
         <div className="chips">{SR_ROOMS.map(([n]) => <button type="button" key={n} className="chip" onClick={() => addRoom(n)}>+ {n}</button>)}<button type="button" className="chip dash" onClick={() => addRoom('')}>+ Other room</button></div></div>
       {!s.rooms.length && <p className="sr-empty">Tap a room above, then tap the things the client wants in it — like <b>TV unit</b> in the living room or <b>Bed</b> and <b>Wardrobe</b> in a bedroom.</p>}
       {s.rooms.map((r: any) => {
-        const picked = new Set((r.items || []).map((i: any) => String(i.name || '').trim().toLowerCase()));
+        const picked = (r.items || []).map((i: any) => String(i.name || '').trim());
         return (
           <section className="sr-room" key={r.id} data-sr-room={r.id}>
             <div className="sr-room-h">
@@ -67,7 +68,7 @@ export function SiteReqEditor({ l, staff, close }: { l: any; staff: any; close: 
               <button type="button" className="btn sm danger" onClick={() => delRoom(r)}>Delete room</button>
             </div>
             <small className="sr-hint">Tap to add · tap again to remove</small>
-            <div className="chips">{srSuggest(r).map(n => { const on = picked.has(n.toLowerCase()); return <button type="button" key={n} className={'chip' + (on ? ' on' : '')} aria-pressed={on} onClick={() => pick(r, n)}>{on ? '✓ ' : ''}{n}</button>; })}</div>
+            <WorkPicker label={(r.name||'Room')+' requirements'} options={srSuggest(r)} selected={picked} onItem={n=>pick(r,n)}/>
             {(r.items || []).length > 0 && <div className="sr-items">{r.items.map((it: any, i: number) => (
               <div className="sr-item" key={it.id}>
                 <span className="sr-num">{i + 1}</span>

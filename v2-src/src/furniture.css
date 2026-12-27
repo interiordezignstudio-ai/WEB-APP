@@ -1,0 +1,127 @@
+.furnish{display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:14px;container-type:inline-size}
+.furnish :is(h3,h4,p),.fur-label :is(h3,p){margin:0;overflow-wrap:anywhere}
+.furnish h3,.fur-label h3{font-weight:625;font-size:1.08rem;letter-spacing:-.035em}
+.furnish p,.fur-label p{font-size:.9rem;line-height:1.5;color:var(--mut)}
+.os .furnish .btn,.os .fur-upload .btn,.os .fur-panel .btn,.os .fur-add-surface,.os .fur-save .btn{gap:7px;min-height:44px}
+.os .furnish>.card{min-width:0;box-shadow:0 2px 7px #311c0f04}
+.os .furnish .fur-start{display:grid;place-items:center;justify-content:center;gap:12px;text-align:center;padding:36px 20px 44px}
+.fur-start h3{font-size:1.32rem}
+.fur-start p{max-width:39ch;text-wrap:pretty}
+.fur-sketch{color:var(--mut);display:block}
+.fur-buttons,.fur-filters,.fur-actions,.fur-upload,.fur-title,.fur-panel-head,.fur-room>header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fur-start .fur-buttons{justify-content:center;margin-top:6px}
+.fur-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:18px}
+.fur-top>div:first-child{flex:1 1 140px;overflow-wrap:anywhere}
+.fur-top p{margin-top:2px}
+.fur-filters{flex:1 0 100%;padding-top:14px;border-top:1px solid var(--line)}
+.fur-filters select.inp{min-width:0;max-width:280px;flex:1 1 90px}
+.fur-filters button.btn{margin-left:auto;white-space:nowrap}
+.os .furnish .fur-room{padding:0}
+.fur-room>header,.fur-title,.fur-panel-head{justify-content:space-between}
+.fur-room>header{padding:15px 18px;background:color-mix(in srgb,var(--soft) 50%,var(--surf));border-radius:16px 16px 0 0}
+.fur-room>header span,.fur-title span,.fur-empty{font-size:.86rem;line-height:1.4;color:var(--mut);font-variant-numeric:tabular-nums}
+.fur-room>article{padding:18px;display:grid;gap:7px;min-width:0;grid-template-columns:minmax(0,1fr);border-top:1px solid var(--line)}
+.fur-title h4{font-size:1.02rem;font-weight:625;letter-spacing:-.025em}
+.fur-title span{background:var(--work);padding:4px 9px;border:1px solid var(--line);border-radius:10px;font-weight:540;color:var(--ink)}
+.fur-room .fur-size{display:flex;align-items:center;gap:6px;color:var(--acc);font-variant-numeric:tabular-nums}
+.fur-room .fur-size svg{flex:none}
+.fur-room .fur-notes{white-space:pre-line}
+.fur-surfaces{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(226px,100%),1fr));gap:9px;margin-top:5px}
+.fur-surface{display:flex;align-items:center;gap:12px;padding:13px;background:var(--work);border:1px solid var(--line);border-radius:13px;min-width:0}
+.fur-surface>div{display:grid;min-width:0;gap:4px;overflow-wrap:anywhere;line-height:1.42}
+.fur-surface b{font-weight:580;font-size:.94rem}
+.fur-surface span{font-weight:560;color:var(--acc);font-size:.85rem}
+.fur-surface small{font-size:.85rem;color:var(--mut)}
+.fur-sample,.fur-upload img{border-radius:9px;border:none;object-fit:cover;flex:none}
+.fur-sample{padding:0;cursor:zoom-in;overflow:hidden;background:none;width:62px;height:66px}
+.fur-sample img{width:100%;height:100%;object-fit:cover}
+.fur-actions{margin-top:5px}
+.fur-actions .danger{margin-left:auto;min-width:44px}
+.os .fur-actions .btn{padding-inline:13px;font-size:.9rem}
+.fur-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
+.fur-grid .fl{min-width:0;gap:6px}
+.fur-grid .fl>small,.fur-panel-head b{color:var(--ink);font-size:.88rem;font-weight:550}
+.os .fur-grid .inp{min-width:0;padding-inline:12px;min-height:44px}
+.fur-label{padding-top:10px}
+.fur-label p{margin-top:4px}
+.fur-panel{border-radius:15px;border:1px solid var(--line);padding:4px 15px 14px;background:var(--surf)}
+.fur-panel-head{margin-bottom:6px}
+.fur-panel-head b{color:var(--acc)}
+.os .fur-panel-head button.btn{font-size:.86rem;font-weight:500;border:none;background:none;color:var(--mut);box-shadow:none;padding:0 3px}
+.fur-upload{margin-top:12px}
+.os .fur-upload button.btn,.os .fur-add-surface{padding-inline:12px;font-size:.89rem}
+.os .fur-add-surface{color:var(--acc);align-self:flex-start;justify-self:start}
+.fur-save{position:sticky;bottom:-22px;background:var(--work);border-top:1px solid var(--line);padding:10px 0 16px;z-index:2}
+.fur-save [role=alert]{display:block;color:var(--late,#ae4e39);font-size:.9rem;padding:2px 0 6px}
+.fur-pick{display:grid;gap:8px;min-width:0}
+.fur-pick button{cursor:pointer;display:grid;gap:4px;font:inherit;font-size:.93rem;color:var(--ink);background:var(--surf);border:1px solid var(--line);padding:13px;text-align:left;border-radius:14px;overflow-wrap:anywhere}
+.fur-pick button:hover,.fur-pick button:focus-visible{border-color:var(--acc)}
+.fur-pick button small,.fur-pick button span{font-size:.88rem;color:var(--mut)}
+.fur-pick button small{color:var(--acc)}
+@container (max-width:500px){
+  .fur-buttons,.fur-filters{width:100%;gap:6px}
+  .os .furnish .fur-buttons .btn,.os .furnish .fur-filters .btn{font-size:.855rem;padding:0 10px;gap:5px}
+  .os .fur-buttons .btn{flex-grow:1}
+  .os .furnish .fur-start{padding:22px 14px 26px}
+  .fur-top,.fur-room>article,.fur-room>header{padding:14px}
+  .fur-surfaces{grid-template-columns:1fr}
+}
+@media (max-width:767px){
+  .fur-save{bottom:-16px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+  .os .fur-grid .inp{font-size:16px}
+  .fur-panel{padding-inline:11px}
+  .fur-grid{gap:12px 9px}
+}
+@media (max-width:540px){
+  .fur-grid:not(.fur-panel .fur-grid){grid-template-columns:minmax(0,1fr) 94px}
+  .fur-grid:not(.fur-panel .fur-grid)>.fl:nth-child(-n+2){grid-column:1/-1}
+  .fur-panel .fur-grid>.fl:nth-child(-n+2){grid-column:1/-1}
+  .fur-grid .fl>small{font-size:13px}
+  .os .fur-grid .inp{padding-inline:9px}
+}
+@media(max-width:360px){.fur-panel .fur-grid{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-motion=reduced]) :is(.fur-start,.fur-room>article,.fur-panel){animation:fur-enter 225ms cubic-bezier(.22,1,.36,1) backwards}
+  .fur-room>article:nth-child(3){animation-delay:28ms}
+  .fur-room>article:nth-child(4){animation-delay:54ms}
+}
+@keyframes fur-enter{from{opacity:0;transform:translate3d(0,8px,0)}}
+@media print{.fur-actions,.fur-filters,.fur-buttons,.fur-save{display:none!important}.fur-room>article{animation:none!important;break-inside:avoid}}
+
+/* The piece and its surface samples are separate references. */
+.fur-overview,.fur-media,.fur-media-buttons{display:flex;gap:14px;align-items:center;min-width:0}
+.fur-overview{align-items:flex-start}
+.fur-description{flex:1;display:grid;gap:6px;grid-template-columns:minmax(0,1fr);min-width:0}
+.fur-picture,.fur-attach,.fur-camera,.fur-media>img{background:var(--work);border-radius:12px;border:1px solid var(--line);padding:0;flex:none;overflow:hidden}
+.fur-picture{width:min(32%,164px);aspect-ratio:4/3;cursor:zoom-in}
+.fur-picture img,.fur-media>img{display:block;object-fit:contain}
+.fur-picture img{width:100%;height:100%}
+.fur-attach,.fur-camera{display:grid;place-content:center;justify-items:center;gap:7px;color:var(--acc);border-style:dashed;background:color-mix(in srgb,var(--acc) 4%,var(--surf));border-color:color-mix(in srgb,var(--acc) 38%,var(--line))}
+.fur-attach{font:inherit;font-weight:550;font-size:.83rem;width:98px;min-height:80px;cursor:pointer}
+.fur-attach:hover,.fur-picture:hover{border-color:var(--acc)}
+.fur-media{padding:14px;border:1px solid var(--line);border-radius:15px;background:var(--surf);flex-wrap:wrap}
+.fur-media>img{width:116px;height:90px}
+.fur-camera{width:54px;height:54px}
+.fur-media-text{display:grid;gap:4px;flex:1 1 135px;min-width:0;overflow-wrap:anywhere}
+.fur-media-text b{color:var(--ink);font-size:.96rem;font-weight:600}
+.fur-media-text small{color:var(--mut);font-size:.84rem;line-height:1.45}
+.fur-media-buttons{gap:7px;flex-wrap:wrap}
+.os .fur-media-buttons .btn{min-height:44px;min-width:44px;padding-inline:12px;gap:7px;font-size:.9rem}
+@container (max-width:500px){
+  .fur-overview{gap:11px}
+  .fur-attach{width:82px;font-size:.79rem}
+  .fur-picture{width:31%;aspect-ratio:1}
+  .fur-title{gap:5px}
+}
+@media(max-width:540px){
+  .fur-media{padding:12px;gap:10px}
+  .fur-media>img{width:86px;height:76px}
+  .fur-media-buttons{width:100%}
+  .fur-media-buttons .btn:first-child{flex:1}
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-motion=reduced]) :is(.fur-picture,.fur-attach){transition:transform 180ms cubic-bezier(.22,1,.36,1)}
+  html:not([data-motion=reduced]) :is(.fur-picture,.fur-attach):active{transform:scale(.98)}
+  html:not([data-motion=reduced]) .fur-media>img{animation:fur-enter 210ms cubic-bezier(.22,1,.36,1)}
+}
+@media print{.fur-attach{display:none}}

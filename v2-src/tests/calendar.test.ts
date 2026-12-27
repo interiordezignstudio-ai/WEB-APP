@@ -1,0 +1,91 @@
+/* Run from source/v2-src with the local esbuild and Node. All requests are simulated. */
+import assert from 'node:assert/strict';
+import {schedule,retiredKeys,ical,range,plus,weekStart,nextMonth,googleDraft,dateTime,verifiedStaff} from '../src/lib/schedule';
+import {plan,applyChange,keyId,managedEvents} from '../src/lib/calendarSync';
+
+async function test(){
+  const admin={role:'Principal / Admin',email:'admin@example.com',name:'Admin'};
+  const sales={role:'Sales / BD Manager',email:'sales@example.com',scope:'Assigned Only',name:'Sales'};
+  const designer={role:'Interior Designer',name:'Design',email:'design@example.com'};
+  const team=[admin,sales,designer,{name:'Inactive',email:'inactive@example.com',active:false}];
+  const day='2026-12-25',start=day+'T23:30';
+  const lead={id:'l1',ownerEmail:sales.email,name:'Customer',email:'client@example.com',stage:'Meeting Scheduled',
+    next:{type:'meeting',at:start},meetings:[{id:'m1',status:'scheduled',kind:'Site visit',start,duration:60,by:admin.email}]};
+  const post={id:'p1',status:'Scheduled',title:'Kitchen tour',type:'Reel',platforms:['Instagram','Facebook'],date:day,time:'13:00',ownerEmail:designer.email};
+  const task={id:'t1',title:'Review drawings',assigneeEmail:sales.email,dueDate:day};
+  const state={staff:team,leads:[lead,{id:'l2',name:'Follow-up',ownerEmail:admin.email,next:{type:'callback',at:start}}],
+    posts:[post,{...post,id:'draft',date:'',status:'Draft'},{...post,id:'posted',status:'Posted'}],
+    tasks:[task,{...task,id:'done',done:true},{...task,id:'linked',gcalId:'previous'},{...task,id:'unassigned',assigneeEmail:''}]};
+  const original=JSON.stringify(state),events=schedule(state,admin),mine=schedule(state,sales);
+  assert.equal(JSON.stringify(state),original);
+  assert.equal(events.length,9);
+  assert.equal(events.filter(e=>e.kind==='meeting').length,1);
+  assert.equal(events.filter(e=>e.kind==='follow').length,1);
+  assert.equal(events.filter(e=>!e.date).length,1);
+  assert.equal(mine.length,4);assert(mine.every(e=>e.owner===sales.email));
+  assert.equal(schedule(state,designer).some(e=>e.lead),false);
+  assert.deepEqual(dateTime('2026-12-24T20:15:00Z'),[day,'01:45']);
+  assert.equal(nextMonth('2028-01-31',1),'2028-02-29');assert.equal(weekStart(day),'2026-12-21');
+  assert.equal(plus('2026-12-31',1),'2027-01-01');
+  for(const v of ['client@example.com','inactive@example.com','','x@x','sales@example.com,design@example.com'])assert.equal(verifiedStaff(team,v),'');
+  const visit=events.find(e=>e.kind==='meeting')!;
+  assert.equal(visit.invite,sales.email);
+  assert.equal(range(visit).end.dateTime,'2026-12-26T00:30:00+05:30');
+  assert.equal(new URL(googleDraft(visit,true)).searchParams.get('add'),sales.email);
+  assert.equal(new URL(googleDraft(visit,false)).searchParams.get('add'),null);
+  const csv=ical([...events,{...visit,title:'Materials, finish; '+('घर'.repeat(32))}]);
+  assert.equal(csv.match(/BEGIN:VEVENT/g)?.length,9);
+  assert(csv.includes('DTSTART:20261225T180000Z'));assert(csv.includes('DTEND;VALUE=DATE:20261226'));
+  assert(!csv.includes('ATTENDEE'));assert(!csv.includes('client@example.com'));
+  assert(csv.split('\r\n').every(l=>Buffer.byteLength(l)<=75));
+  console.log('Passed calendar records, permissions, legacy links, filters, IST dates and iCalendar.');
+  const space='test',session={email:admin.email,token:'example-only',expires:Date.now()+60000};
+  const requests:any[]=[];
+  let reply:any={};
+  globalThis.fetch=async(url,opt={})=>{
+    requests.push({url:String(url),...opt,body:opt.body?JSON.parse(String(opt.body)):null});
+    return opt.method==='DELETE'?new Response(null,{status:204}):new Response(JSON.stringify(reply),{status:200});
+  };
+  assert.deepEqual(await managedEvents(session,space),[]);
+  assert(requests.pop().url.includes('privateExtendedProperty=idsWorkspace%3Dtest'));
+  const create=plan(events,[],space,session.email,day);
+  assert.equal(create.length,5);
+  assert.equal(create.find(c=>c.key==='post/p1')?.guest,designer.email);
+  assert.equal(create.find(c=>c.key==='follow/l2')?.guest,'');
+  assert.equal(create.find(c=>c.key==='task/unassigned')?.guest,'');
+  assert(!create.some(c=>['post/posted','post/draft','task/done','task/linked'].includes(c.key)));
+  const c=create.find(c=>c.key===visit.key)!;
+  await applyChange(session,space,c);
+  const req=requests.pop();
+  assert.equal(req.method,'POST');assert(req.url.endsWith('?sendUpdates=all'));
+  assert(!JSON.stringify(req.body).includes(lead.email));
+  assert.deepEqual(req.body.attendees,[{email:sales.email}]);
+  assert.equal(req.body.guestsCanInviteOthers,false);
+  assert.equal(req.body.id,keyId(space,visit.key));
+  const old={...req.body,etag:'rev1'};
+  const compare=(slots:any[],remote=old,retired=new Set<string>())=>plan(slots,[remote],space,admin.email,day,retired);
+  assert.deepEqual(compare([visit]),[]);
+  assert.deepEqual(compare([]),[]);
+  const moved={...visit,date:plus(day,2)};
+  const move=compare([moved])[0];assert.equal(move.op,'Update');
+  await applyChange(session,space,move);
+  const patch=requests.pop();
+  assert.equal(patch.method,'PATCH');assert.equal(patch.headers['If-Match'],'rev1');
+  assert(!('attendees' in patch.body));assert.equal(patch.body.start.dateTime,'2026-12-27T23:30:00+05:30');
+  const reassigned=compare([{...visit,owner:designer.email,invite:designer.email}])[0];
+  assert.equal(reassigned.prior,sales.email);
+  await applyChange(session,space,reassigned);
+  assert.deepEqual(requests.pop().body.attendees,[{email:designer.email}]);
+  await assert.rejects(applyChange(session,space,{...c,guest:lead.email}),/Assignment changed/);
+  const conflict=compare([moved],{...old,attendees:[...old.attendees,{email:lead.email}]})[0];
+  assert.equal(conflict.op,'Check');
+  await assert.rejects(applyChange(session,space,conflict),/Refresh/);
+  const cancelled=retiredKeys({leads:[{...lead,meetings:[{...lead.meetings[0],status:'cancelled'}]}]},admin);
+  const removal=compare([],old,cancelled)[0];assert.equal(removal.op,'Cancel');
+  await applyChange(session,space,removal);assert.equal(requests.pop().method,'DELETE');
+  assert(retiredKeys({trash:[{parts:[{key:'tasks',t:'arr',item:task}]}]},admin).has('task/t1'));
+  await assert.rejects(applyChange({...session,expires:0},space,c),/expired/);
+  assert.equal(requests.length,0);
+  console.log('Passed simulated Google create, assignment, repeated review, reschedule, reassignment, expiry, cancellation and guest conflict checks.');
+}
+test().catch(err=>{console.error(err);process.exitCode=1});

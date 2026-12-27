@@ -1,0 +1,1 @@
+PDF.js 5.6.205 (legacy build), Mozilla contributors, Apache 2.0. See LICENSE and font / decoder notices.

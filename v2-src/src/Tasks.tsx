@@ -50,13 +50,13 @@ export default function Tasks({ state, staff, go }: { state: any; staff: any; go
       <div className="ph">
         <div><h1 className="ttl">Tasks & reminders</h1>
           <p className="pmut">Everything you have to remember — with a time, repeat and a reminder on your phone.</p></div>
-        <span className="ph-acts"><button type="button" className="btn" onClick={openMorning}>☀️ Today's summary</button></span>
+        <span className="ph-acts"><button type="button" className="btn" onClick={openMorning}><Icon name="social" size={16}/> Today's summary</button></span>
       </div>
 
       <section className="card add" aria-label="Add a task">
         <form className="add-row" onSubmit={e => { e.preventDefault(); add(); }}>
           <label className="sr" htmlFor="t-title">New task</label>
-          <input id="t-title" ref={titleRef} className="inp grow" placeholder="What do you need to remember? e.g. Call Ramesh about kitchen ply" autoComplete="off"
+          <input id="t-title" ref={titleRef} className="inp grow" placeholder="Add a task or reminder" autoComplete="off"
             value={draft.title} onChange={e => set('title', e.target.value)} />
           <button type="submit" className="btn pri">Add</button>
         </form>

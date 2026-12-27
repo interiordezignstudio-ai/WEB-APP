@@ -1,0 +1,62 @@
+// Run using esbuild and Node with the shared engine and an isolated in-memory lead.
+import assert from 'node:assert/strict';
+import {saveLeadScope, saveFlow} from '../src/lib/leads';
+import {CIVIL_WORK, toggleWork, meetingScope} from '../src/lib/renovation';
+import {mfStart,mfSave,mfSpec,MF_SECTIONS} from '../src/lib/meetform';
+import {srData,srSave,srCount,siteReqPdf} from '../src/lib/sitereq';
+import {specPdf} from '../src/lib/docspec';
+
+const fake:any={atob,btoa,dispatchEvent:()=>true};
+Object.assign(globalThis,{window:fake});
+require(process.cwd()+'/../engine/ids-engine.js');
+fake.jspdf=require(process.cwd()+'/../offline/jspdf.umd.min.js');
+const mem=new Map<string,string>(), key=fake.IDSEngine.STORAGE_KEY;
+Object.assign(globalThis,{localStorage:{getItem:(k:string)=>mem.get(k)??null,setItem:(k:string,v:string)=>mem.set(k,v)}});
+const staff={name:'Test',email:'designer@example.org'};
+const next={type:'call',at:'2027-01-04T12:30',label:'Check plan'};
+const profile={name:'Sample',footerHidden:true,bannerHidden:true};
+mem.set(key,JSON.stringify({leads:[{id:'l',stage:'New Enquiry',ownerEmail:staff.email,name:'Test client',next,
+  requirements:{notes:'Keep this note',scope:['Painting','Custom unit']}}],staff:[staff],studioProfile:profile}));
+const read=()=>JSON.parse(mem.get(key)!);
+const lead=()=>read().leads[0];
+const primary=['Civil Work','Tile replacement','Wall demolition'];
+async function run(){
+  const old=lead().requirements.scope;
+  const work=primary.reduce((v,n)=>toggleWork(v,n),old);
+  assert.deepEqual(work,[...old,...primary]);
+  assert.deepEqual(toggleWork(work,'civil work'),[...old,...primary.slice(1)]);
+  assert(saveLeadScope('l',staff,work));
+  assert.equal(lead().stage,'New Enquiry');assert.deepEqual(lead().next,next);
+  assert.deepEqual(lead().requirements,{notes:'Keep this note',scope:work});
+  assert.equal(lead().activities[0].type,'requirements');
+  const opts=MF_SECTIONS.flatMap(s=>s.fields).find(f=>f.k==='services')!.opts!;
+  for(const n of CIVIL_WORK)assert.equal(opts.filter(x=>x===n).length,1);
+  const form=mfStart(lead(),staff,()=>staff.name);
+  assert.deepEqual(form.a.services,primary);
+  form.a.areas=['Kitchen'];form.a.services.push('Plumbing');
+  assert(mfSave('l',staff,form,true));
+  assert.deepEqual(lead().requirements.scope,[...work,'Kitchen','Plumbing']);
+  const reopened=mfStart(lead(),staff,()=>staff.name);
+  assert.deepEqual(reopened.a.services,form.a.services);
+  const summary=mfSpec(read(),lead(),staff,()=>staff.name);
+  for(const n of primary)assert(JSON.stringify(summary.blocks).includes(n));
+  const pdf=await specPdf(read(),summary);
+  assert(pdf&&pdf.size>1000);
+  reopened.a.services=toggleWork(reopened.a.services,'Wall demolition');
+  assert(mfSave('l',staff,reopened,false));
+  assert.deepEqual(lead().requirements.scope,[...old,'Civil Work','Tile replacement','Kitchen','Plumbing']);
+  assert.deepEqual(meetingScope(['New walls / partitions'],{services:primary},{services:primary}),['New walls / partitions']);
+  const result=saveFlow('l',staff,[staff.email],{step:'requirements',when:'',note:'',req:lead().requirements,scope:work});
+  assert.equal(result.msg,'Requirements saved');assert.equal(lead().stage,'Interested');
+  const site=srData(lead());
+  site.rooms=[{id:'r',name:'Bathroom',type:'Bathroom',items:primary.map((name,i)=>({id:String(i),name,note:'Existing layout'}))}];
+  assert(srSave('l',staff,site));
+  assert.equal(srCount(srData(lead())),3);
+  assert.deepEqual(lead().requirements.scope,work);
+  const roomPdf=await siteReqPdf(read(),lead(),staff);
+  assert(roomPdf&&roomPdf.size>1000);
+  const text=Buffer.from(await roomPdf.arrayBuffer()).toString('latin1');
+  for(const n of primary)assert(text.includes(n));
+  console.log('Passed lead and follow-up preservation, call, meeting, site visit, notes, selections and both PDFs');
+}
+run().catch(e=>{console.error(e);process.exitCode=1});

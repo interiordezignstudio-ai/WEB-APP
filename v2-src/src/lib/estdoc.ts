@@ -6,11 +6,11 @@ import { bankRowsFor } from './backup';
 import { pfData, refLink } from './portfolio';
 import { tierPct } from './catalog';
 import { getDateOffset } from './tasks';
-import { boqChange, ensureBoq, syncAll, combinedFeeLabel, feesCombinedOn, roomAmt, summary, tierCfg, KEYS } from './boq';
+import { roomPrintsSplit, roomRateTotals, itemMatLab, rateSource, boqChange, ensureBoq, syncAll, combinedFeeLabel, feesCombinedOn, roomAmt, summary, tierCfg, KEYS } from './boq';
 import { saveStudio, toast } from './save';
 import { DEFAULT_TIER_SPECS, DEFAULT_TIER_TERMS, processFromText, processSteps, processSvg, processToText } from './estdefaults';
 export { processSteps, processSvg, processToText, processFromText };
-import type { Spec, SpecBlock } from './docspec';
+import type { Spec, SpecBlock, SpecCol } from './docspec';
 
 type Kind = 'specs' | 'terms';
 type Row = { type: 'heading'; text: string } | { type: 'row'; label: string; text: string };
@@ -132,7 +132,7 @@ const clientOf = (state: any, id: string) => (state.clients || []).find((c: any)
 export const boqDocTitle = (boq: any) => (boq && boq.ongoingType === 'extra' ? 'EXTRA WORK — ADDITIONAL ITEMS' : boq && boq.ongoingType === 'running' ? 'RUNNING ESTIMATE & BOQ' : boq && boq.isFinal ? 'FINAL ESTIMATE & BOQ' : 'INTERIOR ESTIMATE & BOQ');
 
 /** One option of an estimate (the studio app's "Preview this option" / "Export PDF"). */
-export function estimateSpec(state: any, id: string, boq: any): Spec {
+export function estimateSpec(state: any, id: string, boq: any, allowBreakdown = true): Spec {
   const client = clientOf(state, id); const k = boq.activeVersion || 'A';
   const v = pdfVersion(boq.versions[k]); const sm = summary(v);
   const name = boq.clientName || (client && client.name) || 'Valued Client';
@@ -143,11 +143,39 @@ export function estimateSpec(state: any, id: string, boq: any): Spec {
   v.rooms.forEach((r: any, i: number) => {
     if (groups && r.group && (i === 0 || (v.rooms[i - 1].group || '') !== r.group)) blocks.push({ type: 'heading', band: true, text: r.group, right: `Section Total: ${formatINR(v.rooms.filter((x: any) => (x.group || '') === r.group).reduce((s: number, x: any) => s + roomAmt(x), 0))}` });
     blocks.push({ type: 'heading', text: r.name, right: `Room Sub-Total: ${formatINR(roomAmt(r))}` });
-    blocks.push({ type: 'table', cols: [{ label: '#', w: 8 }, { label: 'Scope Description & Specifications', w: 76 }, { label: 'Dim (ft)', w: 19, align: 'right' }, { label: 'Qty', w: 15, align: 'right' }, { label: 'Unit', w: 16 }, { label: 'Rate (₹)', w: 25, align: 'right' }, { label: 'Amount (₹)', w: 27, align: 'right' }],
-      rows: (() => { let no = 0; return (r.items || []).map((it: any) => {
-        // a child line (e.g. the headboard under its bed): no number of its own, shaded, under its parent
-        const kid = Boolean(it.kidOf) && (r.items || []).some((x: any) => x.id === it.kidOf); if (!kid) no++;
-        return ({ ...(kid ? { fill: '#FAFAF9' } : {}), cells: [kid ? '' : String(no), { main: (kid ? '↳ ' : '') + (it.desc || ''), sub: it.specs ? `Specifications: ${it.specs}` : '' }, it.len && it.ht && !(Number(it.factor) > 0) ? `${it.len} × ${it.ht}` : '—', String(it.qty ?? ''), it.unit || '', formatINR(it.rate) + (it.labourOnly ? '\nLABOUR ONLY' : ''), formatINR((Number(it.qty) || 0) * (Number(it.rate) || 0))] }); }); })() });
+    // Opt in per room. Both layouts keep the same 186 mm printable width.
+    const split = allowBreakdown && roomPrintsSplit(r);
+    const cols: SpecCol[] = split ? [
+      {label:'#',w:7}, {label:'Scope & specifications',w:49}, {label:'Dim (ft)',w:17,align:'right'},
+      {label:'Qty',w:12,align:'right'}, {label:'Unit',w:12},
+      {label:'Material',w:22,align:'right'}, {label:'Labour',w:21,align:'right'},
+      {label:'Rate (₹)',w:21,align:'right'}, {label:'Amount (₹)',w:25,align:'right'}
+    ] : [{ label: '#', w: 8 }, { label: 'Scope Description & Specifications', w: 76 }, { label: 'Dim (ft)', w: 19, align: 'right' }, { label: 'Qty', w: 15, align: 'right' }, { label: 'Unit', w: 16 }, { label: 'Rate (₹)', w: 25, align: 'right' }, { label: 'Amount (₹)', w: 27, align: 'right' }];
+    let no = 0;
+    const rows = (r.items || []).map((it: any) => {
+      const kid = Boolean(it.kidOf) && (r.items || []).some((x: any) => x.id === it.kidOf);
+      if (!kid) no++;
+      const sub = it.specs ? ['Specifications: ' + it.specs] : [];
+      const rates: string[] = [];
+      if (split) {
+        const source = rateSource(it);
+        if (source === 'mismatch') {
+          rates.push('—', '—');
+          sub.push('Combined rate only');
+        } else {
+          const parts = itemMatLab(it);
+          rates.push(formatINR(parts.matRate), formatINR(parts.labRate));
+          if (source === 'estimated') sub.push('Estimated split');
+        }
+      }
+      return { ...(kid ? {fill:'#FAFAF9'} : {}), cells:[
+        kid ? '' : String(no), {main:(kid ? '↳ ' : '') + (it.desc || ''), sub:sub.join('\n')},
+        it.len && it.ht && !(Number(it.factor) > 0) ? `${it.len} × ${it.ht}` : '—',
+        String(it.qty ?? ''), it.unit || '', ...rates, formatINR(it.rate) + (it.labourOnly ? '\nLABOUR ONLY' : ''),
+        formatINR((Number(it.qty) || 0) * (Number(it.rate) || 0))
+      ] };
+    });
+    blocks.push({type:'table',cols,rows});
   });
   const tot: [string, string, any?][] = [['BOQ Work Sub-Total', formatINR(sm.subtotal)]];
   feeLines(v, sm).forEach(([l, a]) => tot.push([l, formatINR(a)]));
@@ -170,11 +198,24 @@ export function estimateSpec(state: any, id: string, boq: any): Spec {
 }
 
 /** All three options side by side (the studio app's "3-option comparison"). */
-export function comparisonSpec(state: any, id: string, boq0: any): Spec {
+export function comparisonSpec(state: any, id: string, boq0: any, allowBreakdown = true): Spec {
   const boq = displayBoq(boq0); const client = clientOf(state, id);
   const name = boq.clientName || (client && client.name) || 'Valued Client';
   const addr = boq.siteAddress || (client && client.address) || 'Pune, Maharashtra';
-  const rooms: string[] = []; KEYS.forEach(k => (boq.versions[k].rooms || []).forEach((r: any) => { if (!rooms.includes(r.name)) rooms.push(r.name); }));
+  // A repeated room name must not borrow another room's disclosure setting.
+  const rooms = new Map<string, {name:string; group:string; byTier:Record<string,any>}>();
+  for (const k of KEYS) {
+    const seen = new Map<string,number>();
+    for (const room of boq.versions[k].rooms || []) {
+      const group = room.group || '';
+      const key = JSON.stringify([group,room.name]);
+      const ordinal = (seen.get(key) || 0) + 1;
+      seen.set(key,ordinal);
+      const id = key + ':' + ordinal;
+      if (!rooms.has(id)) rooms.set(id,{name:room.name,group,byTier:{}});
+      rooms.get(id)!.byTier[k] = room;
+    }
+  }
   const sums: any = { A: summary(boq.versions.A), B: summary(boq.versions.B), C: summary(boq.versions.C) };
   const v = boq.versions.A; const any = (f: (s: any) => number) => KEYS.some(k => f(sums[k]) > 0);
   const fees: [string, (k: string) => number][] = feesCombinedOn(v) ? (any(x => x.designFee + x.execFee) ? [[combinedFeeLabel(v), k => sums[k].designFee + sums[k].execFee]] : [])
@@ -183,7 +224,16 @@ export function comparisonSpec(state: any, id: string, boq0: any): Spec {
   const rows: any[] = [
     row('Finish Tier', k => boq.versions[k].title || `Option ${k}`, { bold: true }),
     row('Scope & Finish Tier', k => boq.versions[k].scopeOfWork || '—'),
-    ...rooms.map(rn => row(rn, k => { const rm = (boq.versions[k].rooms || []).find((r: any) => r.name === rn); return rm ? { main: formatINR(roomAmt(rm)), sub: `${rm.items.length} items` } : '—'; })),
+    ...Array.from(rooms.values(), ({name,group,byTier}) => row(group ? group+' · '+name : name, k => {
+      const rm = byTier[k];
+      if (!rm) return '—';
+      let sub = `${rm.items.length} ${rm.items.length === 1 ? "item" : "items"}`;
+      if (allowBreakdown && roomPrintsSplit(rm)) {
+        const parts = roomRateTotals(rm);
+        if (!parts.mismatch) sub += '\nMaterial '+formatINR(parts.material)+'\nLabour '+formatINR(parts.labour)+(parts.estimated?'\nEstimated split':'');
+      }
+      return {main:formatINR(roomAmt(rm)), sub};
+    })),
     row('BOQ Work Sub-Total', k => ({ main: formatINR(sums[k].subtotal) }), { fill: '#FAF9F6' }),
     ...fees.map(([l, a]) => row(l, k => formatINR(a(k)))),
     ...(KEYS.some(k => sums[k].discountShown) ? [row('Discount', k => (sums[k].discountShown ? '− ' + formatINR(sums[k].discount) : '—'))] : []),

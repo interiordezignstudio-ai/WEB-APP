@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // The document preview window: the same as the studio app's PDF preview (Download PDF, Print, HTML copy).
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Dialog from './ui/Dialog';
 import { toast } from './lib/save';
 import { deliverPdfFile } from './lib/pdf';
@@ -8,6 +8,18 @@ import { fullHtml, specHtml, specPdf, type Spec } from './lib/docspec';
 
 export default function DocPreview({ state, spec, close }: { state: any; spec: Spec; close: () => void }) {
   const [html, setHtml] = useState('');
+  const [reading,setReading]=useState(false);
+  const preview=useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{
+    const el=preview.current;
+    if(!el)return;
+    const measure=()=>el.style.setProperty('--preview-scale',String(Math.min(1,Math.max(.25,el.clientWidth/760))));
+    measure();
+    if(typeof ResizeObserver==='undefined')return;
+    const obs=new ResizeObserver(measure);
+    obs.observe(el);
+    return ()=>obs.disconnect();
+  },[]);
   const [busy, setBusy] = useState(false);
   useEffect(() => { let live = true; specHtml(state, spec).then(h => { if (live) setHtml(h); }); return () => { live = false; }; }, [state, spec]);
   const title = spec.docTitle || spec.title;
@@ -41,7 +53,10 @@ export default function DocPreview({ state, spec, close }: { state: any; spec: S
         <button type="button" className="btn sm" onClick={print} disabled={!html}>Print</button>
         <button type="button" className="btn sm" onClick={htmlCopy} disabled={!html}>HTML copy</button>
       </div>
-      <div className="doc-sheet" dangerouslySetInnerHTML={{ __html: html }} />
+      <div className="phone-document" ref={preview} data-reading={reading}>
+        <div className="doc-mode"><span>Document preview</span><button className="btn sm" type="button" onClick={()=>setReading(!reading)}>{reading?'Fit to width':'Enlarge'}</button></div>
+        <div className="doc-sheet" dangerouslySetInnerHTML={{ __html: html }} />
+      </div>
     </Dialog>
   );
 }

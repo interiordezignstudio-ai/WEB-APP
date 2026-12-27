@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="940" viewBox="0 0 1440 940">
+<defs><pattern id="wood" width="18" height="64" patternUnits="userSpaceOnUse"><path d="M0 0V64M9 0V64M0 1H9M9 32H18" fill="none" stroke="#c9af90" stroke-width="1" opacity=".45"/></pattern><pattern id="tile" width="35" height="35" patternUnits="userSpaceOnUse"><path d="M0 35V0H35" fill="none" stroke="#c9bdaa" stroke-width="1"/></pattern>
+<g id="seat" fill="#f7f1e9" stroke="#927d66" stroke-width="2"><rect width="40" height="43" rx="8"/><path d="M5 7H35"/></g>
+<g id="leaf"><circle r="26" fill="#d6d9be"/><path d="M-26 4Q-24-34 22-3Q28 32-26 4M0-29Q30-10-2 26Q-32 15 0-29M0 0L25 22M0 0L-20-17" fill="none" stroke="#7b8964" stroke-width="2"/></g>
+</defs>
+<path fill="#fffefa" d="M0 0H1440V940H0z"/>
+<path d="M154 138H1254V817H154Z" fill="#f6efe5"/>
+<path d="M154 138H1254V817H154Z" fill="url(#wood)"/>
+<path d="M154 138H577V488H154ZM880 525H1254V817H880Z" fill="#f9f8f4"/>
+<path d="M154 138H577V488H154ZM880 525H1254V817H880Z" fill="url(#tile)"/>
+<g stroke="#665949" stroke-width="2.5" fill="#ddd0be"><path d="M163 148H569V215H227V480H163Z"/><path d="M450 372H567V480H450Z" fill="#dac5ac"/><path d="M900 150H976V416H900zm302 29h44v275h-44zM947 746h296v62H947zM168 528h36v220h-36z"/>
+<rect x="272" y="550" width="271" height="208" rx="7" fill="#e9ded0"/><path d="M249 544h54v207h-54z" fill="#c2aa90"/><rect x="355" y="605" width="93" height="105" rx="32" fill="#fbf5eb"/>
+<rect x="472" y="532" width="89" height="244" rx="12" fill="#f5efe6"/><path d="M472 611h89m-89 79h89M543 538v232M472 551h71m-71 207h71" fill="none"/>
+<path d="M1000 158h173v216h-173z" fill="#efe6dc"/><path d="M1000 243h173M1000 265h173" fill="none"/><rect x="1011" y="170" width="67" height="45" rx="9" fill="white"/><rect x="1092" y="170" width="67" height="45" rx="9" fill="white"/>
+<path d="M898 146h80v71h-80zM1180 146h65v71h-65zM621 721h205v88H621z" fill="#ddc7ab"/>
+<path d="M313 157h94v47h-94zM360 157v47M177 304h40v77h-40z" fill="#fff"/>
+<rect x="640" y="255" width="158" height="100" rx="22" fill="#e2c9a7"/></g>
+<use href="#seat" x="660" y="219"/><use href="#seat" x="735" y="219"/><use href="#seat" x="660" y="351"/><use href="#seat" x="735" y="351"/><use href="#seat" x="601" y="286"/><use href="#seat" x="795" y="286"/><use href="#seat" x="1050" y="695"/>
+<use href="#leaf" x="206" y="779"/><use href="#leaf" x="815" y="187"/><use href="#leaf" x="1205" y="579"/>
+<path d="M637 817H154V138H1254V817H745M154 488H490m87-87V138M884 138V378m0 87v60h370M884 525v62m0 90v140" fill="none" stroke="#403c35" stroke-width="16" stroke-linecap="square"/>
+<path d="M639 817v-105a105 105 0 0 1 105 105M884 378h88a88 88 0 0 1-88 88M884 676h89a89 89 0 0 0-89-89" fill="none" stroke="#766a59" stroke-width="2"/>
+<path d="M285 138h165m211 0h121m234 0h136m102 151v124m0 202v100M289 817h218" stroke="#fff" stroke-width="12"/><path d="M285 138h165m211 0h121m234 0h136m102 151v124m0 202v100M289 817h218" stroke="#8c948c" stroke-width="2"/>
+<g fill="#423c37" font-family="sans-serif" text-anchor="middle" letter-spacing="2" font-size="20"><text x="380" y="303">KITCHEN</text><text x="718" y="435">DINING</text><text x="358" y="527">LIVING</text><text x="1086" y="438">MAIN BEDROOM</text><text x="1060" y="636">STUDY</text><text x="691" y="861">ENTRY</text></g>
+<g stroke="#705d47" stroke-width="1"><path d="M154 122V70m1100 52V70M154 89H1254M577 72v36m307-36v36M134 138H82m52 679H82m23 0V138" fill="none"/></g>
+<g fill="#64584b" font-family="sans-serif" font-size="18" text-anchor="middle"><text x="365" y="76">4 230 mm</text><text x="727" y="76">3 070 mm</text><text x="1065" y="76">3 700 mm</text><text transform="translate(91 476) rotate(-90)">6 790 mm</text></g>
+<g font-family="sans-serif" font-size="17" fill="#6d5846" letter-spacing="1"><text x="150" y="910">BANER RESIDENCE   /   SAMPLE FURNITURE LAYOUT</text><text x="1254" y="910" text-anchor="end">ILLUSTRATIVE ONLY   ·   A01</text></g>
+</svg>

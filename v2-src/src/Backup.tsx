@@ -10,6 +10,7 @@ import { RelaySettings } from './Relay';
 import { setCalendarAuto } from './lib/phone';
 import { FeedsCard, MetaSheetCard } from './LeadSheets';
 import { MetaAdsCard } from './MetaAds';
+import { ProposalSettings } from './Proposal';
 import TierSettings from './TierSettings';
 import { ESignSettings } from './Mou';
 import { staffPerms } from './lib/access';
@@ -50,6 +51,7 @@ export default function Backup({ state, staff }: { state: any; staff: any }) {
       </section>
 
       <DriveCard />
+      {staffPerms(state,staff).canManageTeam && <ProposalSettings state={state}/>}
 
       <section className="card bk-card">
         <div className="bk-head">
@@ -127,6 +129,7 @@ function DriveCard() {
   return (
     <section className="card bk-card">
       <h3>Google Drive sync</h3>
+      <p className="mc-note">Sample workspace. Use a test account and a separate OAuth client authorised for {location.origin}. Keep your live studio backups and staff access codes separate.</p>
       {!httpOk() && <p className="mc-note">Google Drive sync works when the app is opened from its web address (your GitHub Pages link). Right now it is opened as a file, so data stays on this device only.</p>}
       <div className="bk-drive">
         <div>

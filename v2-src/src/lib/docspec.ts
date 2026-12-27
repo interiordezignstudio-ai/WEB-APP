@@ -3,7 +3,7 @@
 // specToHtml / openSpecPreview / the 'generic' PDF drawer. Used by the MOU, statements, selections, timeline…
 import { brandBannerUrl, brandFooterUrl, ensureJsPdf, loadImg, pdfAddress, pdfTxt } from './pdf';
 
-export type SpecCol = { label: string; w: number; align?: 'right'; type?: 'img' | 'check'; muted?: boolean };
+export type SpecCol = { label: string; w: number; align?: 'right'; type?: 'img' | 'check'; contain?: boolean; muted?: boolean };
 export type SpecBlock =
   | { type: 'heading'; text: string; right?: string; band?: boolean }
   | { type: 'text'; text: string; body?: boolean; color?: string }
@@ -106,12 +106,12 @@ export async function specHtml(state: any, spec: Spec) {
     if (bl.type === 'table') parts.push(`<table><thead><tr>${bl.cols.map((c: any) => `<th class="${c.align === 'right' ? 'right' : ''}" style="width:${Math.round(c.w / 1.86)}%">${esc(c.label)}</th>`).join('')}</tr></thead><tbody>
       ${bl.rows.map((r: any) => r.group ? `<tr><td colspan="${bl.cols.length}" style="background:#FBF6F1; color:#7C3618; font-weight:700;">${esc(r.group)}</td></tr>` : `<tr${r.fill ? ` style="background:${esc(r.fill)}"` : ''}>${bl.cols.map((c: any, k: number) => {
         const v = r.cells[k];
-        if (c.type === 'img') return `<td>${v ? `<img src="${esc(v)}" alt="" style="width:${Math.round(c.w * 3)}px; max-height:${Math.round((bl.imgH || 20) * 3.2)}px; object-fit:cover; border-radius:6px; display:block;" />` : ''}</td>`;
+        if (c.type === 'img') return `<td>${v ? `<img src="${esc(v)}" alt="" style="width:${Math.round(c.w * 3)}px; max-height:${Math.round((r.imgH ?? (bl.imgH || 20)) * 3.2)}px; object-fit:${c.contain?'contain; max-width:100%':'cover'}; border-radius:6px; display:block;" />` : ''}</td>`;
         if (c.type === 'check') return `<td style="font-size:16px; text-align:center;">${v ? '☑' : '☐'}</td>`;
         return `<td class="${c.align === 'right' ? 'right' : ''}"${r.bold ? ' style="font-weight:700;"' : ''}>${cellHtml(v)}</td>`;
       }).join('')}</tr>`).join('')}</tbody></table>`);
     if (bl.type === 'table' && roomOpen) { parts.push('</div>'); roomOpen = false; }
-    if (bl.type === 'totals') parts.push(`<table style="margin-top:0;"><tbody>${bl.rows.map(([l, v, o = {}]: any) => `<tr style="${o.fill ? `background:${o.fill};` : ''}"><td class="right" style="${o.bold ? 'font-weight:700;' : ''}">${esc(l)}</td><td class="right" style="width:22%; font-weight:700;${o.color ? `color:${o.color};` : ''}">${esc(v)}</td></tr>`).join('')}</tbody></table>`);
+    if (bl.type === 'totals') parts.push(`<table class="doc-totals" style="margin-top:0;"><tbody>${bl.rows.map(([l, v, o = {}]: any) => `<tr style="${o.fill ? `background:${o.fill};` : ''}"><td class="right" style="${o.bold ? 'font-weight:700;' : ''}">${esc(l)}</td><td class="right" style="width:22%; font-weight:700;${o.color ? `color:${o.color};` : ''}">${esc(v)}</td></tr>`).join('')}</tbody></table>`);
     if (bl.type === 'gantt') parts.push(ganttHtml(bl));
     if (bl.type === 'bank' && bl.rows.length) parts.push(`<div style="margin-top:16px; border:1px solid #E7E5E4; background:#FAF9F6; border-radius:8px; padding:10px 14px; page-break-inside:avoid; font-size:12px;">
       <div style="font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#A44A22; margin-bottom:6px;">Bank details for payment</div>
@@ -124,7 +124,7 @@ export async function specHtml(state: any, spec: Spec) {
   if (spec.signatures) parts.push(`<div style="display:flex; justify-content:space-between; gap:20px; margin-top:42px; font-size:12px; color:#57534E;"><div style="border-top:1px solid #A8A29E; padding-top:6px; min-width:180px;">${esc(spec.signatures[0])}</div><div style="border-top:1px solid #A8A29E; padding-top:6px; min-width:180px; text-align:right;">${esc(spec.signatures[1])}</div></div>`);
   return parts.join('');
 }
-export const DOC_CSS = '*{-webkit-print-color-adjust:exact;print-color-adjust:exact;}thead{display:table-header-group;}tr{break-inside:avoid;page-break-inside:avoid;}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px;}th,td{border:1px solid #D6D3D1;padding:8px 10px;text-align:left;vertical-align:top;}th{background:#F5F5F4;}.right{text-align:right;}';
+export const DOC_CSS = '@media print{.doc-totals,.doc-footer{break-inside:avoid;page-break-inside:avoid;}.doc-room>div,h3,h4,thead{break-after:avoid;page-break-after:avoid;}table{overflow-wrap:anywhere;}html,body{color-scheme:light!important;background:white!important;color:#1C1917;}*,*::before,*::after{animation:none!important;transition:none!important;box-shadow:none!important;font-variant-numeric:tabular-nums;}}*{-webkit-print-color-adjust:exact;print-color-adjust:exact;}thead{display:table-header-group;}tr{break-inside:avoid;page-break-inside:avoid;}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px;}th,td{border:1px solid #D6D3D1;padding:8px 10px;text-align:left;vertical-align:top;}th{background:#F5F5F4;}.right{text-align:right;}';
 export const fullHtml = (title: string, inner: string) => `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(title)}</title><style>@page{size:A4;margin:14mm;}body{font-family:Arial,sans-serif;color:#1C1917;padding:24px;max-width:850px;margin:auto;}${DOC_CSS}</style></head><body>${inner}</body></html>`;
 
 /** A drawing (SVG text) as a PNG data URL, for the PDF. */
@@ -207,7 +207,7 @@ export async function specPdf(state: any, spec: Spec): Promise<Blob | null> {
       return String(v == null ? '' : v).split('\n').flatMap(par => wrap(par, c.w - 4, 8.1));
     });
     let h = Math.max(1, ...lines.map((l: any[]) => l.length)) * 3.7 + 3.6;
-    if (bl.cols.some((c: any) => c.type === 'img')) h = Math.max(h, (bl.imgH || 20) + 3);
+    if (bl.cols.some((c: any) => c.type === 'img')) h = Math.max(h, (r.imgH ?? (bl.imgH || 20)) + 3);
     return h;
   };
   const headH = (bl: any) => (bl.band ? 14 : bl.right ? 6.5 : 8.5);
@@ -307,7 +307,7 @@ export async function specPdf(state: any, spec: Spec): Promise<Blob | null> {
           return String(v == null ? '' : v).split('\n').flatMap(par => wrap(par, c.w - 4, 8.1)).map(t => ({ t }));
         });
         let h = Math.max(1, ...lines.map((l: any[]) => l.length)) * 3.7 + 3.6;
-        if (cols.some((c: any) => c.type === 'img')) h = Math.max(h, (bl.imgH || 20) + 3);
+        if (cols.some((c: any) => c.type === 'img')) h = Math.max(h, (r.imgH ?? (bl.imgH || 20)) + 3);
         if (ensure(h + 1)) head();
         box(X, y, CW, h, r.fill || '#FFFFFF', '#D6D3D1');
         cols.forEach((c: any, i: number) => {
@@ -315,7 +315,7 @@ export async function specPdf(state: any, spec: Spec): Promise<Blob | null> {
           if (c.type === 'img') {
             const im = v && imgs[v];
             if (im && im.naturalWidth) {
-              const bw = c.w - 3, bh = bl.imgH || 20; const sc = Math.min(bw / im.naturalWidth, bh / im.naturalHeight);
+              const bw = c.w - 3, bh = r.imgH ?? (bl.imgH || 20); const sc = Math.min(bw / im.naturalWidth, bh / im.naturalHeight);
               const dw = im.naturalWidth * sc, dh = im.naturalHeight * sc;
               try { doc.addImage(im, fmt(im), x + 1.5 + (bw - dw) / 2, y + 1.5 + (bh - dh) / 2, dw, dh); } catch { /* skip */ }
             } else if (v) text('photo', x + 3, y + 3, { size: 7, color: '#A8A29E' });

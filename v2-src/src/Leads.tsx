@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import WorkPicker from './WorkPicker';
+import { includesWork, CIVIL_WORK } from './lib/renovation';
 import { calendarAuto, calendarCreate, calendarDelete, calendarUpdate } from './lib/phone';
 import { readStudio } from './lib/studio';
 import { useEffect, useMemo, useState } from 'react';
@@ -8,7 +10,7 @@ import { formatINR, formatLakhs, whenLabel, type Due } from './lib/home';
 import {
   CALL_TEXT, CLOSED, LEAD_STAGES, MEETING_KINDS, NEXT_PRESETS, NOT_INTERESTED_REASONS, POSSESSION_OPTIONS, PROPERTY_OPTIONS, SCOPE_OPTIONS, SOURCES, STYLE_OPTIONS,
   EDITABLE_ACTIVITY, activityText, addLead, callerName, dayKey, dayTitle, isCallLike, isOutsideCaller, leadMatchesSource, leadOrigin, sourceOptions, atTime, calendarLink, changeLead, editLeadDetails, getDateOffset, lastCall, leadInfoRows, leadNext, leadToCall, localDT, missedInARow, normalizeLead,
-  ordinal, parseDT, phoneDigits, quickTimes, saveFlow, suggestNoAnswerTime, type Flow,
+  ordinal, parseDT, phoneDigits, quickTimes, saveFlow, saveLeadScope, suggestNoAnswerTime, type Flow,
 } from './lib/leads';
 import { saveStudio, toast } from './lib/save';
 import { estRecords, summary } from './lib/boq';
@@ -44,9 +46,11 @@ let mineMemo = savedFilters.mine === true;
 let sortMemo: 'new' | 'due' = savedFilters.sort === 'due' ? 'due' : 'new';
 const keepFilters = () => { try { sessionStorage.setItem(FILTER_KEY, JSON.stringify({ src: srcMemo, stage: stageMemo, mine: mineMemo, sort: sortMemo })); } catch { /* ignore */ } };
 
+import {StageStrip} from './ui/Atelier';
 export default function Leads({ state, staff, go }: { state: any; staff: any; go: (id: string) => void }) {
   const perms = staffPerms(state, staff);
   const [q, setQ] = useState('');
+  const [filtersOpen,showFilters]=useState(false);
   const [stage, setStageRaw] = useState(stageMemo);
   const setStage = (v: string) => { stageMemo = v; keepFilters(); setStageRaw(v); };
   const [src, setSrcRaw] = useState<string>(srcMemo);
@@ -63,6 +67,7 @@ export default function Leads({ state, staff, go }: { state: any; staff: any; go
   const [callLog, setCallLog] = useState(false);
   const [wa, setWa] = useState<string | null>(null); // lead id, or '' for the saved-messages editor
   const [board, setBoard] = useState(state.leadViewMode === 'kanban');
+  const [toolsOpen,showTools]=useState(false);
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   // a reminder or new-lead pop-up asked to open a lead (lib/alerts.ts)
@@ -126,15 +131,18 @@ export default function Leads({ state, staff, go }: { state: any; staff: any; go
   const pickBox = (l: any) => picking && <label className="lpick"><input type="checkbox" checked={pickedNow.has(l.id)} onChange={() => togglePick(l.id)} aria-label={'Select ' + l.name} /></label>;
 
   return (
-    <div className="wrap leads">
+    <div className="wrap leads" data-tools={toolsOpen} data-picking={picking}>
       <div className="ph">
-        <div><h1 className="ttl">Leads</h1><p className="pmut">Track enquiries, follow up on time, and turn won leads into clients.</p></div>
+        <button className="phone-tools" type="button" aria-expanded={toolsOpen} onClick={()=>showTools(!toolsOpen)}><Icon name={toolsOpen?'close':'more'} size={20}/>{toolsOpen?'Close':'Lead tools'}</button>
+        <div><h1 className="ttl">Leads</h1><p className="pmut">Manage enquiries, calls and upcoming visits.</p></div>
         {!perms.canEditLeads && <span className="ph-acts"><button type="button" className="btn" onClick={() => setWa('')}>WhatsApp messages</button><button type="button" className="btn" onClick={() => setCallLog(true)}>Call log</button></span>}
         {perms.canEditLeads && <span className="ph-acts"><button type="button" className="btn" onClick={() => setWa('')}>WhatsApp messages</button><button type="button" className="btn" onClick={() => setCallLog(true)}>Call log</button><button type="button" className="btn" onClick={() => setImporting(true)}>Import leads</button><button type="button" className="btn pri" onClick={() => setAdding(true)}>+ New lead</button></span>}
       </div>
 
-      <div className="card filters">
-        <input className="inp" type="search" aria-label="Search leads" placeholder="Search name, phone…" value={q} onChange={e => setQ(e.target.value)} />
+      <StageStrip all={all} stage={stage} setStage={value=>{setStage(value);setView('all')}}/>
+      <div className="card filters" data-expanded={filtersOpen}>
+        <input className="inp" type="search" aria-label="Search leads" placeholder="Search leads or phone" value={q} onChange={e => setQ(e.target.value)} />
+        <button type="button" className="btn filter-switch" aria-expanded={filtersOpen} onClick={()=>showFilters(!filtersOpen)}><Icon name="tune" size={16}/>Filters{[stage!=='ALL',source!=='ALL',mine,sort!=='new'].some(Boolean)&&<span className="count">{[stage!=='ALL',source!=='ALL',mine,sort!=='new'].filter(Boolean).length}</span>}</button>
         <select className="inp" aria-label="Stage" value={stage} onChange={e => setStage(e.target.value)}>
           <option value="ALL">All open leads</option><option value="DUE">Calls due now</option>
           {LEAD_STAGES.map(s => <option key={s} value={s}>{s === 'Not Interested' ? 'Not Interested (hidden)' : s}</option>)}
@@ -154,7 +162,7 @@ export default function Leads({ state, staff, go }: { state: any; staff: any; go
         ))}
         <span className="hint">{searching ? 'Searching all leads' : view === 'todo' ? 'Not called yet, and follow-ups due now. A lead leaves this list when you log a call.' : view === 'called' ? 'Called leads waiting for their next follow-up.' : ''}</span>
         <span className="sp" />
-        <span className="seg" role="group" aria-label="Layout"><button type="button" className={board ? '' : 'on'} aria-pressed={!board} onClick={() => showBoard(false)}>List</button><button type="button" className={board ? 'on' : ''} aria-pressed={board} onClick={() => showBoard(true)}>Board</button></span>
+        <span className="seg" role="group" aria-label="Layout"><button type="button" className={board ? '' : 'on'} aria-pressed={!board} onClick={() => showBoard(false)}><Icon name="list" size={16}/>List</button><button type="button" className={board ? 'on' : ''} aria-pressed={board} onClick={() => showBoard(true)}><Icon name="board" size={16}/>Board</button></span>
         {canBulk && <button type="button" className="btn sm" onClick={() => { setPicking(!picking); setPicked(new Set()); }}>{picking ? 'Done selecting' : 'Select & delete'}</button>}
       </div>
 
@@ -186,6 +194,7 @@ export default function Leads({ state, staff, go }: { state: any; staff: any; go
           </section>
         ); })}
       </div> : <section className="card list" aria-label="Leads">
+        {shown.length>0 && <div className="lead-strip"><b>{board?'Board':view==='todo' && !searching?'Call queue':view==='called' && !searching?'Called leads':'Enquiries'}</b><span className="count">{shown.length}</span><small>Stage &amp; follow-up{perms.canSeeMoney?' · Budget':''}</small></div>}
         {shown.length ? shown.map(l => {
           const closed = CLOSED.includes(l.stage); const nx = leadNext(l);
           const org = leadOrigin(state, l);
@@ -196,11 +205,11 @@ export default function Leads({ state, staff, go }: { state: any; staff: any; go
               <button type="button" className="rt lname" onClick={() => setOpen(l.id)}>
                 <b>{l.name}</b><small>{[l.property, l.location].filter(Boolean).join(' · ') || l.phone || ''}</small>
               </button>
-              <span className="lmeta">
+              <span className="lmeta"><span className="lead-status">
                 {org && <span className={'tag src-' + org.tone} title={org.title}>{org.text}</span>}
-                <span className="tag">{l.stage === 'Closed Won' ? 'Won' : l.stage}</span>
+                <span className="tag stage-tag" data-stage={l.stage}>{l.stage === 'Closed Won' ? 'Won' : l.stage}</span>
                 {due && <DueTag d={due} />}
-                {perms.canSeeMoney && l.budget ? <span className="tag amt">{formatLakhs(l.budget)}</span> : null}
+                </span>{perms.canSeeMoney && l.budget ? <span className="tag amt">{formatLakhs(l.budget)}</span> : null}
               </span>
               {!closed && <span className="lacts">
                 {l.phone && <a className="btn icon g" href={'tel:' + phoneDigits(l.phone)} onClick={() => call(l)} aria-label={'Call ' + l.name}><Icon name="phone" size={17} /></a>}
@@ -221,7 +230,13 @@ export default function Leads({ state, staff, go }: { state: any; staff: any; go
   );
 }
 
+function ScopePicker({selected,change}:{selected:string[];change:(v:string[])=>void}) {
+  const other=selected.filter(name=>!includesWork(SCOPE_OPTIONS,name)&&!includesWork(CIVIL_WORK,name));
+  return <WorkPicker label="Project scope" options={[...SCOPE_OPTIONS,...new Set(other)]} selected={selected} change={change}/>;
+}
+
 function LeadDetail({ state, l, perms, staff, team, name, close, startFlow, onCall, onWa, onConvert }: { onConvert: () => void; l: any; perms: any; staff: any; team: any[]; name: (e: string) => string; close: () => void; startFlow: (s: string, meetingId?: string) => void; onCall: () => void; onWa: () => void; state: any }) {
+  const [scopeEdit,setScopeEdit]=useState<string[]|null>(null);
   const [sr, setSr] = useState(false);
   const [mf, setMf] = useState(false); const [mfDoc, setMfDoc] = useState<any>(null);
   const closed = CLOSED.includes(l.stage); const nx = leadNext(l); const due = nx && nx.at ? whenLabel(nx.at) : null;
@@ -294,10 +309,17 @@ function LeadDetail({ state, l, perms, staff, team, name, close, startFlow, onCa
         );
       })}</div>}
       {l.estimate && <div className="ld-sec"><h3>Estimate</h3><p className="pmut0">Sent {l.estimate.sentDate || ''}{perms.canSeeMoney && l.estimate.amount ? ' · ' + formatINR(l.estimate.amount) : ''}{l.estimate.estNo ? ' · ' + l.estimate.estNo : ''} · by {name(l.estimate.by)}</p></div>}
+      {(perms.canEditLeads || r.scope?.length || r.style || r.decisionMaker || r.notes) ? <div className="ld-sec">
+        <div className="ld-sec-h"><h3>Requirements</h3>
+          {perms.canEditLeads && <button type="button" className="btn sm" onClick={()=>setScopeEdit(r.scope||[])}>
+            {r.scope?.length?'Edit requirements':'+ Add requirements'}
+          </button>}
+        </div>
+        <p className="pmut0">{[r.scope?.join(', '), r.style && r.style !== 'Not decided' ? r.style : '', r.decisionMaker ? 'Decides: ' + r.decisionMaker : '', r.notes].filter(Boolean).join(' · ')||'Choose rooms, finishes and civil work.'}</p>
+      </div> : null}
       <MeetFormSection l={l} open={() => setMf(true)} preview={() => setMfDoc(mfSpec(state, l, staff, name))} send={() => mfSend(state, l, staff, name)} />
       <SiteReqSection state={state} l={l} staff={staff} name={name} edit={() => setSr(true)} />
       <LeadFiles l={l} staff={staff} canEdit={perms.canEditLeads !== false} />
-      {(r.scope?.length || r.style || r.decisionMaker || r.notes) ? <div className="ld-sec"><h3>Requirements</h3><p className="pmut0">{[r.scope?.join(', '), r.style && r.style !== 'Not decided' ? r.style : '', r.decisionMaker ? 'Decides: ' + r.decisionMaker : '', r.notes].filter(Boolean).join(' · ')}</p></div> : null}
       {l.notes && <div className="ld-sec"><h3>Notes</h3><p className="pre pmut0">{l.notes}</p></div>}
       <div className="ld-sec">
         <div className="ld-sec-h"><h3>Calls &amp; discussions <span className="mut">· {calls} call{calls === 1 ? '' : 's'}</span></h3>{perms.canEditLeads && <button type="button" className="btn sm pri" onClick={() => setDisc(true)}>+ Add call / discussion</button>}</div>
@@ -312,6 +334,17 @@ function LeadDetail({ state, l, perms, staff, team, name, close, startFlow, onCa
           </div>
         )) : <p className="none">No calls yet. Use “+ Add call / discussion” to record one, also for earlier dates.</p>}
       </div>
+      {scopeEdit && perms.canEditLeads && <Dialog title="Requirements" onClose={()=>setScopeEdit(null)}>
+        <p className="flow-q">What does {l.name} need?</p>
+        <ScopePicker selected={scopeEdit} change={setScopeEdit}/>
+        <div className="dlg-acts">
+          <button type="button" className="btn" onClick={()=>setScopeEdit(null)}>Cancel</button>
+          <button type="button" className="btn pri" onClick={()=>{
+            if(!saveLeadScope(l.id,staff,scopeEdit)){toast('Could not save requirements. Try again.');return}
+            setScopeEdit(null);toast('Requirements saved');
+          }}>Save requirements</button>
+        </div>
+      </Dialog>}
       {sr && <SiteReqEditor l={l} staff={staff} close={() => setSr(false)} />}
       {mf && <MeetForm state={state} l={l} staff={staff} name={name} close={() => setMf(false)} />}
       {mfDoc && <DocPreview state={state} spec={mfDoc} close={() => setMfDoc(null)} />}
@@ -352,7 +385,7 @@ function CallFlow({ l, start, meetingId, state, staff, team, money, close, onCon
       req: { propertyType: r.propertyType || l.property || '', area: r.area || l.location || '', budgetLakhs: r.budgetLakhs || (l.budget ? Math.round(l.budget / 100000 * 10) / 10 : ''), possession: r.possession || l.possession || '', style: r.style || 'Not decided', decisionMaker: r.decisionMaker || '', notes: r.notes || '' } };
   });
   const [booked, setBooked] = useState<any>(null);
-  const [calOn, setCalOn] = useState(true); const [invite, setInvite] = useState(false); const [gOpen, setGOpen] = useState(true);
+  const [calOn, setCalOn] = useState(true); const [invite, setInvite] = useState(false); const [gOpen, setGOpen] = useState(!document.getElementById('ids-test-bar'));
   const isCall = start === 'outcome';
   const set = (p: Partial<Flow>) => setF(x => ({ ...x, ...p }));
   const go = (s: string, p: Partial<Flow> = {}) => {
@@ -386,6 +419,7 @@ function CallFlow({ l, start, meetingId, state, staff, team, money, close, onCon
       // open Google Calendar now, while the tap still counts as the user's own action (pop-up blockers allow it)
       let opened = false;
       if (gOpen) { try { const w = window.open(calendarLink(res.lead, m), '_blank'); if (w) { try { w.opener = null; } catch { /* ignore */ } opened = true; } } catch { opened = false; } }
+      if (!gOpen && document.getElementById('ids-test-bar')) { toast(res.msg + ' · Review in Calendar'); close(); return; }
       toast(res.msg); setBooked({ lead: res.lead, m, opened }); return;
     }
     if (step === 'meet_cancel' && mt && mt.calEventId && calendarAuto()) { const id = mt.id; calendarDelete(mt).then(() => changeLead(l.id, staff, lx => { const mm = (lx.meetings || []).find((x: any) => x.id === id); if (!mm) return false; mm.calEventId = ''; })).catch(() => {}); }
@@ -438,7 +472,7 @@ function CallFlow({ l, start, meetingId, state, staff, team, money, close, onCon
         <label className="fl"><small>Area / society</small><input className="inp full" value={q.area} onChange={e => sr('area', e.target.value)} placeholder="e.g. Baner" /></label>
         {money && <label className="fl"><small>Budget (₹ lakhs)</small><input className="inp full" type="number" inputMode="decimal" min="0" step="0.5" value={q.budgetLakhs} onChange={e => sr('budgetLakhs', e.target.value)} /></label>}
         <label className="fl"><small>Possession / start</small><input className="inp full" list="dl-poss" value={q.possession} onChange={e => sr('possession', e.target.value)} placeholder="e.g. Ready, Jan 2027" /></label>
-        <div className="fl wide"><small>Scope</small><div className="chips">{SCOPE_OPTIONS.map(o => { const on = (f.scope || []).includes(o); return <button type="button" key={o} className={'chip' + (on ? ' on' : '')} aria-pressed={on} onClick={() => set({ scope: on ? f.scope!.filter(x => x !== o) : [...(f.scope || []), o] })}>{o}</button>; })}</div></div>
+        <div className="fl wide"><small>Scope</small><ScopePicker selected={f.scope||[]} change={scope=>set({scope})}/></div>
         <label className="fl"><small>Style</small><select className="inp full" value={q.style} onChange={e => sr('style', e.target.value)}>{STYLE_OPTIONS.map(o => <option key={o}>{o}</option>)}</select></label>
         <label className="fl"><small>Decision maker</small><input className="inp full" value={q.decisionMaker} onChange={e => sr('decisionMaker', e.target.value)} placeholder="e.g. Husband & wife" /></label>
         <label className="fl wide"><small>Other details</small><textarea className="inp full ta" rows={2} value={q.notes} onChange={e => sr('notes', e.target.value)} placeholder="Rooms, likes/dislikes, timeline…" /></label>
@@ -485,7 +519,7 @@ function CallFlow({ l, start, meetingId, state, staff, team, money, close, onCon
         <label className="fl"><small>{f.kind === 'Online meeting' ? 'Meeting link (optional)' : 'Location'}</small><input className="inp full" value={loc} onChange={e => set({ location: e.target.value })} /></label>
       </div>
       {calendarAuto() ? <label className="alert-opt"><input type="checkbox" checked={calOn} onChange={e => setCalOn(e.target.checked)} /><span><b>Add to studio Google Calendar</b><small>{f.kind === 'Online meeting' ? 'A Google Meet link is created. ' : ''}{l.email ? <label className="chk-row"><input type="checkbox" checked={invite} onChange={e => setInvite(e.target.checked)} /> also email an invite to {l.email}</label> : 'Add the lead\'s email to send them an invite too.'}</small></span></label>
-        : <label className="alert-opt"><input type="checkbox" checked={gOpen} onChange={e => setGOpen(e.target.checked)} /><span><b>Add to Google Calendar</b><small>Google Calendar opens with the meeting filled in. Just press Save there. To add meetings automatically, connect Google Drive and switch on Calendar in Sync &amp; backup.</small></span></label>}
+        : <label className="alert-opt"><input type="checkbox" checked={gOpen} onChange={e => setGOpen(e.target.checked)} /><span><b>Add to Google Calendar</b><small>Use Calendar in the app to review staff invitations. Tick here only for a separate, one-time Google draft.</small></span></label>}
       {note('e.g. bring laminate samples')}{actions(meetingId ? 'Save new time' : 'Book meeting')}</>;
   } else if (step === 'edit_next') {
     title = 'Edit follow-up';

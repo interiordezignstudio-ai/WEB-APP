@@ -2,6 +2,7 @@
 // First meeting form on a lead — the studio's "Client Meeting Questionnaire" (12 sections), a lead score
 // out of 100 (the questionnaire's scoring reference), and a client PDF (meeting summary, without the internal part).
 // Saved on the lead as `meetForm` (a new key — nothing existing is changed or removed).
+import {CIVIL_WORK,meetingScope,workIn} from './renovation';
 import { changeLead, normPossession, normProperty, phoneDigits } from './leads';
 import { toast } from './save';
 import { whatsappLink } from './clients';
@@ -29,7 +30,7 @@ export const MF_SECTIONS: MfSection[] = [
   ] },
   { id: 'req', title: 'Requirements', fields: [
     { k: 'areas', label: 'Areas to be designed', type: 'many', opts: ['Living Room', 'Dining', 'Kitchen', 'Master Bedroom', 'Bedroom 2', 'Bedroom 3', 'Kids Room', 'Guest Room', 'Study', 'Pooja Room', 'Walk-in Wardrobe', 'Balcony', 'Entrance', 'Full House', 'Other'] },
-    { k: 'services', label: 'Services required', type: 'many', opts: ['Interior Design', '3D Design', 'Modular Kitchen', 'Wardrobes', 'TV Unit', 'False Ceiling', 'Electrical & Lighting', 'Civil Work', 'Painting', 'Flooring', 'Wallpaper', 'Curtains', 'Loose Furniture', 'Custom Furniture', 'Complete Turnkey Execution'] },
+    { k: 'services', label: 'Services required', type: 'many', opts: ['Interior Design', '3D Design', 'Modular Kitchen', 'Wardrobes', 'TV Unit', 'False Ceiling', 'Electrical & Lighting', ...CIVIL_WORK, 'Painting', 'Flooring', 'Wallpaper', 'Curtains', 'Loose Furniture', 'Custom Furniture', 'Complete Turnkey Execution'] },
     { k: 'reuse', label: 'Existing furniture / items to reuse', type: 'text' },
     { k: 'mainReq', label: 'Most important requirement for the project', type: 'text' },
   ] },
@@ -111,7 +112,7 @@ export function mfStart(l: any, me: any, staffName: (e: string) => string) {
       name: l.name || '', phone: l.phone || '', email: l.email || '', source: src, heard: src === 'Other' ? l.source : '',
       location: l.location || r.area || '', ptype: prop || '', budget: budgetBand(Number(l.budget) || 0),
       status: /ready|received/i.test(l.possession || '') ? 'Possession Received' : /construction/i.test(l.possession || '') ? 'Under Construction' : '',
-      mainReq: r.notes || '', designer: staffName(l.ownerEmail) || '',
+      mainReq: r.notes || '', services:workIn(r.scope||[]), designer: staffName(l.ownerEmail) || '',
     } as Record<string, any>,
   };
 }
@@ -142,6 +143,7 @@ export function mfScore(a: Record<string, any>) {
 export function mfSave(leadId: string, me: any, f: { date: string; by: string; a: Record<string, any> }, first: boolean) {
   const a = f.a; const s = mfScore(a);
   return changeLead(leadId, me, (l, h) => {
+    const previousAnswers=l.meetForm?.a || {};
     l.meetForm = { date: f.date, by: f.by, a, score: s.total, band: a.quality || s.band, updatedAt: new Date().toISOString(), updatedBy: me.email, ...(l.meetForm && l.meetForm.sentAt ? { sentAt: l.meetForm.sentAt, sentBy: l.meetForm.sentBy } : {}) };
     const t = (v: any) => String(v || '').trim();
     if (t(a.name)) l.name = t(a.name);
@@ -155,7 +157,8 @@ export function mfSave(leadId: string, me: any, f: { date: string; by: string; a
     const r = l.requirements && typeof l.requirements === 'object' ? l.requirements : (l.requirements = {});
     if ((a.style || []).length) r.style = a.style.join(', ');
     if (a.approver) r.decisionMaker = a.approver;
-    if ((a.areas || []).length) r.scope = a.areas;
+    const scope=meetingScope(r.scope||[],previousAnswers,a);
+    if(scope.length||r.scope) r.scope=scope;
     if (a.nextDate && a.nextAction !== 'Close Lead') h.next(l, 'followup', `${a.nextDate}T11:00`, a.nextAction || 'Follow up');
     h.act({ type: 'requirements', note: `${first ? 'First meeting form filled' : 'First meeting form updated'} · score ${s.total}/100 (${a.quality || s.band})` });
   });

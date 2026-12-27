@@ -103,7 +103,7 @@ function PostRow({ state, x, open, drag }: { state: any; x: any; open: () => voi
   );
 }
 
-function PostForm({ state, staff, f, close, saved }: { state: any; staff: any; f: { id: string | null; d: PostDraft }; close: () => void; saved: (date: string) => void }) {
+export function PostForm({ state, staff, f, close, saved }: { state: any; staff: any; f: { id: string | null; d: PostDraft }; close: () => void; saved: (date: string) => void }) {
   const [id, setId] = useState(f.id);
   const [d, setD] = useState<PostDraft>(f.d);
   const set = (k: string, v: any) => setD(x => ({ ...x, [k]: v }));

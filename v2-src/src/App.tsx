@@ -1,10 +1,15 @@
+import {usePhoneFrame,usePhoneTransition,useSheetClose} from "./ui/PhoneMotion";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { canAnimate, ease, enter } from './ui/StudioMotion';
 import { Icon } from './icons';
+import { StudioNotice, presentNotice, clearNotices } from './ui/StudioNotice';
 import { hasPw, readSession, signedInStaff, staffPerms, trackSession } from './lib/access';
 import { lockNow, signOut, unlockAs } from './lib/auth';
 import SignIn, { signInMode } from './SignIn';
 import { getMenuOpen, getTheme, setMenuOpen, setTheme, useStudio, readStudio } from './lib/studio';
 import Home from './Home';
+import Calendar from './Calendar';
+import type {CalendarSession} from './lib/calendarSync';
 import Tasks from './Tasks';
 import Leads from './Leads';
 import Alerts from './Alerts';
@@ -33,6 +38,8 @@ import Backup from './Backup';
 import { cloudEnabled, connectDrive, startCloud, syncNow, useCloud } from './lib/cloud';
 import { startPartnerSheets } from './lib/partnersheet';
 import Boq from './Boq';
+import {newEstimate} from './lib/boq';
+import Dialog from './ui/Dialog';
 import { esCheck } from './lib/mou';
 import { purgeExpired, sweepArchived } from './lib/trash';
 import Trash from './Trash';
@@ -43,7 +50,7 @@ const DRAWER_MQ = '(min-width: 768px) and (max-width: 1199px)';
 const isDrawer = () => matchMedia(DRAWER_MQ).matches; // the studio app signs you in, then brings you back here
 type Item = { id: string; label: string };
 const NAV: [string, Item[]][] = [
-  ['Studio', [{ id: 'dashboard', label: 'Home' }, { id: 'tasks', label: 'Tasks & reminders' }, { id: 'leads', label: 'Leads' }, { id: 'clients', label: 'Clients' }, { id: 'portfolio', label: 'Our work' }, { id: 'social', label: 'Social calendar' }, { id: 'attendance', label: 'Attendance & work' }]],
+  ['Studio', [{ id: 'dashboard', label: 'Home' }, {id:'calendar',label:'Calendar'}, { id: 'tasks', label: 'Tasks & reminders' }, { id: 'leads', label: 'Leads' }, { id: 'clients', label: 'Clients' }, { id: 'portfolio', label: 'Our work' }, { id: 'social', label: 'Social calendar' }, { id: 'attendance', label: 'Attendance & work' }]],
   ['Estimates & money', [{ id: 'quickboq', label: 'Quick BOQ' }, { id: 'matcalc', label: 'Material calculator' }, { id: 'catalog', label: 'Item catalog' }, { id: 'boq', label: 'BOQ builder' }, { id: 'billing', label: 'GST bills' }, { id: 'payments', label: 'Payments' }, { id: 'vendors', label: 'Vendors & rates' }]],
   ['Admin', [{ id: 'team', label: 'Team & roles' }, { id: 'backup', label: 'Sync & backup' }, { id: 'trash', label: 'Trash' }]],
 ];
@@ -60,6 +67,7 @@ if (typeof document !== 'undefined') {
 }
 
 export default function App() {
+  usePhoneFrame();
   const state = useStudio();
   const [, force] = useState(0);
   // sync from the moment the app opens (also on the sign-in screen), as in the studio app
@@ -70,7 +78,11 @@ export default function App() {
     window.addEventListener('ids-session', f); document.addEventListener('visibilitychange', f);
     return () => { clearInterval(t); window.removeEventListener('ids-session', f); document.removeEventListener('visibilitychange', f); };
   }, []);
-  const staff = state ? signedInStaff(state) : null;
+  // Only the fictional, passwordless workspace can open as a guest.
+  const demo = state?.previewKind==='ids-sample-v1' && Array.isArray(state.staff) && !state.staff.some(hasPw)
+    ? state.staff.find((x:any)=>x.id==='s_1' && x.email==='admin@example.invalid') : null;
+  const staff = state ? signedInStaff(state) || (localStorage.getItem('sample-session')==='on'?demo:null) : null;
+  if (demo && !staff) return <Gate title="Studio test workspace" text="Resume your sample projects on this device." action={<button className="btn pri" onClick={()=>{localStorage.setItem('sample-session','on');force(n=>n+1)}}>Resume test</button>}/>;
   const signedIn = () => { try { history.replaceState(null, '', '#/dashboard'); } catch { /* ignore */ } force(n => n + 1); }; // every sign-in starts on Home
 
   if (!window.IDSEngine) return <Gate title="The app could not finish loading" text="Please check your internet connection and try again. Your data is safe on this device." action={<button className="btn pri" onClick={() => location.reload()}>Reload</button>} />;
@@ -95,7 +107,8 @@ function Gate({ title, text, action }: { title: string; text: string; action: Re
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitched: () => void }) {
   const perms = staffPerms(state, staff);
-  const allowed = (id: string) => id === 'trash' || perms.tabs.includes(id); // everyone sees Trash (their own deletes; admins see all)
+  const [calendarSession,setCalendarSession]=useState<CalendarSession|null>(null);
+  const allowed = (id: string) => id==='calendar'|| id === 'trash' || perms.tabs.includes(id); // everyone sees Trash (their own deletes; admins see all)
   // online MOU signing: look for new signatures 8 s after opening, then every 5 minutes (as in the studio app)
   useEffect(() => {
     const run = () => { const s = readStudio(); if (s) esCheck(s, true); };
@@ -114,6 +127,9 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
   const [switchTo, setSwitchTo] = useState<string | null>(null);
   const sweepRef = useRef<HTMLSpanElement>(null);
   const pageRef = useRef<HTMLElement>(null);
+  usePhoneTransition(pageRef,route);
+  const moreRef=useRef<HTMLDivElement>(null);
+  const moreMotion=useSheetClose(moreRef,()=>setSheet(false));
   const navRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLSpanElement>(null);
 
@@ -121,18 +137,23 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
     if (!allowed(id)) id = 'dashboard';
     setSheet(false);
     if (isDrawer()) setOpen(false);
-    if (id === route) return;
+    if (id === route) {
+      const page=pageRef.current;
+      if(page && matchMedia('(max-width:767px)').matches)page.scrollTo({top:0,behavior:canAnimate()?'smooth':'auto'});
+      return;
+    }
     if (location.hash !== '#/' + id) history.pushState(null, '', '#/' + id);
     setRoute(id);
     const page = pageRef.current; if (page) page.scrollTop = 0;
     if (!viaKeyboard && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const s = sweepRef.current; if (s) { s.classList.remove('go'); void s.offsetWidth; s.classList.add('go'); }
-      if (page) { page.classList.remove('enter'); void page.offsetWidth; page.classList.add('enter'); }
+      const s = sweepRef.current; if (s) { s.classList.remove('go'); s.classList.add('go'); }
+      if (page) { page.classList.remove('enter'); page.classList.add('enter'); }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route, perms.tabs.join()]);
 
   // search everything: Ctrl/⌘ K anywhere, or / when not typing (as the studio app)
+  const [tools,setTools]=useState(false);
   const [find, setFind] = useState(false);
   const [visit, setVisit] = useState(0); // a search pick re-opens the screen even when it is already showing
   useEffect(() => {
@@ -173,6 +194,7 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
     return () => { window.removeEventListener(MORNING_EVENT, show); document.removeEventListener('visibilitychange', back); clearTimeout(t); clearInterval(i); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // opened from a Shortcut / home-screen icon: ?quick=pay (&dir=in|out &amount=5000), ?quick=pay-in, ?quick=pay-out, ?quick=lead (as the studio app)
+  const [createBox,showCreateBox]=useState(false);
   const [qp, setQp] = useState<{ dir: string; amount: number } | null>(null);
   useEffect(() => {
     let qs: URLSearchParams; try { qs = new URLSearchParams(location.search); } catch { return; }
@@ -211,7 +233,46 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
     pill.style.opacity = '1'; pill.style.transform = `translateY(${on.offsetTop}px)`;
   }, [route, open]);
 
-  const toggleMenu = () => { const v = !open; setOpen(v); if (!isDrawer()) setMenuOpen(v); };
+  useEffect(() => {
+    const page = pageRef.current;
+    if (!page) return;
+    let frame = 0;
+    const setInput = () => page.toggleAttribute('data-keyboard',viaKeyboard);
+    const tabs = (event: MouseEvent) => {
+      const trigger = (event.target as Element).closest('[role=tab], .views .seg button');
+      const strip = trigger?.closest('.hub-tabs, .views');
+      if (!strip || viaKeyboard || !canAnimate() || trigger?.matches('[aria-selected=true],[aria-pressed=true]')) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const next = strip.nextElementSibling;
+        enter(next?.matches('.bulkbar') ? next.nextElementSibling : next);
+      });
+    };
+    document.addEventListener('keydown',setInput,true);
+    document.addEventListener('pointerdown',setInput,true);
+    page.addEventListener('click',tabs,true);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('keydown',setInput,true);
+      document.removeEventListener('pointerdown',setInput,true);
+      page.removeEventListener('click',tabs,true);
+    };
+  },[]);
+  const oldRail = useRef<number|null>(null);
+  useLayoutEffect(() => {
+    const main = pageRef.current?.parentElement;
+    const previous = oldRail.current;
+    oldRail.current = null;
+    if (main && previous !== null && canAnimate()) {
+      const gap = previous - main.getBoundingClientRect().left;
+      // Settle the grid once. Translate a small distance so fixed overlays retain their viewport.
+      const side = navRef.current?.parentElement;
+      if (side && gap) side.animate([{opacity:.78,transform:'translateX('+Math.sign(gap)*12+'px)'},{opacity:1,transform:'translateX(0)'}],{duration:240,easing:ease});
+    }
+  }, [open]);
+  const toggleMenu = () => {
+    if (!isDrawer() && canAnimate()) oldRail.current = pageRef.current?.parentElement?.getBoundingClientRect().left ?? null;
+    const v = !open; setOpen(v); if (!isDrawer()) setMenuOpen(v); };
   useEffect(() => {
     const mq = matchMedia(DRAWER_MQ);
     const on = () => setOpen(mq.matches ? false : getMenuOpen());
@@ -220,11 +281,22 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
   const toggleTheme = () => { const v = !dark; setDark(v); setTheme(v ? 'dark' : 'light'); };
 
   const glow = (e: React.PointerEvent) => {
+    if (!e.currentTarget.hasAttribute("data-glow")) return;
     const g = (e.target as HTMLElement).closest<HTMLElement>('.g'); if (!g) return;
     const r = g.getBoundingClientRect(); g.style.setProperty('--mx', `${e.clientX - r.left}px`); g.style.setProperty('--my', `${e.clientY - r.top}px`);
   };
 
-  const tabs = ['dashboard', 'leads', 'clients', 'tasks'].filter(allowed).slice(0, 4);
+  const createActions = [
+    {label:'New lead', icon:'leads', note:'Capture a new enquiry', enabled:allowed('leads')&&perms.canEditLeads, run:()=>{openNewLeadHint();if(route==='leads')setVisit(n=>n+1);go('leads')}},
+    {label:'New estimate', icon:'boq', note:'Create a three-option BOQ', enabled:allowed('boq')&&perms.canEditBoq, run:()=>{newEstimate(state);go('boq')}},
+    {label:'New task',icon:'tasks',note:'Add a reminder or assign work',enabled:allowed('tasks'),run:()=>{if(route==='tasks'){document.getElementById('t-title')?.focus()}else{setHint('newTask');go('tasks')}}},
+    {label:'Record payment', icon:'payments', note:'Enter money received or paid', enabled:allowed('payments')&&perms.canEditBilling, run:()=>setQp({dir:'',amount:0})}
+  ].filter(action=>action.enabled);
+  const tabs = ['dashboard','leads','calendar','clients','tasks','boq','payments'].filter(allowed).slice(0,createActions.length?3:4);
+  const addAt=Math.min(2,tabs.length);
+  const activeIndex=tabs.indexOf(route);
+  const activeSlot=sheet||activeIndex<0?tabs.length+Number(!!createActions.length):activeIndex+Number(!!createActions.length&&activeIndex>=addAt);
+  const newButton=createActions.length>0 && <button type="button" className="dock-new" aria-label="Quick add" aria-haspopup="dialog" aria-expanded={createBox} onClick={()=>showCreateBox(true)}><span><Icon name="plus" size={25}/></span></button>;
 
   return (
     <div className="os" data-open={open || undefined} onPointerMove={glow}>
@@ -260,15 +332,19 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
       <button type="button" className="scrim" aria-label="Close menu" tabIndex={-1} onClick={toggleMenu} />
 
       <div className="main">
-        <header className="top">
+        <header className="top" data-route={route}>
+          {route==='dashboard'?<div className="phone-brand"><span className="logo">IDZ</span><span>Interior Dezign Studio<small>Sample workspace</small></span></div>:
+          <button type="button" className="phone-back" onClick={()=>go('dashboard')} aria-label="Back to home"><Icon name="next" size={22}/></button>}
           <span className="logo mlogo">IDZ</span>
-          <h2 className="top-t">{labelOf(route)}</h2>
+          <h2 className="top-t"><span>{NAV.find(([,items])=>items.some(item=>item.id===route))?.[0] || 'Studio'} <i>›</i></span>{labelOf(route)}</h2>
           <span className="sp" />
           <DriveChip />
-          <button type="button" className="btn icon g" onClick={() => setFind(true)} aria-label="Search everything" title={`Search everything (${/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘' : 'Ctrl'} K)`}><Icon name="search" size={18} /></button>
-          <button type="button" className="btn icon g" onClick={toggleTheme} aria-pressed={dark} aria-label={dark ? 'Light mode' : 'Dark mode'} title={dark ? 'Light mode' : 'Dark mode'}>
+          {route==='dashboard' && createActions.length>0 && <button type="button" className="btn quick-create" aria-label="Quick add" aria-haspopup="dialog" onClick={()=>showCreateBox(true)}><Icon name="plus" size={17}/><span>Quick add</span></button>}
+          <button type="button" className="btn icon g find-trigger" onClick={() => setFind(true)} aria-label="Search everything" title={`Search everything (${/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘' : 'Ctrl'} K)`}><Icon name="search" size={18} /><span>Search</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘' : 'Ctrl'} K</kbd></button>
+          <button type="button" className="btn icon g theme-control" onClick={toggleTheme} aria-pressed={dark} aria-label={dark ? 'Light mode' : 'Dark mode'} title={dark ? 'Light mode' : 'Dark mode'}>
             <Icon name={dark ? 'sun' : 'moon'} size={18} />
           </button>
+          <Alerts state={state} staff={staff} go={go} />
           <WhoMenu state={state} staff={staff} open={whoOpen} setOpen={setWhoOpen} onSwitch={email => {
             const st = (state.staff || []).find((x: any) => x.email === email); if (!st) return;
             if (!hasPw(st)) {
@@ -279,31 +355,52 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
             setSwitchTo(email);
           }} />
         </header>
-        <main className="page" id="page" ref={pageRef} tabIndex={-1}><Fragment key={visit}>
-          {route === 'dashboard' ? <Home state={state} staff={staff} go={go} /> : route === 'tasks' ? <Tasks state={state} staff={staff} go={go} /> : route === 'leads' ? <Leads state={state} staff={staff} go={go} /> : route === 'clients' ? <Clients state={state} staff={staff} go={go} /> : route === 'payments' ? <Payments state={state} staff={staff} go={go} /> : route === 'vendors' ? <Vendors state={state} staff={staff} /> : route === 'billing' ? <Bills state={state} staff={staff} go={go} /> : route === 'attendance' ? <Attendance state={state} staff={staff} /> : route === 'social' ? <Social state={state} staff={staff} /> : route === 'team' ? <Team state={state} staff={staff} /> : route === 'quickboq' ? <QuickBoq state={state} staff={staff} /> : route === 'catalog' ? <Catalog state={state} staff={staff} /> : route === 'matcalc' ? <MatCalc state={state} staff={staff} /> : route === 'portfolio' ? <Portfolio state={state} staff={staff} /> : route === 'boq' ? <Boq state={state} staff={staff} /> : route === 'backup' ? <Backup state={state} staff={staff} /> : route === 'trash' ? <Trash state={state} staff={staff} /> : <Home state={state} staff={staff} go={go} />}
+        <main className="page" data-view={route} id="page" ref={pageRef} tabIndex={-1}><Fragment key={visit}>
+          {route==='calendar'?<Calendar key={staff.email} state={state} staff={staff} go={go} session={calendarSession} setSession={setCalendarSession}/>:route === 'dashboard' ? <Home openTools={()=>setTools(true)} state={state} staff={staff} go={go} allowed={allowed} /> : route === 'tasks' ? <Tasks state={state} staff={staff} go={go} /> : route === 'leads' ? <Leads state={state} staff={staff} go={go} /> : route === 'clients' ? <Clients state={state} staff={staff} go={go} /> : route === 'payments' ? <Payments state={state} staff={staff} go={go} /> : route === 'vendors' ? <Vendors state={state} staff={staff} /> : route === 'billing' ? <Bills state={state} staff={staff} go={go} /> : route === 'attendance' ? <Attendance state={state} staff={staff} /> : route === 'social' ? <Social state={state} staff={staff} /> : route === 'team' ? <Team state={state} staff={staff} /> : route === 'quickboq' ? <QuickBoq state={state} staff={staff} /> : route === 'catalog' ? <Catalog state={state} staff={staff} /> : route === 'matcalc' ? <MatCalc state={state} staff={staff} /> : route === 'portfolio' ? <Portfolio state={state} staff={staff} /> : route === 'boq' ? <Boq state={state} staff={staff} /> : route === 'backup' ? <Backup state={state} staff={staff} /> : route === 'trash' ? <Trash state={state} staff={staff} /> : <Home openTools={()=>setTools(true)} state={state} staff={staff} go={go} allowed={allowed} />}
         </Fragment></main>
         {morning && <Morning state={state} staff={staff} go={go} close={() => setMorning(false)} />}
+        {tools && <Dialog wide title="All tools" onClose={()=>setTools(false)}>
+          <div className="trial-tools">
+            {allowed('boq') && <a className="trial-client" href="./sample-proposal.html" target="_blank" rel="noopener"><Icon name="boq" size={20}/><span><b>View sample proposal</b><small>Compare three budgets as a client</small></span></a>}
+            {NAV.map(([category,items])=>{
+              const visible=items.filter(i=>allowed(i.id));
+              return visible.length?<section key={category}><h3>{category}</h3><div>{visible.map(i=>
+                <button key={i.id} type="button" onClick={()=>{setTools(false);go(i.id)}}><Icon name={i.id} size={18}/>{i.label}</button>
+              )}</div></section>:null;
+            })}
+          </div>
+        </Dialog>}
         {find && <Search state={state} staff={staff} screens={ALL.filter(i => allowed(i.id))} go={id => { setVisit(v => v + 1); go(id); }} close={() => setFind(false)} />}
+        {createBox && <Dialog title="Quick add" onClose={()=>showCreateBox(false)}>
+          <div className="lens-records">
+            {createActions.map(action=><button type="button" key={action.label} onClick={()=>{showCreateBox(false);action.run()}}><Icon name={action.icon} size={21}/><span><b>{action.label}</b><small>{action.note}</small></span><Icon name="arrow" size={17}/></button>)}
+          </div>
+        </Dialog>}
         {qp && <QuickPay state={state} staff={staff} dir={qp.dir} amount={qp.amount} close={() => setQp(null)} />}
-        <nav className="tabbar" aria-label="Main">
-          {tabs.map(id => (
+        <nav className="tabbar" aria-label="Main" style={{'--slots':tabs.length+1+Number(!!createActions.length),'--active-slot':activeSlot} as React.CSSProperties}>
+          <span className="dock-marker" aria-hidden="true"/>
+          {tabs.map((id,i) => (<Fragment key={id}>
+            {i===addAt&&newButton}
             <a key={id} href={'#/' + id} className={'tb' + (route === id ? ' on' : '')} aria-current={route === id ? 'page' : undefined} onClick={e => { e.preventDefault(); go(id); }}>
-              <Icon name={id} /><span>{id === 'dashboard' ? 'Home' : labelOf(id).replace(' & reminders', '')}</span>
+              <Icon name={id} /><span>{id === 'dashboard' ? 'Home' : id==='boq'?'BOQ':labelOf(id).replace(' & reminders', '')}</span>
             </a>
-          ))}
-          <button type="button" className={'tb' + (sheet ? ' on' : '')} onClick={() => setSheet(true)} aria-haspopup="dialog"><Icon name="more" /><span>More</span></button>
+          </Fragment>))}
+          {addAt===tabs.length&&newButton}
+          <button type="button" className={'tb' + (sheet||activeIndex<0 ? ' on' : '')} onClick={() => setSheet(true)} aria-haspopup="dialog"><Icon name="more" /><span>More</span></button>
         </nav>
       </div>
       <span className="sweep" ref={sweepRef} aria-hidden="true" />
       <Toast />
       {switchTo && <div className="si-over"><SignIn state={state} mode="switch" switchEmail={switchTo} onCancel={() => setSwitchTo(null)} onDone={() => { setSwitchTo(null); onSwitched(); }} /></div>}
-      <Alerts state={state} staff={staff} go={go} />
+
 
       {sheet && (
         <div className="sheet-wrap" role="dialog" aria-modal="true" aria-label="All screens" onKeyDown={e => { if (e.key === 'Escape') setSheet(false); }}>
-          <button type="button" className="sheet-scrim" aria-label="Close" onClick={() => setSheet(false)} />
-          <div className="sheet">
-            <div className="sheet-h"><b>All screens</b><button type="button" className="btn icon" autoFocus onClick={() => setSheet(false)} aria-label="Close"><Icon name="close" size={18} /></button></div>
+          <button type="button" className="sheet-scrim" aria-label="Close" onClick={moreMotion.hide} />
+          <div className="sheet" ref={moreRef}>
+            {moreMotion.handle}
+            <div className="sheet-h"><b>All screens</b><button className="btn icon phone-theme" type="button" aria-label={dark?'Light mode':'Dark mode'} onClick={toggleTheme}><Icon name={dark?'sun':'moon'} size={19}/></button><button type="button" className="btn icon" autoFocus onClick={moreMotion.hide} aria-label="Close"><Icon name="close" size={18} /></button></div>
+            <div className="sheet-account"><span className="logo">IDZ</span><div><b>Interior Dezign Studio</b><small>{cloudEnabled()?'Drive sync connected':'Local workspace'}</small></div></div>
             {NAV.map(([grp, items]) => {
               const vis = items.filter(i => allowed(i.id)); if (!vis.length) return null;
               return (
@@ -333,20 +430,32 @@ function DriveChip() {
 }
 
 function Toast() {
+  // Keep the previous renderer on older browsers without Dynaura's measurement API.
+  const supported = typeof ResizeObserver !== 'undefined';
   const [msg, setMsg] = useState<ToastMsg | null>(null);
   const timer = useRef(0);
   useEffect(() => {
     const on = (e: Event) => {
-      const m = (e as CustomEvent<ToastMsg>).detail; setMsg(m);
-      clearTimeout(timer.current); timer.current = window.setTimeout(() => setMsg(null), m.action ? 7000 : 3500);
+      const m = (e as CustomEvent<ToastMsg>).detail;
+      if (!m || typeof m.text !== 'string' || !m.text.trim()) return;
+      const duration = m.action ? 7000 : 3500;
+      if (supported) { presentNotice(m, duration); return; }
+      setMsg(m);
+      clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setMsg(null), duration);
     };
     window.addEventListener('ids-toast', on);
-    return () => { window.removeEventListener('ids-toast', on); clearTimeout(timer.current); };
-  }, []);
+    return () => {
+      window.removeEventListener('ids-toast', on);
+      clearTimeout(timer.current);
+      if (supported) clearNotices();
+    };
+  }, [supported]);
+  if (supported) return <StudioNotice/>;
   return (
     <div className="toast-wrap" role="status" aria-live="polite">
       {msg && (
-        <div className="toast" key={msg.text}>
+        <div className="toast" data-action={!!msg.action} key={msg.text}>
           <span>{msg.text}</span>
           {msg.action && <button type="button" className="btn sm" onClick={() => { msg.action!.run(); setMsg(null); }}>{msg.action.label}</button>}
         </div>
@@ -378,8 +487,8 @@ function WhoMenu({ state, staff, open, setOpen, onSwitch }: { state: any; staff:
           {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
           {others.map((s: any) => <button key={s.email} type="button" role="menuitem" className="who-i" onClick={() => { setOpen(false); onSwitch(s.email); }}><span className="who sm">{ini(s.name)}</span><span><b>{s.name}</b><small>{s.role}</small></span></button>)}
           <div className="who-sep" />
-          <button type="button" role="menuitem" className="who-i" onClick={() => { setOpen(false); lockNow(); }}><Icon name="lock" size={17} /><span><b>Lock</b><small>Ask for the password again</small></span></button>
-          <button type="button" role="menuitem" className="who-i" onClick={() => { setOpen(false); signOut(); toast('Signed out'); }}><Icon name="out" size={17} /><span><b>Sign out</b></span></button>
+          <button type="button" role="menuitem" className="who-i" onClick={() => { setOpen(false); localStorage.removeItem('sample-session'); lockNow(); }}><Icon name="lock" size={17} /><span><b>Lock</b><small>Ask for the password again</small></span></button>
+          <button type="button" role="menuitem" className="who-i" onClick={() => { setOpen(false); localStorage.removeItem('sample-session'); signOut(); toast('Signed out'); }}><Icon name="out" size={17} /><span><b>Sign out</b></span></button>
         </div>
       )}
     </div>

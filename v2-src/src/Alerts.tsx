@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // New-lead pop-up and reminder cards (bottom right; above the tab bar on phones), plus the jobs that run
 // in the background while the app is open: reminders every 30 seconds and the lead sheets every 2 minutes.
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Icon } from './icons';
 import { staffPerms } from './lib/access';
 import { openMorning } from './Phone';
@@ -66,7 +66,22 @@ export default function Alerts({ state, staff, go }: { state: any; staff: any; g
   const post = (id?: string) => (state.posts || []).find((x: any) => x.id === id);
   // drop cards that no longer apply (task done, post posted, lead deleted or closed — e.g. just converted to a client)
   const rems = a.reminders.filter(it => it.kind === 'summary' || (it.kind === 'post' ? (post(it.postId) && post(it.postId).status !== 'Posted') : it.kind === 'task' ? (task(it.taskId) && !task(it.taskId).done) : (lead(it.leadId) && !CLOSED.includes(lead(it.leadId).stage))));
-  if (!rems.length && !a.leads.length) return null;
+  const panel = useRef<HTMLDetailsElement>(null);
+  useEffect(()=>{
+    const el=panel.current!;
+    const outside=(event:Event)=>{if (el.open && !el.contains(event.target as Node)) el.open=false};
+    const esc=(event:KeyboardEvent)=>{if (el.open && event.key==='Escape'){ el.open=false; el.querySelector('summary')?.focus(); }};
+    document.addEventListener('pointerdown',outside);
+    document.addEventListener('focusin',outside);
+    document.addEventListener('keydown',esc);
+    return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('focusin',outside);document.removeEventListener('keydown',esc)};
+  },[]);
+  useEffect(()=>{if(a.leads.length && panel.current) panel.current.open=true;},[a.leads.length]);
+  const notifications = rems.map(r=>r.key).join('|');
+  useEffect(()=>{
+    if (!notifications || !panel.current || panel.current.open) return;
+    if (location.protocol!=='file:') panel.current.open=true;
+  },[notifications]);
   const total = rems.reduce((n, it) => n + (it.kind === 'summary' ? Math.max(1, (it.count || 0) + (it.tasks || 0)) : 1), 0) + (a.leads.length ? 1 : 0);
 
   const openLead = (key: string, id: string, start?: string, meetingId?: string) => { dropReminder(key); go('leads'); requestLead(id, start, meetingId); };
@@ -121,7 +136,13 @@ export default function Alerts({ state, staff, go }: { state: any; staff: any; g
   };
 
   return (
+    <details className="notification-tray" ref={panel}>
+      <summary className="btn icon" aria-label={'Notifications, '+total} title="Notifications"><Icon name="bell" size={18}/>
+        {total>0 && <b aria-live="polite">{total>99?'99+':total}</b>}
+      </summary>
     <aside className="alerts" aria-label="Notifications" aria-live="polite">
+      <div className="notice-head"><strong>Notifications</strong><button type="button" className="btn icon" aria-label="Close notifications" onClick={()=>{if(panel.current) panel.current.open=false;panel.current?.querySelector('summary')?.focus()}}><Icon name="close" size={16}/></button></div>
+      {total===0 && <p className="notice-empty">No pending reminders or new leads.</p>}
       {total > 1 && <button type="button" className="btn sm alerts-clear" onClick={() => { clearAll(); toast('All notifications cleared'); }}><Icon name="close" size={14} /> Clear all <b>{total}</b></button>}
       {a.leads.length > 0 && (
         <section className="alert lead-pop">
@@ -149,7 +170,7 @@ export default function Alerts({ state, staff, go }: { state: any; staff: any; g
       )}
       {rems.slice(0, 3).map(card)}
       {rems.length > 3 && <p className="alert-more">+ {rems.length - 3} more reminders</p>}
-    </aside>
+    </aside></details>
   );
 }
 

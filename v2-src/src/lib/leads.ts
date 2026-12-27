@@ -161,6 +161,16 @@ export function changeLead(id: string, me: any, fn: (l: any, h: { act: (a: any) 
   });
 }
 
+// Quick edits update only the lead's scope. Do not log a call or advance the pipeline.
+export function saveLeadScope(id:string,me:any,scope:string[]) {
+  return changeLead(id,me,(lead,h)=>{
+    const req=lead.requirements || {};
+    if (JSON.stringify(req.scope || [])===JSON.stringify(scope)) return;
+    lead.requirements={...req,scope:[...scope]};
+    h.act({type:'requirements'});
+  });
+}
+
 export type Flow = { step: string; when: string; note: string; reason?: string; owner?: string; kind?: string; duration?: number; location?: string; scope?: string[]; req?: any; label?: string; fromCall?: boolean; estId?: string; amount?: any; sentDate?: string };
 
 /** Save a finished call-flow step. Same results as saveLeadFlow() in the studio app. Returns a message, or '' if not saved. */

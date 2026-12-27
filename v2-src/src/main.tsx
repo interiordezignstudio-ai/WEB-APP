@@ -1,6 +1,13 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
+import './studio.css';
+import './estimate.css';
+import './refinement.css';
+import './atelier.css';
+import 'dynaura/styles-no-font.css';
+import './notices.css';
+import './phone.css';
 import App from './App';
 import { seedNewDevice } from './lib/firstrun';
 import { startInstall } from './lib/install';

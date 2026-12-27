@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Project archive (ZIP) and import from the master file — port of the studio app's buildProjectArchive / importProjectFile.
+import { furnitureFor, furnitureSpec, furnitureSheet, sampleUrl } from './furniture';
 import { saveStudio, toast } from './save';
 import { readStudio } from './studio';
 import { specPdf, type Spec } from './docspec';
@@ -90,6 +91,7 @@ export function arcSheets(state: any, c: any, R: any): [string, any[]][] {
   sheets.push(['GST bills', R.invoices.map((x: any) => arcFlat(state, x))]);
   const sbRows: any[] = []; R.siteBills.forEach((b: any) => { const t = sbTotals(state, b); (b.items || []).forEach((it: any, i: number) => sbRows.push({ 'Bill No': b.billNo, Date: b.date, Title: b.title || '', Vendor: vname(state, b.vendorId) || '', '#': i + 1, Work: it.desc || '', Room: it.room || '', Qty: sbQty(it), Unit: it.unit || '', 'Labour rate': Number(it.labourRate) || 0, 'Client rate': Number(it.clientRate) || 0, 'Labour total': i === 0 ? t.labour : '', 'Client total': i === 0 ? t.client : '' })); });
   sheets.push(['Site bills', sbRows]);
+  if (furnitureFor(c).length) sheets.push(['Furniture', furnitureSheet(c)]);
   sheets.push(['Selections', R.selections.map((x: any) => arcFlat(state, x))]);
   sheets.push(['Timeline', (c.timeline || []).map((x: any) => arcFlat(state, x))]);
   sheets.push(['Tasks', R.tasks.map((x: any) => arcFlat(state, x))]);
@@ -148,6 +150,7 @@ export async function buildProjectArchive(clientId: string, perms: any, progress
     R.invoices.forEach((inv: any) => pdfs.push({ step: 2, path: `03_GST_Bills/${arcSafe(inv.invoiceNo)}.pdf`, spec: () => invoiceSpec(state, inv) }));
     R.siteBills.forEach((b: any) => (['client', 'labour'] as const).forEach(side => pdfs.push({ step: 2, path: `04_Site_Bills/${arcSafe(b.billNo)}_${side === 'client' ? 'Client' : 'Labour'}.pdf`, spec: () => siteBillSpec(state, b, side) })));
     if (R.money.length) pdfs.push({ step: 3, path: `05_Payments/Payment_Statement_${arcSafe(c.name)}.pdf`, spec: () => paymentStatementSpec(state, R.money, { client: c }, periodText(R.money, 'All payments')) });
+    if (furnitureFor(c).length) pdfs.push({step:3,path:'06_Selections/Furniture_'+arcSafe(c.name)+'.pdf',spec:()=>furnitureSpec(c)});
     if (R.selections.length) pdfs.push({ step: 3, path: `06_Selections/Selections_${arcSafe(c.name)}.pdf`, spec: () => selectionSpec(state, c, { cat: '', status: '', q: '' }, Boolean(perms.canSeeMoney) && state.selShowRates !== false) });
     pdfs.push({ step: 3, path: `07_Timeline_Tasks_Notes_Links/Project_Summary_${arcSafe(c.name)}.pdf`, spec: () => projectSummarySpec(state, c) });
     for (let i = 0; i < pdfs.length; i++) {
@@ -171,6 +174,10 @@ export async function buildProjectArchive(clientId: string, perms: any, progress
     // photos
     progress(4, 'Adding photos…', 86);
     const addPhoto = (folder: string, name: string, url: any) => { const m = String(url || '').match(/^data:image\/(\w+);base64,(.+)$/); if (!m) return; root.file(`08_Photos/${folder}/${arcSafe(name)}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`, m[2], { base64: true }); };
+    furnitureFor(c).forEach((x,i)=>{
+      addPhoto('Furniture',(i+1)+'_Piece_'+x.name,sampleUrl(x.photo));
+      x.laminates.forEach((l,j)=>addPhoto('Furniture',(i+1)+'_'+(j+1)+'_'+x.name+'_'+l.surface,l.photo));
+    });
     R.selections.forEach((x: any, i: number) => addPhoto('Selections', `${i + 1}_${x.category || ''}_${x.name || ''}`, x.photo));
     R.pos.forEach((p2: any) => (p2.items || []).forEach((it: any, i: number) => addPhoto('Purchase_orders', `${p2.poNo}_${i + 1}_${it.name || ''}`, it.photo)));
     R.siteBills.forEach((b: any) => (b.items || []).forEach((it: any, i: number) => (it.photos || []).forEach((ph: any, j: number) => addPhoto('Site_bills', `${b.billNo}_${i + 1}_${j + 1}_${it.desc || ''}`, ph))));
