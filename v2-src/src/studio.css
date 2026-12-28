@@ -80,6 +80,10 @@ input[type=number], input[inputmode=decimal], .num {text-align:right}
 input,progress {accent-color:var(--acc)}
 .hub-tabs {padding:6px 0 12px;scroll-padding-inline:8px}
 .page[data-keyboard]>.wrap,.page[data-keyboard] :is(.kpi,.cols>.card,.bq-room,.bq-grp,.bq-ver,.bq-tot) {animation:none!important}
+/* An open window lives inside the page. A page animation that restarts under it (e.g. when the
+   "typing" mark clears on the tap that presses Save) moved the window behind the phone menu for a
+   moment, so the tap landed on the menu instead. Nothing behind an open window animates. */
+.page:has(.dlg-wrap)>.wrap,.page:has(.dlg-wrap) :is(.kpi,.cols>.card,.bq-room,.bq-grp,.bq-ver,.bq-tot) {animation:none!important}
 .hub-head-row h2 {font-size:22px;letter-spacing:-.025em}
 .leads .filters {gap:12px}
 .leads .filters .inp {width:100%}
