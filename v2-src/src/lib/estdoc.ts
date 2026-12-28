@@ -6,7 +6,7 @@ import { bankRowsFor } from './backup';
 import { pfData, refLink } from './portfolio';
 import { tierPct } from './catalog';
 import { getDateOffset } from './tasks';
-import { roomPrintsSplit, roomRateTotals, itemMatLab, rateSource, boqChange, ensureBoq, syncAll, combinedFeeLabel, feesCombinedOn, roomAmt, summary, tierCfg, KEYS } from './boq';
+import { lineAmt, roomPrintsSplit, roomRateTotals, itemMatLab, rateSource, boqChange, ensureBoq, syncAll, combinedFeeLabel, feesCombinedOn, roomAmt, summary, tierCfg, KEYS } from './boq';
 import { saveStudio, toast } from './save';
 import { DEFAULT_TIER_SPECS, DEFAULT_TIER_TERMS, processFromText, processSteps, processSvg, processToText } from './estdefaults';
 export { processSteps, processSvg, processToText, processFromText };
@@ -131,6 +131,23 @@ const processBlock = (state: any, boq: any): SpecBlock[] => { if (boq.showProces
 const clientOf = (state: any, id: string) => (state.clients || []).find((c: any) => c.id === id);
 export const boqDocTitle = (boq: any) => (boq && boq.ongoingType === 'extra' ? 'EXTRA WORK — ADDITIONAL ITEMS' : boq && boq.ongoingType === 'running' ? 'RUNNING ESTIMATE & BOQ' : boq && boq.isFinal ? 'FINAL ESTIMATE & BOQ' : 'INTERIOR ESTIMATE & BOQ');
 
+// PDF figures that add up: every printed amount is whole rupees, and each printed total is the sum of the printed
+// figures above it. The Grand Total is the app's own (unchanged); any rupee left over shows as a "Round off" line.
+const pLine = (it: any) => Math.round(lineAmt(it));
+const pRoom = (r: any) => (r.items || []).reduce((s: number, it: any) => s + pLine(it), 0);
+const signINR = (n: number) => (n < 0 ? '− ' : '+ ') + formatINR(Math.abs(n));
+/** The printed figures of one option: lines and fees as printed (`sm`, the PDF's copy, where a hidden discount is
+ *  folded into the rates); GST and the Grand Total from the app's own summary (`app`), so they match the payments. */
+function printed(v: any, sm: any, app: any) {
+  const sub = (v.rooms || []).reduce((s: number, r: any) => s + pRoom(r), 0);
+  const fees = feeLines(v, sm).map(([l, a]) => [l, Math.round(a)] as [string, number]);
+  const disc = sm.discountShown ? Math.round(sm.discount) : 0;
+  const before = sub + fees.reduce((s, [, a]) => s + a, 0) - disc;
+  const cgst = v.includeGst ? Math.round(app.cgst) : 0, sgst = v.includeGst ? Math.round(app.sgst) : 0;
+  const grand = Math.round(app.grandTotal);
+  return { sub, fees, disc, before, cgst, sgst, gst: cgst + sgst, grand, roundOff: grand - (before + cgst + sgst) };
+}
+
 /** One option of an estimate (the studio app's "Preview this option" / "Export PDF"). */
 export function estimateSpec(state: any, id: string, boq: any, allowBreakdown = true): Spec {
   const client = clientOf(state, id); const k = boq.activeVersion || 'A';
@@ -141,8 +158,8 @@ export function estimateSpec(state: any, id: string, boq: any, allowBreakdown = 
   const blocks: SpecBlock[] = [];
   const groups = (v.groups || []).length > 0;
   v.rooms.forEach((r: any, i: number) => {
-    if (groups && r.group && (i === 0 || (v.rooms[i - 1].group || '') !== r.group)) blocks.push({ type: 'heading', band: true, text: r.group, right: `Section Total: ${formatINR(v.rooms.filter((x: any) => (x.group || '') === r.group).reduce((s: number, x: any) => s + roomAmt(x), 0))}` });
-    blocks.push({ type: 'heading', text: r.name, right: `Room Sub-Total: ${formatINR(roomAmt(r))}` });
+    if (groups && r.group && (i === 0 || (v.rooms[i - 1].group || '') !== r.group)) blocks.push({ type: 'heading', band: true, text: r.group, right: `Section Total: ${formatINR(v.rooms.filter((x: any) => (x.group || '') === r.group).reduce((s: number, x: any) => s + pRoom(x), 0))}` });
+    blocks.push({ type: 'heading', text: r.name, right: `Room Sub-Total: ${formatINR(pRoom(r))}` });
     // Opt in per room. Both layouts keep the same 186 mm printable width.
     const split = allowBreakdown && roomPrintsSplit(r);
     const cols: SpecCol[] = split ? [
@@ -172,18 +189,20 @@ export function estimateSpec(state: any, id: string, boq: any, allowBreakdown = 
         kid ? '' : String(no), {main:(kid ? '↳ ' : '') + (it.desc || ''), sub:sub.join('\n')},
         it.len && it.ht && !(Number(it.factor) > 0) ? `${it.len} × ${it.ht}` : '—',
         String(it.qty ?? ''), it.unit || '', ...rates, formatINR(it.rate) + (it.labourOnly ? '\nLABOUR ONLY' : ''),
-        formatINR((Number(it.qty) || 0) * (Number(it.rate) || 0))
+        formatINR(pLine(it))
       ] };
     });
     blocks.push({type:'table',cols,rows});
   });
-  const tot: [string, string, any?][] = [['BOQ Work Sub-Total', formatINR(sm.subtotal)]];
-  feeLines(v, sm).forEach(([l, a]) => tot.push([l, formatINR(a)]));
-  if (sm.discountShown) tot.push([sm.discountLabel, `− ${formatINR(sm.discount)}`, { color: '#0F7457' }]);
-  if (sm.designFee > 0 || sm.execFee > 0 || sm.discountShown) tot.push(['Total Before GST', formatINR(sm.taxableTotal)]);
-  if (v.includeGst && sm.gstBasis === 'material') tot.push(['GST charged on material value', formatINR(sm.gstBase)]);
-  if (v.includeGst) { tot.push(['CGST (9%)', formatINR(sm.cgst)]); tot.push(['SGST (9%)', formatINR(sm.sgst)]); }
-  tot.push(['Grand Total', formatINR(sm.grandTotal), { bold: true, fill: '#F8E9DF', color: '#A44A22' }]);
+  const pf = printed(v, sm, summary(boq.versions[k]));
+  const tot: [string, string, any?][] = [['BOQ Work Sub-Total', formatINR(pf.sub)]];
+  pf.fees.forEach(([l, a]) => tot.push([l, formatINR(a)]));
+  if (sm.discountShown) tot.push([sm.discountLabel, `− ${formatINR(pf.disc)}`, { color: '#0F7457' }]);
+  if (sm.designFee > 0 || sm.execFee > 0 || sm.discountShown) tot.push(['Total Before GST', formatINR(pf.before)]);
+  if (v.includeGst && sm.gstBasis === 'material') tot.push(['GST charged on material value', formatINR(summary(boq.versions[k]).gstBase)]);
+  if (v.includeGst) { tot.push(['CGST (9%)', formatINR(pf.cgst)]); tot.push(['SGST (9%)', formatINR(pf.sgst)]); }
+  if (pf.roundOff) tot.push(['Round off', signINR(pf.roundOff)]);
+  tot.push(['Grand Total', formatINR(pf.grand), { bold: true, fill: '#F8E9DF', color: '#A44A22' }]);
   blocks.push({ type: 'totals', rows: tot });
   if (v.rooms.some((r: any) => (r.items || []).some((x: any) => x.labourOnly))) blocks.push({ type: 'text', color: '#1D6A96', text: 'Lines marked LABOUR ONLY: the rate is for labour only — the material is supplied by the client.' });
   blocks.push(...refBlock(state, [k]), { type: 'bank', rows: bankRowsFor(state, 'estimate') }, ...processBlock(state, boq), ...appendixBlocks(state, boq, k));
@@ -217,10 +236,13 @@ export function comparisonSpec(state: any, id: string, boq0: any, allowBreakdown
     }
   }
   const sums: any = { A: summary(boq.versions.A), B: summary(boq.versions.B), C: summary(boq.versions.C) };
+  const apps: any = { A: summary(boq0.versions.A), B: summary(boq0.versions.B), C: summary(boq0.versions.C) };
+  const pfs: any = { A: printed(boq.versions.A, sums.A, apps.A), B: printed(boq.versions.B, sums.B, apps.B), C: printed(boq.versions.C, sums.C, apps.C) };
   const v = boq.versions.A; const any = (f: (s: any) => number) => KEYS.some(k => f(sums[k]) > 0);
   const fees: [string, (k: string) => number][] = feesCombinedOn(v) ? (any(x => x.designFee + x.execFee) ? [[combinedFeeLabel(v), k => sums[k].designFee + sums[k].execFee]] : [])
     : [any(x => x.designFee) ? ['Design Fee', (k: string) => sums[k].designFee] : null, any(x => x.execFee) ? ['Site Execution Fee', (k: string) => sums[k].execFee] : null].filter(Boolean) as any;
   const row = (l: string, f: (k: string) => any, o: any = {}) => ({ ...o, cells: [{ main: l }, ...KEYS.map(f)] });
+  const cmpOff = (k: string) => pfs[k].grand - (pfs[k].sub + fees.reduce((s, [, a]) => s + Math.round(a(k)), 0) - (sums[k].discountShown ? pfs[k].disc : 0) + pfs[k].gst);
   const rows: any[] = [
     row('Finish Tier', k => boq.versions[k].title || `Option ${k}`, { bold: true }),
     row('Scope & Finish Tier', k => boq.versions[k].scopeOfWork || '—'),
@@ -232,13 +254,14 @@ export function comparisonSpec(state: any, id: string, boq0: any, allowBreakdown
         const parts = roomRateTotals(rm);
         if (!parts.mismatch) sub += '\nMaterial '+formatINR(parts.material)+'\nLabour '+formatINR(parts.labour)+(parts.estimated?'\nEstimated split':'');
       }
-      return {main:formatINR(roomAmt(rm)), sub};
+      return {main:formatINR(pRoom(rm)), sub};
     })),
-    row('BOQ Work Sub-Total', k => ({ main: formatINR(sums[k].subtotal) }), { fill: '#FAF9F6' }),
-    ...fees.map(([l, a]) => row(l, k => formatINR(a(k)))),
-    ...(KEYS.some(k => sums[k].discountShown) ? [row('Discount', k => (sums[k].discountShown ? '− ' + formatINR(sums[k].discount) : '—'))] : []),
-    row(sums.A.gstBasis === 'material' ? 'GST (18% on material)' : 'GST (18%)', k => formatINR(sums[k].gst)),
-    row('Grand Total (Incl. GST)', k => ({ main: formatINR(sums[k].grandTotal) }), { fill: '#F8E9DF' }),
+    row('BOQ Work Sub-Total', k => ({ main: formatINR(pfs[k].sub) }), { fill: '#FAF9F6' }),
+    ...fees.map(([l, a]) => row(l, k => formatINR(Math.round(a(k))))),
+    ...(KEYS.some(k => sums[k].discountShown) ? [row('Discount', k => (sums[k].discountShown ? '− ' + formatINR(pfs[k].disc) : '—'))] : []),
+    row(sums.A.gstBasis === 'material' ? 'GST (18% on material)' : 'GST (18%)', k => formatINR(pfs[k].gst)),
+    ...(KEYS.some(k => cmpOff(k)) ? [row('Round off', k => (cmpOff(k) ? signINR(cmpOff(k)) : '—'))] : []),
+    row('Grand Total (Incl. GST)', k => ({ main: formatINR(pfs[k].grand) }), { fill: '#F8E9DF' }),
   ];
   return {
     title: '3-OPTION ESTIMATE COMPARISON PROPOSAL', docTitle: `3-Option Comparison — ${name}`,
