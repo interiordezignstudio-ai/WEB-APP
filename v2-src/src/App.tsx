@@ -86,11 +86,19 @@ export default function App() {
   const signedIn = () => { try { history.replaceState(null, '', '#/dashboard'); } catch { /* ignore */ } force(n => n + 1); }; // every sign-in starts on Home
 
   if (!window.IDSEngine) return <Gate title="The app could not finish loading" text="Please check your internet connection and try again. Your data is safe on this device." action={<button className="btn pri" onClick={() => location.reload()}>Reload</button>} />;
+  if (!state && unreadable()) return <Gate title="Your saved studio data could not be read" text="Nothing has been deleted: the data is still on this device, exactly as it was. Download a copy and keep it safe, then send it to your app support to repair. Drive sync is paused on this device until then, so Google Drive keeps its copy." action={<button type="button" className="btn pri" onClick={downloadUnreadable}>Download a copy</button>} />;
   if (!state) return <Gate title="No studio data on this device yet" text="Open the studio app first. It sets up your studio or loads it from Google Drive." action={<a className="btn pri" href={SIGN_IN}>Open the studio app</a>} />;
   if (!staff) { const ss = readSession(); const mode = signInMode(state); return <SignIn key={mode} state={state} mode={mode} prefill={ss ? (ss.user || ss.email) : undefined} message={ss && mode === 'login' ? 'Signed out — please sign in again' : ''} onDone={signedIn} />; }
   return <Shell key={staff.email} state={state} staff={staff} onSwitched={signedIn} />;
 }
 
+/** The studio data key holds something that is not readable JSON (cut off or damaged). It is never touched. */
+function unreadable() { try { const raw = localStorage.getItem(window.IDSEngine.STORAGE_KEY); if (!raw) return false; JSON.parse(raw); return false; } catch { return true; } }
+function downloadUnreadable() {
+  let raw = ''; try { raw = localStorage.getItem(window.IDSEngine.STORAGE_KEY) || ''; } catch { /* ignore */ }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
+  a.download = `interior-dezign-studio-data-unreadable-${new Date().toISOString().slice(0, 10)}.json`; document.body.appendChild(a); a.click(); a.remove();
+}
 function Gate({ title, text, action }: { title: string; text: string; action: React.ReactNode }) {
   return (
     <div className="gate">

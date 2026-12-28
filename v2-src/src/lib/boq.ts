@@ -44,8 +44,26 @@ export function ensureBoq(data: any, id: string) {
     boq.activeVersion = 'A'; boq.approvedVersion = '';
     boq.versions = { A: { title: 'Option A: Essential Laminate', scopeOfWork: legacyScope, includeGst: legacyGst, rooms: JSON.parse(JSON.stringify(legacyRooms)) }, B: { title: 'Option B: Premium PU & Acrylic', scopeOfWork: legacyScope, includeGst: legacyGst, rooms: [{ name: 'Living Room', items: [] }] }, C: { title: 'Option C: Luxury Veneer & Custom', scopeOfWork: legacyScope, includeGst: legacyGst, rooms: [{ name: 'Living Room', items: [] }] } };
   }
+  fillOptions(boq);
   migrateKids(boq);
   return boq;
+}
+/** An estimate saved with an option, its rooms or its items missing (or not a list) gets them filled in, so it opens
+ *  instead of stopping the screen. Only adds what is missing — nothing that is there is changed or removed. A missing
+ *  option starts as a copy of Option A's rooms, as when a one-option estimate from the older app is upgraded. */
+function fillOptions(boq: any) {
+  if (!boq.versions || typeof boq.versions !== 'object' || Array.isArray(boq.versions)) return;
+  const fixRooms = (v: any) => {
+    if (!Array.isArray(v.rooms)) v.rooms = [];
+    v.rooms = v.rooms.map((r: any) => (r && typeof r === 'object' ? r : { name: String(r ?? 'Room') }));
+    v.rooms.forEach((r: any) => { if (!Array.isArray(r.items)) r.items = []; r.items = r.items.filter((it: any) => it && typeof it === 'object'); if (r.name == null) r.name = 'Room'; });
+  };
+  KEYS.forEach(k => { const v = boq.versions[k]; if (v && typeof v === 'object' && !Array.isArray(v)) fixRooms(v); });
+  const src = KEYS.map(k => boq.versions[k]).find((v: any) => v && typeof v === 'object' && !Array.isArray(v) && v.rooms.length) || { rooms: [{ name: 'Living Room', items: [] }] };
+  KEYS.forEach(k => {
+    const v = boq.versions[k];
+    if (!v || typeof v !== 'object' || Array.isArray(v)) boq.versions[k] = { title: `Option ${k}`, scopeOfWork: src.scopeOfWork || '', includeGst: src.includeGst !== undefined ? src.includeGst : true, rooms: JSON.parse(JSON.stringify(src.rooms)) };
+  });
 }
 /** Parent lines saved with their children inside them ("kids", 1 set at the children's total) become a parent line
  *  with its own calculation followed by the children as their own lines. The room total stays the same: the parent's

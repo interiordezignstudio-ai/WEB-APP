@@ -235,6 +235,16 @@ export const LEADS_ARRIVED_EVENT = 'ids-leads-arrived';
 const setBase = (json: string) => { try { localStorage.setItem(E().CLOUD_BASE_KEY, E().baseForStorage(json)); } catch { /* storage full — merge falls back safely */ } };
 
 class Changed extends Error {}
+/** Upload guard: a payload that would take many records out of Google Drive (or empty it) is only uploaded after the
+ *  person confirms. A background sync never uploads it: it stops with a sync problem until "Sync now" is tapped. */
+const recCount = (o: any) => { try { return E().recordsOf(typeof o === 'string' ? JSON.parse(o) : o).length; } catch { return 0; } };
+function shrinkOk(next: any, drive: any, interactive: boolean) {
+  const now = recCount(next), was = recCount(drive), lost = was - now;
+  if (lost <= 0 || (now > 0 && (lost < 10 || lost < was * 0.25))) return;
+  const msg = `Sync paused: this device has ${now} records, Google Drive has ${was}. Uploading would remove ${lost} from Drive.`;
+  if (interactive && window.confirm(`${msg}\n\nUpload this device's data anyway?\n\nOnly choose OK if you deleted these on purpose. Choose Cancel to keep Google Drive as it is.`)) return;
+  const er: any = new Error(msg + (interactive ? ' Google Drive was left as it is.' : ' Tap “Sync problem” to review.')); er.code = 'shrink'; throw er;
+}
 
 export async function cloudSync(interactive = false): Promise<boolean> {
   const e = E(); if (!e) return false;
@@ -294,10 +304,11 @@ export async function cloudSync(interactive = false): Promise<boolean> {
       const mergedJson = JSON.stringify(merged);
       if (!same()) throw new Changed();
       if (mergedJson !== localJson) applyMerged(merged, !base);
-      if (mergedJson !== JSON.stringify(remoteData)) { const f = await writeRemote(mergedJson); newVersion = f.version; }
+      if (mergedJson !== JSON.stringify(remoteData)) { if (base) shrinkOk(merged, remoteData, interactive); const f = await writeRemote(mergedJson); newVersion = f.version; }
       else newVersion = meta.version;
       setBase(mergedJson);
     } else if (e.baseForStorage(localJson) !== base) {
+      shrinkOk(localJson, base, interactive);
       const f = await writeRemote(localJson); newVersion = f.version; setBase(localJson);
     }
     lastSync = Date.now(); lastError = '';
