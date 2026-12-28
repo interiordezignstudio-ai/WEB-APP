@@ -76,12 +76,7 @@ export default function Alerts({ state, staff, go }: { state: any; staff: any; g
     document.addEventListener('keydown',esc);
     return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('focusin',outside);document.removeEventListener('keydown',esc)};
   },[]);
-  useEffect(()=>{if(a.leads.length && panel.current) panel.current.open=true;},[a.leads.length]);
-  const notifications = rems.map(r=>r.key).join('|');
-  useEffect(()=>{
-    if (!notifications || !panel.current || panel.current.open) return;
-    if (location.protocol!=='file:') panel.current.open=true;
-  },[notifications]);
+  // The tray opens only when the bell is tapped: opened by itself it covered the page's action buttons (e.g. + Received).
   const total = rems.reduce((n, it) => n + (it.kind === 'summary' ? Math.max(1, (it.count || 0) + (it.tasks || 0)) : 1), 0) + (a.leads.length ? 1 : 0);
 
   const openLead = (key: string, id: string, start?: string, meetingId?: string) => { dropReminder(key); go('leads'); requestLead(id, start, meetingId); };
