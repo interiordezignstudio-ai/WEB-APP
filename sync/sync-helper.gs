@@ -16,7 +16,9 @@
  *
  * It also keeps the admin's computer syncing when its one-hour Google sign-in runs out, and — once you
  * connect your Facebook Page in the app (Sync & Backup → Meta Ads) — collects new Meta lead-form leads
- * every 5 minutes and adds them straight into Leads, even when every device is closed.
+ * every 5 minutes and adds them straight into Leads, even when every device is closed. Each new lead is also
+ * emailed to this Google account, so the Gmail app on your phone tells you at once, even with the studio app closed.
+ * To allow the email (once): pick "testLeadEmail" at the top of the editor, press Run and allow — a sample arrives.
  * Updating an older copy: paste this file over it, then Deploy → Manage deployments → ✎ (edit) →
  * Version: New version → Deploy. The Web app URL stays the same.
  */
@@ -135,7 +137,7 @@ function doPost(e) {
     if (!m) return out_({ ok: true, connected: false, leads: [] });
     const after = Number(b.after) || 0;
     const leads = readInbox_().filter(function (l) { return (l._in || 0) > after; });
-    return out_({ ok: true, connected: true, merge: true, pageName: m.pageName, last: m.last || 0, error: m.error || m.mergeError || '', leads: leads });
+    return out_({ ok: true, connected: true, merge: true, mail: true, mailError: m.mailError || '', pageName: m.pageName, last: m.last || 0, error: m.error || m.mergeError || '', leads: leads });
   }
   return out_({ ok: false, error: 'unknown action' });
 }
@@ -177,6 +179,8 @@ function pullMetaLeads() {
   if (!lock.tryLock(30000)) return 0;
   try {
     const started = Date.now();
+    const first = !m.last; // the pull right after connecting brings old leads: no emails for those
+    const fresh = [];
     const since = Math.max(m.since || 0, (m.last || 0) - 3600000); // an hour of overlap; repeats are skipped
     const tok = encodeURIComponent(m.pageToken);
     const forms = [];
@@ -192,13 +196,14 @@ function pullMetaLeads() {
         const r = graph_(u);
         (r.data || []).forEach(function (l) {
           const t = Date.parse(l.created_time); if (t && t < (m.since || 0)) return; // older than “from now on”
-          if (!have[l.id]) { have[l.id] = 1; l.form_name = f.name; l._in = started; inbox.push(l); added++; } });
+          if (!have[l.id]) { have[l.id] = 1; l.form_name = f.name; l._in = started; inbox.push(l); fresh.push(l); added++; } });
         u = (r.paging && r.paging.next) || '';
       }
     });
     if (added) inboxFile_().setContent(JSON.stringify(inbox.slice(-3000)));
     m.last = started; m.error = ''; saveMetaCfg_(m);
     try { mergeIntoStudio_(inbox, started); } catch (err) { m.mergeError = String((err && err.message) || err); saveMetaCfg_(m); }
+    if (fresh.length && !first) { m.mailError = mailLeads_(fresh, m.pageName); saveMetaCfg_(m); }
     return added;
   } catch (err) {
     m.error = String((err && err.message) || err); m.errorAt = Date.now(); saveMetaCfg_(m);
@@ -206,6 +211,46 @@ function pullMetaLeads() {
   } finally {
     lock.releaseLock();
   }
+}
+
+// ---------- an email for each new lead, so the phone's Gmail app notifies even when the studio app is closed ----------
+function leadFields_(l) {
+  const f = {}; (l.field_data || []).forEach(function (x) { f[String(x.name || '').toLowerCase()] = (x.values || []).join(', '); });
+  return f;
+}
+function esc_(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+/** Emails the new leads to this Google account. Returns '' when sent, or the reason it could not be. */
+function mailLeads_(leads, pageName) {
+  try {
+    const to = Session.getEffectiveUser().getEmail();
+    if (!to) return 'No email address for this Google account';
+    const cards = leads.slice(0, 20).map(function (l) {
+      const f = leadFields_(l);
+      const name = f.full_name || f.name || [f.first_name, f.last_name].filter(Boolean).join(' ') || 'New lead';
+      const phone = f.phone_number || f.phone || '';
+      const rest = Object.keys(f).filter(function (k) { return ['full_name', 'name', 'first_name', 'last_name', 'phone_number', 'phone'].indexOf(k) < 0 && f[k]; })
+        .map(function (k) { return '<div>' + esc_(k.replace(/_/g, ' ')) + ': <b>' + esc_(f[k]) + '</b></div>'; }).join('');
+      const digits = phone.replace(/[^\d+]/g, ''); const wa = digits.replace(/^\+/, '').replace(/^(\d{10})$/, '91$1');
+      return { name: name, phone: phone, html: '<div style="border:1px solid #e5ded6;border-radius:10px;padding:12px 14px;margin:0 0 12px">' +
+        '<div style="font-size:17px;font-weight:700">' + esc_(name) + '</div>' +
+        (phone ? '<div style="margin:4px 0 8px">' + esc_(phone) + ' &nbsp; <a href="tel:' + esc_(digits) + '">Call</a> &nbsp; <a href="https://wa.me/' + esc_(wa) + '">WhatsApp</a></div>' : '') +
+        rest + '<div style="color:#7a7068;margin-top:6px">' + esc_([l.form_name, l.campaign_name, l.platform === 'ig' ? 'Instagram' : 'Facebook'].filter(Boolean).join(' · ')) + '</div></div>' };
+    });
+    const one = leads.length === 1;
+    const subject = one ? 'New Meta lead: ' + cards[0].name + (cards[0].phone ? ' · ' + cards[0].phone : '') : leads.length + ' new Meta leads: ' + cards.slice(0, 3).map(function (c) { return c.name; }).join(', ');
+    MailApp.sendEmail({ to: to, subject: subject, name: 'Interior Dezign Studio OS',
+      body: cards.map(function (c) { return c.name + (c.phone ? ' · ' + c.phone : ''); }).join('\n') + '\n\nThey are in the app under Leads.',
+      htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;color:#2b2622">' + cards.map(function (c) { return c.html; }).join('') +
+        (leads.length > 20 ? '<p>…and ' + (leads.length - 20) + ' more.</p>' : '') + '<p style="color:#7a7068">From your Facebook Page ' + esc_(pageName || '') + '. They are in the app under Leads.</p></div>' });
+    return '';
+  } catch (err) { return String((err && err.message) || err); }
+}
+/** Run this once from the editor (pick it at the top, press Run, allow): it lets the helper send lead emails and sends a sample. */
+function testLeadEmail() {
+  const err = mailLeads_([{ form_name: 'Sample form', platform: 'fb', field_data: [{ name: 'full_name', values: ['Test Lead (sample)'] }, { name: 'phone_number', values: ['+919876543210'] }, { name: 'city', values: ['Pune'] }] }], 'test');
+  const m = metaCfg_(); if (m) { m.mailError = err; saveMetaCfg_(m); }
+  if (err) throw new Error(err);
+  return 'Sample lead email sent to ' + Session.getEffectiveUser().getEmail();
 }
 
 /**

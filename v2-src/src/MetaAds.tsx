@@ -39,6 +39,11 @@ export function MetaAdsCard({ state, staff }: { state: any; staff: any }) {
       <div className="ls-row"><div className="rt"><b>Connected 24/7: {hm.pageName}</b>
         <small>{hm.merge ? 'Your helper adds new leads to Leads every 5 minutes — every device sees them, even when all the others are closed' : 'Your helper collects new leads every 5 minutes'}{hm.last ? ` · last collected ${hhmm(hm.last)}` : ''} · {count} Meta lead{count === 1 ? '' : 's'} in the app</small>
         {!hm.merge && <small className="late">Your helper is an older copy: new leads reach Leads only when a device that can open the helper is on. Update it once so leads come in with every device closed — in <b>Staff phones</b> below tap <b>Copy helper script</b>, paste it over the old one in script.google.com, then Deploy → Manage deployments → ✎ → Version: New version → Deploy.</small>}
+        {hm.merge && (hm.mail
+          ? (hm.mailError
+            ? <small className="late">New-lead emails are not being sent ({hm.mailError}). Open your helper script, pick <b>testLeadEmail</b> at the top, press <b>Run</b> and allow it.</small>
+            : <small>Each new lead is also emailed to your studio Gmail — turn on Gmail notifications on your phone and you hear about it at once, even with this app closed.</small>)
+          : <small className="late">Get an email for each new lead, even with this app closed: in <b>Staff phones</b> below tap <b>Copy helper script</b>, paste it over the old one, then pick <b>testLeadEmail</b> at the top, press <b>Run</b> and allow, and deploy a new version.</small>)}
         {hm.error && <small className="late">Facebook said: {hm.error} — connect again below if this keeps showing.</small>}
       </div></div>
       <div className="bk-acts">
