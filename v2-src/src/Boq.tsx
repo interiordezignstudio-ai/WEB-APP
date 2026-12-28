@@ -333,7 +333,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
             <span className="bq-ov"><strong><LiveValue value={displayed(x)}/></strong><small>{boq.versions[x].rooms.length} {boq.versions[x].rooms.length===1?'room':'rooms'} · {sums[x].itemCount} {sums[x].itemCount===1?'item':'items'} · {!money ? 'Quantities only' : x === 'A' ? 'Base tier' : d >= 0 ? `+${formatINR(d)} vs Opt A` : `${formatINR(d)} vs Opt A`}</small></span>
           </button>); })}
         </div>
-        <Pocket>{visibleOptions.map(x=><button type="button" key={x} className={k===x?'on':''} disabled={!canEdit} aria-pressed={k===x} onClick={()=>k!==x && selectOption(id,x)}>
+        <Pocket>{visibleOptions.map(x=><button type="button" key={x} className={k===x?'on':''} aria-pressed={k===x} onClick={()=>k!==x && selectOption(id,x)}>
           <span>{boq.isFinal ? (boq.ongoingType==='extra'?'Extra work':boq.ongoingType==='running'?'Running':'Final') : x+' · '+tierCfg(state,x).name}{boq.approvedVersion===x && <span className="approved" aria-label="Approved"> ✓</span>}</span>
           <strong><LiveValue value={displayed(x)}/></strong>
         </button>)}{roomJump(true)}</Pocket>

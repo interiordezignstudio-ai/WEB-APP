@@ -24,6 +24,25 @@ export default function DocPreview({ state, spec, close }: { state: any; spec: S
   useEffect(() => { let live = true; specHtml(state, spec).then(h => { if (live) setHtml(h); }); return () => { live = false; }; }, [state, spec]);
   const title = spec.docTitle || spec.title;
   const base = (spec.filename || 'Document.html').replace(/\.html$/i, '');
+  // Share: the device's own share menu (WhatsApp, Mail…) with the PDF attached. Hidden where the browser can't share files.
+  const [canShare] = useState(() => { try { return Boolean(navigator.canShare && navigator.canShare({ files: [new File(['%PDF'], 'x.pdf', { type: 'application/pdf' })] })); } catch { return false; } });
+  const made = useRef<Blob | null>(null);
+  useEffect(() => { made.current = null; }, [html]);
+  const share = async () => {
+    if (busy) return;
+    let b = made.current;
+    if (!b) {
+      setBusy(true); try { b = await specPdf(state, spec); } finally { setBusy(false); }
+      if (!b) { toast('Could not load the PDF maker — check the internet and try again'); return; }
+      made.current = b;
+    }
+    try { await navigator.share({ files: [new File([b], base + '.pdf', { type: 'application/pdf' })], title }); }
+    catch (err: any) {
+      if (err && err.name === 'AbortError') return;
+      // making the PDF took too long for the browser to treat Share as the same tap: it is ready now
+      toast(err && err.name === 'NotAllowedError' ? 'PDF is ready. Tap Share again.' : 'Could not open sharing. Use Download PDF.');
+    }
+  };
   const pdf = async () => {
     if (busy) return; setBusy(true);
     try { const b = await specPdf(state, spec); if (b) deliverPdfFile(b, base + '.pdf'); else toast('Could not load the PDF maker — check the internet and try again'); }
@@ -50,6 +69,7 @@ export default function DocPreview({ state, spec, close }: { state: any; spec: S
     <Dialog title={title} onClose={close} wide>
       <div className="doc-acts">
         <button type="button" className="btn sm pri" onClick={pdf} aria-busy={busy}>{busy ? 'Making PDF…' : 'Download PDF'}</button>
+        {canShare && <button type="button" className="btn sm" onClick={share} disabled={busy}>Share</button>}
         <button type="button" className="btn sm" onClick={print} disabled={!html}>Print</button>
         <button type="button" className="btn sm" onClick={htmlCopy} disabled={!html}>HTML copy</button>
       </div>
