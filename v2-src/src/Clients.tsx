@@ -173,7 +173,8 @@ function Workspace({ c, state, staff, perms, tab, setTab, back, go }: { c: any; 
 
 function Field({ c, k, label, type = 'text', ro, wide, ph }: { c: any; k: string; label: string; type?: string; ro: boolean; wide?: boolean; ph?: string }) {
   const [v, setV] = useState(c[k] || '');
-  useEffect(() => { setV(c[k] || ''); }, [c, k]);
+  // reload only when this field's saved value changes, not on every save elsewhere (that wiped text being typed)
+  useEffect(() => { setV(c[k] || ''); }, [c[k], k]);
   return <label className={'fl' + (wide ? ' wide' : '')}><small>{label}</small><input className="inp full" type={type} value={v} placeholder={ph} disabled={ro} onChange={e => setV(e.target.value)} onBlur={() => { if (String(v).trim() !== String(c[k] || '')) { if (!setField(c.id, k, v)) setV(c[k] || ''); } }} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /></label>;
 }
 
