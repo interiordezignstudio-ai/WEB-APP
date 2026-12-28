@@ -284,7 +284,7 @@ export async function specPdf(state: any, spec: Spec): Promise<Blob | null> {
       });
       y += 16;
     }
-    if (bl.type === 'svg') { const im = svgs[bi]; if (im) { doc.addPage(); y = M; const h = CW * im.h / im.w; try { doc.addImage(im.url, 'PNG', X, y, CW, Math.min(h, bottom - y)); } catch { /* skip */ } y += Math.min(h, bottom - y) + 4; } }
+    if (bl.type === 'svg') { const im = svgs[bi]; if (im) { doc.addPage(); y = M; const h = CW * im.h / im.w; try { doc.addImage(im.url, 'PNG', X, y, CW, Math.min(h, bottom - y), undefined, 'FAST'); } catch { /* skip */ } /* 'FAST' = lossless zip: stored raw, this picture made every PDF ~16 MB */ y += Math.min(h, bottom - y) + 4; } }
     if (bl.type === 'text') {
       const sz = bl.body ? 9.4 : 8.3, lh = bl.body ? 4.6 : 3.9;
       String(bl.text || '').split('\n').forEach(par => wrap(par, CW, sz).forEach(ln => { ensure(5.5); text(ln, X, y, { size: sz, color: bl.color || (bl.body ? '#1C1917' : '#57534E') }); y += lh; }));
