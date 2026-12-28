@@ -93,3 +93,11 @@
 @media screen and (max-width:767px) {
   body:has(.dlg-wrap) .dynaura-root[data-y=bottom]{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 10px)}
 }
+
+/* Touch screens: a message lies over the page's buttons (e.g. "+ Add" in the catalog), and a tap on it with
+   the slightest finger movement was taken as a swipe of the message, so the button underneath got nothing.
+   Taps now pass through the message to the page; its own buttons (✕, Undo…) still work. */
+@media (pointer:coarse) {
+  .dynaura-root .dynaura-drag,.dynaura-root .studio-notice{pointer-events:none}
+  .dynaura-root .studio-notice:not([data-open=false]) :is(button,a){pointer-events:auto}
+}
