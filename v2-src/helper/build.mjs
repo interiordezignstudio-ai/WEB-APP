@@ -9,3 +9,11 @@ const i = s.indexOf(a), j = s.indexOf(b);
 if (i < 0 || j < i) throw new Error('markers not found in sync-helper.gs');
 writeFileSync(gs, s.slice(0, i + a.length) + js + '\n' + s.slice(j));
 console.log('sync-helper.gs: Meta import code', js.length, 'bytes');
+
+// the Web Push sender (helper/webpush.ts), between the @@IDS-PUSH markers
+const push = execFileSync('node_modules/.bin/esbuild', ['helper/webpush.ts', '--bundle', '--format=iife', '--global-name=IDSPush', '--platform=neutral', '--target=es2020', '--minify', '--log-level=error']).toString().trim();
+const s2 = readFileSync(gs, 'utf8'); const pa = '// @@IDS-PUSH-START\n', pb = '// @@IDS-PUSH-END';
+const pi = s2.indexOf(pa), pj = s2.indexOf(pb);
+if (pi < 0 || pj < pi) throw new Error('push markers not found in sync-helper.gs');
+writeFileSync(gs, s2.slice(0, pi + pa.length) + push + '\n' + s2.slice(pj));
+console.log('sync-helper.gs: Web Push code', push.length, 'bytes');

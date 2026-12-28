@@ -14,6 +14,7 @@ import { ProposalSettings } from './Proposal';
 import TierSettings from './TierSettings';
 import { ESignSettings } from './Mou';
 import { staffPerms } from './lib/access';
+import { pushInfo, pushOff, pushOn, pushTest, pushWhy } from './lib/push';
 import { type AlertPrefs, alertPrefs, enableSystemNotifications, notifStatus, playChime, saveAlertPrefs, testAlert } from './lib/alerts';
 import { BANK_FIELDS, DEFAULT_FOOTER, bannerView, brandView, downloadFullBackup, lastBackup, restoreFullBackup, removeBanner, restoreDefaultBanner, setBrand, setFooter, uploadBanner } from './lib/backup';
 
@@ -108,7 +109,7 @@ export default function Backup({ state, staff }: { state: any; staff: any }) {
       <MetaAdsCard state={state} staff={staff} />
       <MetaSheetCard state={state} staff={staff} />
       <FeedsCard state={state} staff={staff} />
-      <AlertSettings />
+      <AlertSettings name={staff.name || staff.email || ''} leads={staffPerms(state, staff).tabs.includes('leads')} />
       <ESignSettings state={state} perms={staffPerms(state, staff)} />
       <RelaySettings perms={staffPerms(state, staff)} />
 
@@ -161,8 +162,9 @@ function DriveCard() {
 }
 
 /** Alerts & notifications — kept on this device only, like the studio app. */
-function AlertSettings() {
+function AlertSettings({ name, leads }: { name: string; leads: boolean }) {
   const [pr, setPr] = useState<AlertPrefs>(alertPrefs);
+  const [closed, setClosed] = useState(() => (pushInfo() ? 'on' : ''));
   const supported = 'Notification' in window;
   const granted = supported && Notification.permission === 'granted';
   const change = async (key: keyof AlertPrefs, on: boolean) => {
@@ -170,6 +172,11 @@ function AlertSettings() {
     if (key === 'system' && on) { const err = await enableSystemNotifications(); if (err) toast(err); next.system = !err; } else next[key] = on;
     saveAlertPrefs(next); setPr(next);
     if (key === 'sound' && next.sound) playChime();
+    // new leads with the app closed: register this device with the helper (or stop)
+    if (key === 'system' && leads) {
+      if (next.system) { setClosed('…'); try { const r = await pushOn(name, { force: true }); setClosed(r ? pushWhy(r) : 'on'); } catch (e: any) { setClosed(e.message || 'Could not turn on'); } }
+      else { await pushOff().catch(() => {}); setClosed(''); }
+    }
   };
   const st = notifStatus();
   const opt = (key: keyof AlertPrefs, title: string, sub: string, checked: boolean, disabled = false) => (
@@ -182,8 +189,10 @@ function AlertSettings() {
       {opt('popup', 'Pop-up in the app', 'Shows the new lead with Call & WhatsApp buttons', pr.popup)}
       {opt('sound', 'Sound', 'A short chime when a lead arrives', pr.sound)}
       {opt('system', 'Notifications on this device', 'Phone, iPad or laptop — new leads, follow-up calls, meetings and task reminders, even when you are in another app or tab', pr.system && granted, !supported)}
-      <p className={'notif-st' + (st.cls ? ' ' + st.cls : '')}>{st.text}</p>
-      <div className="bk-acts"><button type="button" className="btn" onClick={() => testAlert().then(m => { if (m) toast(m); })}>Send a test alert</button></div>
+      {!(closed === 'on' && st.cls === 'ok') && <p className={'notif-st' + (st.cls ? ' ' + st.cls : '')}>{st.text}</p>}
+      {leads && pr.system && granted && closed && <p className={'notif-st ' + (closed === 'on' ? 'ok' : closed === '…' ? '' : 'warn')}>{closed === 'on' ? 'On for this device. New Meta leads notify you even with the app closed. Follow-up, meeting and task reminders come while the app is open.' : closed === '…' ? 'Turning on notifications with the app closed…' : closed}</p>}
+      <div className="bk-acts"><button type="button" className="btn" onClick={() => testAlert().then(m => { if (m) toast(m); })}>Send a test alert</button>
+        {leads && pr.system && granted && closed === 'on' && <button type="button" className="btn" onClick={() => pushTest().then(m => toast(m || 'Sent — close the app and it still arrives'), (e: any) => toast(e.message || 'Could not send'))}>Test with the app closed</button>}</div>
     </section>
   );
 }

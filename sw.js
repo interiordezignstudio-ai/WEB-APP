@@ -54,6 +54,19 @@ self.addEventListener('fetch', event => {
   // everything else (Google, Drive, Apps Script helpers) goes straight to the network
 });
 
+// a new lead from the studio's helper (Web Push): show it, even with the app closed.
+// If the app is open on screen, it shows its own pop-up instead, so only tell it to look now.
+self.addEventListener('push', event => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) { d = { title: event.data ? event.data.text() : '' }; }
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const onScreen = all.find(c => c.visibilityState === 'visible' && c.focused);
+    if (onScreen && d.tag !== 'ids-test') { onScreen.postMessage({ type: 'push', data: d.data || {} }); return; }
+    await self.registration.showNotification(d.title || 'New lead', { body: d.body || '', tag: d.tag || 'ids-new-lead', renotify: true, icon: 'icon-192.png', badge: 'icon-192.png', data: d.data || { tab: 'leads' } });
+  })());
+});
+
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const data = event.notification.data || {};

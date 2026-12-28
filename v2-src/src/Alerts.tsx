@@ -5,8 +5,9 @@ import { useEffect, useRef } from 'react';
 import { Icon } from './icons';
 import { staffPerms } from './lib/access';
 import { openMorning } from './Phone';
-import { checkReminders, clearAll, closeLeadPop, dropReminder, leadLine, markLeadsNotified, notifyNewLeads, requestLead, setOpenTarget, snoozeReminder, useAlerts, type Reminder } from './lib/alerts';
-import { LEADS_ARRIVED_EVENT, helperCall } from './lib/cloud';
+import { alertPrefs, checkReminders, clearAll, closeLeadPop, dropReminder, leadLine, markLeadsNotified, notifyNewLeads, requestLead, setOpenTarget, snoozeReminder, useAlerts, type Reminder } from './lib/alerts';
+import { LEADS_ARRIVED_EVENT, cloudSync, helperCall } from './lib/cloud';
+import { pushOn } from './lib/push';
 import { POLL_MS, checkLeadSheets } from './lib/leadimport';
 import { checkMetaAds, metaAdsOn, pullHelperInbox } from './lib/metaads';
 import { CALL_TEXT, CLOSED, lastCall, parseDT, phoneDigits } from './lib/leads';
@@ -36,6 +37,11 @@ export default function Alerts({ state, staff, go }: { state: any; staff: any; g
     const t1 = window.setTimeout(() => rem(true), 2500);
     const i1 = window.setInterval(() => rem(false), 30000);
     const t2 = window.setTimeout(sheets, 15000);
+    // keep this device registered for notifications with the app closed (at most once a day)
+    const t3 = window.setTimeout(() => { const c = me(); if (c && alertPrefs().system && staffPerms(c.s, c.me).tabs.includes('leads')) pushOn(c.me.name || c.me.email || '').catch(() => {}); }, 20000);
+    // a notification came in while the app is open: bring the lead in now (the pop-up shows it)
+    const pushed = () => { sheets(); cloudSync(false).catch(() => {}); };
+    window.addEventListener('ids-push', pushed);
     const i2 = window.setInterval(sheets, POLL_MS);
     const arrived = (e: Event) => {
       const d = (e as CustomEvent).detail || {}; const c = me(); if (!c) return;
@@ -43,7 +49,7 @@ export default function Alerts({ state, staff, go }: { state: any; staff: any; g
       else if (d.leads && d.leads.length && d.leads.length <= 20) notifyNewLeads(c.s, c.me, d.leads, 'sync');
     };
     window.addEventListener(LEADS_ARRIVED_EVENT, arrived);
-    return () => { clearTimeout(t1); clearInterval(i1); clearTimeout(t2); clearInterval(i2); window.removeEventListener(LEADS_ARRIVED_EVENT, arrived); };
+    return () => { clearTimeout(t1); clearInterval(i1); clearTimeout(t2); clearTimeout(t3); clearInterval(i2); window.removeEventListener(LEADS_ARRIVED_EVENT, arrived); window.removeEventListener('ids-push', pushed); };
   }, [staff.email]);
 
   // a tapped phone / computer notification opens the right place
@@ -56,7 +62,7 @@ export default function Alerts({ state, staff, go }: { state: any; staff: any; g
       if (d.tab) { go(d.tab); if (d.tab === 'leads') closeLeadPop(); }
     };
     setOpenTarget(open);
-    const msg = (ev: MessageEvent) => { if (ev.data && ev.data.type === 'open') open(ev.data.data); };
+    const msg = (ev: MessageEvent) => { if (ev.data && ev.data.type === 'open') open(ev.data.data); if (ev.data && ev.data.type === 'push') window.dispatchEvent(new Event('ids-push')); };
     navigator.serviceWorker?.addEventListener('message', msg);
     return () => navigator.serviceWorker?.removeEventListener('message', msg);
   }, [go]);
