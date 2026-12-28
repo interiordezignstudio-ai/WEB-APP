@@ -333,7 +333,7 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
 
       <div className="main">
         <header className="top" data-route={route}>
-          {route==='dashboard'?<div className="phone-brand"><span className="logo">IDZ</span><span>Interior Dezign Studio<small>Sample workspace</small></span></div>:
+          {route==='dashboard'?<div className="phone-brand"><span className="logo">IDZ</span><span>Interior Dezign Studio<small>Baner, Pune</small></span></div>:
           <button type="button" className="phone-back" onClick={()=>go('dashboard')} aria-label="Back to home"><Icon name="next" size={22}/></button>}
           <span className="logo mlogo">IDZ</span>
           <h2 className="top-t"><span>{NAV.find(([,items])=>items.some(item=>item.id===route))?.[0] || 'Studio'} <i>›</i></span>{labelOf(route)}</h2>

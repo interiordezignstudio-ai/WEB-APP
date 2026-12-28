@@ -86,7 +86,7 @@ export default function CalendarGoogle({state,rows,shown,staff,manager,session,s
       {manager?<>
         {!live?<><div className="cal-sync-title"><Icon name="calendar" size={24}/><div><b>Connect your studio calendar</b><small>{ready.length} upcoming events ready for review</small></div></div>
           <p>Choose what goes to your primary Google Calendar. Only the assigned staff member is invited. Unassigned events stay on your calendar.</p>
-          <p className="cal-caution">This is the sample workspace. Check every name and email before sending real invitations.</p>
+          <p className="cal-caution">Check every name and email before sending invitations.</p>
           <details className="cal-setup"><summary>Google setup &amp; client ID</summary>
             <p>Enable the Google Calendar API for your web client. Add this address to its authorised JavaScript origins, then allow Calendar and email access.</p>
             <code>{location.origin}</code>

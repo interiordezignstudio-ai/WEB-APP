@@ -129,7 +129,6 @@ function DriveCard() {
   return (
     <section className="card bk-card">
       <h3>Google Drive sync</h3>
-      <p className="mc-note">Sample workspace. Use a test account and a separate OAuth client authorised for {location.origin}. Keep your live studio backups and staff access codes separate.</p>
       {!httpOk() && <p className="mc-note">Google Drive sync works when the app is opened from its web address (your GitHub Pages link). Right now it is opened as a file, so data stays on this device only.</p>}
       <div className="bk-drive">
         <div>

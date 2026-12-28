@@ -9,7 +9,7 @@ function tone({text,action}:ToastMsg) {
   if (/^(?:could not|couldn['’]t|failed to|unable to|error|cannot save|sync failed|upload failed|save failed|not connected:|not published:|the PDF could not|\d+ photos? could not)(?=\W|$)/i.test(text)) return 'error';
   if (action || /^(?:please |enter |select |choose |pick |tick |type |write |add at least |add the client|add a .* first|only (?:admin|the )|not enough |nothing |no |invalid |that .*(?:already|not |n’t )|you (?:need|must)|this .* already|external links are off)/i.test(text)
       || /\b(?:is required|are needed|cannot be empty|must keep|too (?:large|big) to keep)\b/i.test(text)) return 'warning';
-  if (/^(?:saved|created|added|restored|synced|duplicated|connected|imported|copied|updated|approved|password created|item added|rates synced)\b/i.test(text)
+  if (/^(?:paid|received|saved|created|added|restored|synced|duplicated|connected|imported|copied|updated|approved|password created|item added|rates synced)\b/i.test(text)
       || /\b(?:saved|restored|added|copied|updated|completed|approved|sent|created|undone)[.!]?$/i.test(text)) return 'success';
   return 'info';
 }

@@ -88,3 +88,8 @@
   }
 }
 @media print{body .dynaura-root{display:none!important}}
+
+/* Phone: a sheet keeps its buttons at the bottom, so messages show at the top while one is open. */
+@media screen and (max-width:767px) {
+  body:has(.dlg-wrap) .dynaura-root[data-y=bottom]{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 10px)}
+}
