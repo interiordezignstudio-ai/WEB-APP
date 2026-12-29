@@ -195,6 +195,7 @@ export async function relayLinkWithCode(code: string) {
   const cfg = cloudCfg(); delete cfg.email; delete cfg.fileId; delete cfg.remoteVersion;
   cfg.relay = { s: c.s, d: c.d, name: hello.name || '' }; cfg.connected = true;
   try { localStorage.setItem(E().CLOUD_CFG_KEY, JSON.stringify(cfg)); localStorage.removeItem(E().CLOUD_BASE_KEY); } catch { /* ignore */ }
+  memBase = null; await idbBase(null).catch(() => {});
   await cloudSync(true);
   if (status === 'synced') { toast(`Linked${hello.name ? ' as ' + hello.name : ''} — studio data loaded. Now sign in with your own username and password.`); return true; }
   return false;
@@ -232,7 +233,35 @@ function applyMerged(merged: any, firstLoad: boolean) {
   window.dispatchEvent(new CustomEvent(LEADS_ARRIVED_EVENT, { detail: { leads: arrived, firstLoad } }));
 }
 export const LEADS_ARRIVED_EVENT = 'ids-leads-arrived';
-const setBase = (json: string) => { try { localStorage.setItem(E().CLOUD_BASE_KEY, E().baseForStorage(json)); } catch { /* storage full — merge falls back safely */ } };
+// The base: the copy this device and Drive last agreed on (the 3-way merge needs it). Kept under its usual key; when
+// that doesn't fit (Safari on iPhone/iPad allows a site only ~5 MB, and the base is as big as the data), it goes to
+// IndexedDB instead, which has far more room. Without a base, a sync could not tell this device's new records apart.
+let memBase: string | null = null;
+function idb(): Promise<IDBDatabase> {
+  return new Promise((ok, no) => { const r = indexedDB.open('ids-sync', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+}
+/** Read (no value given), write (a string) or clear (null) the base kept in IndexedDB. */
+async function idbBase(value?: string | null): Promise<string | null> {
+  if (typeof indexedDB === 'undefined') return null;
+  const db = await idb();
+  try {
+    return await new Promise((ok, no) => {
+      const tx = db.transaction('kv', value === undefined ? 'readonly' : 'readwrite'); const st = tx.objectStore('kv');
+      const r = value === undefined ? st.get('base') : value === null ? st.delete('base') : st.put(value, 'base');
+      tx.oncomplete = () => ok(value === undefined ? (typeof r.result === 'string' ? r.result : null) : null); tx.onerror = () => no(tx.error);
+    });
+  } finally { db.close(); }
+}
+async function getBase(): Promise<string | null> {
+  if (memBase !== null) return memBase;
+  let b: string | null = null; try { b = await idbBase(); } catch { b = null; }
+  return b ?? localStorage.getItem(E().CLOUD_BASE_KEY);
+}
+async function setBase(json: string) {
+  const b = E().baseForStorage(json); memBase = b;
+  try { localStorage.setItem(E().CLOUD_BASE_KEY, b); await idbBase(null).catch(() => {}); }
+  catch { try { await idbBase(b); } catch { /* kept in memory for this session */ } }
+}
 
 class Changed extends Error {}
 /** Upload guard: a payload that would take many records out of Google Drive (or empty it) is only uploaded after the
@@ -282,20 +311,26 @@ export async function cloudSync(interactive = false): Promise<boolean> {
     if (!raw[0]) throw new Error('Nothing saved on this device yet');
     const localJson = JSON.stringify(payloadFrom(raw));
     const same = () => { const now = localRaw(); return now[0] === raw[0] && now[1] === raw[1] && now[2] === raw[2]; };
-    const base = localStorage.getItem(e.CLOUD_BASE_KEY);
+    const base = await getBase();
+    if (!same()) throw new Changed();
     const remoteVersion = cloudCfg().remoteVersion ?? null;
     let newVersion = remoteVersion;
 
     if (!meta) {
       // first device to connect: this device's data becomes the studio's data in Drive
-      const f = await createRemote(localJson); newVersion = f.version; setBase(localJson);
+      const f = await createRemote(localJson); newVersion = f.version; await setBase(localJson);
     } else if (String(meta.version) !== String(remoteVersion) || !base) {
       const remote = await readRemote();
       const remoteData = typeof remote === 'string' ? JSON.parse(remote) : remote;
       let merged: any;
-      if (!base) {
+      if (!base && remoteVersion === null) {
+        // first sync of this device: the studio's data in Drive is used
         try { localStorage.setItem('interior_dezign_pre_cloud_copy', localJson.length < 2500000 ? localJson : ''); } catch { /* ignore */ }
         merged = remoteData;
+      } else if (!base) {
+        // synced before but the base is lost: combine both copies so nothing recorded here is dropped
+        let lastEdit = 0; try { lastEdit = Number(localStorage.getItem('ids_last_edit')) || 0; } catch { /* ignore */ }
+        merged = e.mergeCloudData('', JSON.parse(localJson), remoteData, (Date.parse(meta.modifiedTime || '') || 0) > lastEdit);
       } else {
         let lastEdit = 0; try { lastEdit = Number(localStorage.getItem('ids_last_edit')) || 0; } catch { /* ignore */ }
         const remoteTime = Date.parse(meta.modifiedTime || '') || 0;
@@ -306,10 +341,10 @@ export async function cloudSync(interactive = false): Promise<boolean> {
       if (mergedJson !== localJson) applyMerged(merged, !base);
       if (mergedJson !== JSON.stringify(remoteData)) { if (base) shrinkOk(merged, remoteData, interactive); const f = await writeRemote(mergedJson); newVersion = f.version; }
       else newVersion = meta.version;
-      setBase(mergedJson);
+      await setBase(mergedJson);
     } else if (e.baseForStorage(localJson) !== base) {
       shrinkOk(localJson, base, interactive);
-      const f = await writeRemote(localJson); newVersion = f.version; setBase(localJson);
+      const f = await writeRemote(localJson); newVersion = f.version; await setBase(localJson);
     }
     lastSync = Date.now(); lastError = '';
     patchCfg({ connected: true, remoteVersion: newVersion });
@@ -371,7 +406,8 @@ export function startCloud() {
   window.addEventListener('click', renewOnTap, true);
   window.addEventListener('keydown', renewOnTap, true);
   window.addEventListener(SAVED_EVENT, () => {
-    if (!cloudEnabled() || busy) return;
+    if (!cloudEnabled()) return;
+    if (busy) { queued = true; return; } // a sync is running: run again once it ends, so this save goes up too
     window.clearTimeout(syncTimer);
     if (status !== 'signin') setStatus('pending');
     syncTimer = window.setTimeout(() => cloudSync(), 2500);
