@@ -454,6 +454,28 @@ export function newEstimate(state: any) {
     data.activeBoqClientId = newId; });
   toast(`Created ${no} with Options A, B & C!`);
 }
+/** The estimate made for a lead (Leads → Make BOQ), else the one picked when the estimate was sent. '' when none. */
+export function leadEstimateId(state: any, lead: any): string {
+  const boqs = state.boqs || {};
+  const own = (state.customEstimates || []).find((e: any) => e && e.leadId === lead.id && boqs[e.id]);
+  if (own) return own.id;
+  const sent = lead.estimate && lead.estimate.estId;
+  return sent && boqs[sent] ? sent : '';
+}
+/** Leads → Make BOQ: a new estimate filled in from the lead (name, phone, site, property), opened in the builder. */
+export function newLeadEstimate(lead: any): string {
+  const newId = uid('est'); let no = '';
+  const ok = saveStudio(data => {
+    if (!data.customEstimates) data.customEstimates = []; if (!data.boqs) data.boqs = {}; no = nextEstNo(data);
+    const like = { scope: `${lead.property || 'Home'} Interior` };
+    data.customEstimates.unshift({ id: newId, estimateNo: no, clientName: lead.name || 'New Client Estimate', leadId: lead.id });
+    data.boqs[newId] = { estimateNo: no, estimateDate: getDateOffset(0), validUntil: getDateOffset(15), clientName: lead.name || '', clientContact: lead.phone || '', siteAddress: lead.location || 'Baner, Pune', leadId: lead.id, activeVersion: 'A', approvedVersion: '', versions: { A: blankVer(data, 'A', like), B: blankVer(data, 'B', like), C: blankVer(data, 'C', like) } };
+    data.activeBoqClientId = newId;
+  });
+  if (!ok) return '';
+  toast(`Created ${no} for ${lead.name} with Options A, B & C`);
+  return newId;
+}
 export function duplicateEstimate(id: string) {
   const newId = uid('est'); let no = '';
   saveStudio(data => { if (!data.customEstimates) data.customEstimates = []; const src = ensureBoq(data, id); no = nextEstNo(data); const name = src.clientName ? `${src.clientName} (Copy)` : 'Copied Client Estimate';

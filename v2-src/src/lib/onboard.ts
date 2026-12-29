@@ -43,6 +43,16 @@ export function convertLead(leadId: string, me: any, open: 'estimate' | 'client'
       lead.clientId = id;
       const nc = data.clients.find((c: any) => c.id === id);
       if (nc && (lead.files || []).some((f: any) => f.link)) nc.links = (lead.files || []).filter((f: any) => f.link).map((f: any) => ({ id: uid('lk'), label: `From lead: ${f.name}`, url: f.link }));
+      // an estimate already made for this lead (Leads → Make BOQ) becomes the client's estimate, with all its rooms
+      const est = (data.customEstimates || []).find((e: any) => e && e.leadId === lead.id && data.boqs && data.boqs[e.id]);
+      if (est && !(data.boqs || {})[id]) {
+        const b = data.boqs[est.id];
+        Object.assign(b, { clientName: lead.name, clientContact: lead.phone || b.clientContact || '', siteAddress: lead.location || b.siteAddress || 'Baner, Pune' });
+        data.boqs[id] = b; delete data.boqs[est.id];
+        data.customEstimates = data.customEstimates.filter((e: any) => e !== est);
+        if (lead.estimate && lead.estimate.estId === est.id) lead.estimate.estId = id;
+        if (data.activeBoqClientId === est.id) data.activeBoqClientId = id;
+      }
       ensureBoq(data, id);
       cid = id;
     }

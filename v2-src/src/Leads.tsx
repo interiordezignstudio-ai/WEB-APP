@@ -13,7 +13,7 @@ import {
   ordinal, parseDT, phoneDigits, quickTimes, saveFlow, saveLeadScope, suggestNoAnswerTime, type Flow,
 } from './lib/leads';
 import { saveStudio, toast } from './lib/save';
-import { estRecords, summary } from './lib/boq';
+import { estRecords, leadEstimateId, newLeadEstimate, selectEstimate, summary } from './lib/boq';
 import { OPEN_LEAD_EVENT, takeLeadIntent } from './lib/alerts';
 import Dialog from './ui/Dialog';
 import LeadImport from './LeadImport';
@@ -105,6 +105,12 @@ export default function Leads({ state, staff, go }: { state: any; staff: any; go
   const lead = open ? all.find(l => l.id === open) : null;
   const flowLead = flow ? all.find(l => l.id === flow.id) : null;
   const call = (l: any) => { setTimeout(() => setFlow({ id: l.id, start: 'outcome' }), 700); };
+  const boqOk = perms.tabs.includes('boq');
+  const toBoq = (l: any) => {
+    const id = leadEstimateId(state, l) || (perms.canEditBoq ? newLeadEstimate(l) : '');
+    if (!id) { toast('Could not create the estimate. Please try again.'); return; }
+    selectEstimate(id); setOpen(null); go('boq');
+  };
   const toClient = (l: any) => {
     const id = convertLead(l.id, staff); if (!id) { toast('Could not convert. Please try again.'); return; }
     setFlow(null); setOpen(null); openClientHint(id, 'overview'); go('clients');
@@ -220,7 +226,7 @@ export default function Leads({ state, staff, go }: { state: any; staff: any; go
         }) : <p className="none">{view === 'todo' && !searching && counts.all ? 'All caught up — no leads waiting for a call right now. Tap Called or All leads to see the rest.' : 'No leads match.'}</p>}
       </section>}
 
-      {lead && !flow && <LeadDetail state={state} l={lead} perms={perms} staff={staff} team={team} name={name} close={() => setOpen(null)} startFlow={(s, mid) => setFlow({ id: lead.id, start: s, meetingId: mid })} onCall={() => call(lead)} onWa={() => setWa(lead.id)} onConvert={() => toClient(lead)} />}
+      {lead && !flow && <LeadDetail state={state} l={lead} perms={perms} staff={staff} team={team} name={name} close={() => setOpen(null)} startFlow={(s, mid) => setFlow({ id: lead.id, start: s, meetingId: mid })} onCall={() => call(lead)} onWa={() => setWa(lead.id)} onBoq={boqOk && (perms.canEditBoq || leadEstimateId(state, lead)) ? () => toBoq(lead) : undefined} onConvert={() => toClient(lead)} />}
       {flowLead && flow && <CallFlow l={flowLead} start={flow.start} meetingId={flow.meetingId} state={state} staff={staff} team={team} money={perms.canSeeMoney} close={() => setFlow(null)} onConvert={() => toClient(flowLead)} />}
       {wa !== null && <WaSend state={state} staff={staff} ctx={wa ? { kind: 'lead', id: wa } : null} close={() => setWa(null)} />}
       {callLog && <CallLog state={state} staff={staff} close={() => setCallLog(false)} openLead={id => setOpen(id)} />}
@@ -235,7 +241,7 @@ function ScopePicker({selected,change}:{selected:string[];change:(v:string[])=>v
   return <WorkPicker label="Project scope" options={[...SCOPE_OPTIONS,...new Set(other)]} selected={selected} change={change}/>;
 }
 
-function LeadDetail({ state, l, perms, staff, team, name, close, startFlow, onCall, onWa, onConvert }: { onConvert: () => void; l: any; perms: any; staff: any; team: any[]; name: (e: string) => string; close: () => void; startFlow: (s: string, meetingId?: string) => void; onCall: () => void; onWa: () => void; state: any }) {
+function LeadDetail({ state, l, perms, staff, team, name, close, startFlow, onCall, onWa, onConvert, onBoq }: { onConvert: () => void; onBoq?: () => void; l: any; perms: any; staff: any; team: any[]; name: (e: string) => string; close: () => void; startFlow: (s: string, meetingId?: string) => void; onCall: () => void; onWa: () => void; state: any }) {
   const [scopeEdit,setScopeEdit]=useState<string[]|null>(null);
   const [sr, setSr] = useState(false);
   const [mf, setMf] = useState(false); const [mfDoc, setMfDoc] = useState<any>(null);
@@ -273,6 +279,7 @@ function LeadDetail({ state, l, perms, staff, team, name, close, startFlow, onCa
       {!closed && <div className="ld-acts">
         <button type="button" className="btn pri" onClick={() => startFlow('outcome')}>Log call</button>
         <button type="button" className="btn" onClick={() => startFlow('meeting')}>Book meeting</button>
+        {onBoq && <button type="button" className="btn" onClick={onBoq}>{leadEstimateId(state, l) ? 'Open BOQ' : 'Make BOQ'}</button>}
         <button type="button" className="btn" onClick={() => startFlow('estimate')}>Estimate sent</button>
         {perms.canEditLeads && <button type="button" className="btn" onClick={onConvert}>Convert to client</button>}
       </div>}
@@ -377,7 +384,7 @@ function CallFlow({ l, start, meetingId, state, staff, team, money, close, onCon
   const [f, setF] = useState<Flow>(() => {
     const nx = leadNext(l) || ({} as any);
     if (start === 'edit_next') return { step: start, when: nx.at || localDT(atTime(1, 11)), note: (l.next && l.next.note) || '', label: nx.label || 'Follow up', owner: l.ownerEmail || '' };
-    if (start === 'estimate') { const linked = (state.clients || []).find((c: any) => c.name === l.name); const estId = linked && (state.boqs || {})[linked.id] ? linked.id : ''; return { step: start, when: localDT(atTime(3, 11)), note: '', estId, amount: estId ? estAmt(estId) : '', sentDate: getDateOffset(0) }; }
+    if (start === 'estimate') { const linked = (state.clients || []).find((c: any) => c.name === l.name); const estId = linked && (state.boqs || {})[linked.id] ? linked.id : leadEstimateId(state, l); return { step: start, when: localDT(atTime(3, 11)), note: '', estId, amount: estId ? estAmt(estId) : '', sentDate: getDateOffset(0) }; }
     if (start === 'meet_done') return { step: start, when: localDT(atTime(2, 11)), note: '' };
     if (start === 'meet_noshow' || start === 'meet_cancel') return { step: start, when: localDT(quickTimes('call')[0][1]), note: '' };
     if ((start === 'meeting' || start === 'meet_resched') && mt) return { step: start, note: '', duration: 60, ...fromMeet(mt) } as Flow;
