@@ -54,11 +54,16 @@ button { font: inherit; color: inherit; }
 .xt svg { transition: transform .28s var(--ease); }
 .os[data-open] .xt svg { transform: rotate(180deg); }
 
-/* closed menu: icons only */
-.os:not([data-open]) .brand-txt, .os:not([data-open]) .ni-t { display: none; }
-.os:not([data-open]) .grp-t { height: 8px; padding: 0; overflow: hidden; color: transparent; }
-.os:not([data-open]) .brand { justify-content: center; }
-.os:not([data-open]) .ni { justify-content: center; padding: 0; }
+/* closed menu: icons only (data-peek: the mouse is resting on it, so it shows in full over the page) */
+.os:not([data-open]):not([data-peek]) .brand-txt, .os:not([data-open]):not([data-peek]) .ni-t { display: none; }
+.os:not([data-open]):not([data-peek]) .grp-t { height: 8px; padding: 0; overflow: hidden; color: transparent; }
+.os:not([data-open]):not([data-peek]) .brand { justify-content: center; }
+.os:not([data-open]):not([data-peek]) .ni { justify-content: center; padding: 0; }
+.os:not([data-open]) .side { width: 100%; transition: width .3s var(--ease), box-shadow .3s var(--ease); }
+.os[data-peek] .side { width: 248px; box-shadow: 14px 0 44px rgba(0, 0, 0, .28); }
+.os[data-peek] .side .ni { padding-inline-start: 15px; } /* icons stay exactly where they were */
+.os[data-peek] .side :is(.ni-t, .brand-txt, .grp-t) { white-space: nowrap; animation: peekText .26s 60ms var(--ease) both; }
+@keyframes peekText { from { opacity: 0; transform: translateX(-6px); } }
 .scrim { display: none; }
 
 /* tablet: the open menu slides over the page as a drawer */

@@ -368,7 +368,7 @@
  .studio-home .agenda-now .row:has(.call) .call{grid-column:2;grid-row:1/3;align-self:center}
  .studio-home .row .rt b{-webkit-line-clamp:unset}
 }
-.os:not([data-open]) .side .grp-t{color:transparent}
+.os:not([data-open]):not([data-peek]) .side .grp-t{color:transparent}
 @media (prefers-reduced-motion:reduce) {
  *, *::before, *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }

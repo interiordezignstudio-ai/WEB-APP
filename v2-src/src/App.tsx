@@ -139,6 +139,13 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
   const moreRef=useRef<HTMLDivElement>(null);
   const moreMotion=useSheetClose(moreRef,()=>setSheet(false));
   const navRef = useRef<HTMLDivElement>(null);
+  // closed menu: resting the mouse (or an iPad trackpad) on it opens it over the page; leaving folds it back
+  const [peek, setPeek] = useState(false);
+  const peekT = useRef(0);
+  const peekIn = (e: React.PointerEvent) => { window.clearTimeout(peekT.current); if (!open && e.pointerType === 'mouse') peekT.current = window.setTimeout(() => setPeek(true), 120); };
+  const peekOut = () => { window.clearTimeout(peekT.current); peekT.current = window.setTimeout(() => setPeek(false), 220); };
+  useEffect(() => { if (open) { window.clearTimeout(peekT.current); setPeek(false); } }, [open]);
+  useEffect(() => () => window.clearTimeout(peekT.current), []);
   const pillRef = useRef<HTMLSpanElement>(null);
 
   const go = useCallback((id: string) => {
@@ -239,7 +246,7 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
     const on = nav.querySelector<HTMLElement>('.ni.on');
     if (!on) { pill.style.opacity = '0'; return; }
     pill.style.opacity = '1'; pill.style.transform = `translateY(${on.offsetTop}px)`;
-  }, [route, open]);
+  }, [route, open, peek]);
 
   useEffect(() => {
     const page = pageRef.current;
@@ -307,9 +314,9 @@ function Shell({ state, staff, onSwitched }: { state: any; staff: any; onSwitche
   const newButton=createActions.length>0 && <button type="button" className="dock-new" aria-label="Quick add" aria-haspopup="dialog" aria-expanded={createBox} onClick={()=>showCreateBox(true)}><span><Icon name="plus" size={25}/></span></button>;
 
   return (
-    <div className="os" data-open={open || undefined} onPointerMove={glow}>
+    <div className="os" data-open={open || undefined} data-peek={(peek && !open) || undefined} onPointerMove={glow}>
       <a className="skip" href="#page">Skip to content</a>
-      <nav className="side" aria-label="Main">
+      <nav className="side" aria-label="Main" onPointerEnter={peekIn} onPointerLeave={peekOut}>
         <div className="brand">
           <span className="logo">IDZ</span>
           <span className="brand-txt"><b>Interior Dezign Studio</b><small>Baner, Pune</small></span>
