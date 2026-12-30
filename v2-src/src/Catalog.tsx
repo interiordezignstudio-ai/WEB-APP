@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
+import { Icon } from './icons';
 import { takeHint } from './lib/hints';
 import Dialog from './ui/Dialog';
 import { staffPerms } from './lib/access';
@@ -32,7 +33,7 @@ export default function Catalog({ state, staff }: { state: any; staff: any }) {
       <section className="card cat-bar">
         <div className="cat-top">
           <input className="inp cat-q" type="search" aria-label="Search the catalog" placeholder="Search by item name, material or specification…" value={q} onChange={e => setQ(e.target.value)} />
-          <span className="seg cat-seg" role="group" aria-label="Residential or commercial rates">{(['residential', 'commercial'] as const).map(x => <button type="button" key={x} className={seg === x ? 'on' : ''} aria-pressed={seg === x} onClick={() => setSeg(x)}>{x === 'residential' ? '🏠 Residential' : '🏢 Commercial'}</button>)}</span>
+          <span className="seg cat-seg" role="group" aria-label="Residential or commercial rates">{(['residential', 'commercial'] as const).map(x => <button type="button" key={x} className={seg === x ? 'on' : ''} aria-pressed={seg === x} onClick={() => setSeg(x)}><Icon name={x === 'residential' ? 'dashboard' : 'clients'} size={15}/>{x === 'residential' ? 'Residential' : 'Commercial'}</button>)}</span>
           <span className="seg cat-seg" role="group" aria-label="Specification preview">{TIER_VIEWS.map(([k, l]) => <button type="button" key={k} className={tv === k ? 'on' : ''} aria-pressed={tv === k} onClick={() => setTv(k)}>{l}</button>)}</span>
           <span className="tag cat-count">{list.length} of {segItems.length} {SEG_LABEL[seg]} item{segItems.length === 1 ? '' : 's'}</span>
         </div>
@@ -91,7 +92,7 @@ function CatForm({ state, d0, cost, close }: { state: any; d0: CatDraft; cost: b
         </div>
         <div className="cat-rates">
           <div className="cat-rh">
-            <span className="cat-rl"><small>Rates for</small><span className="seg cat-seg" role="group" aria-label="Rates for">{(['residential', 'commercial'] as const).map(x => <button type="button" key={x} className={d.active === x ? 'on' : ''} aria-pressed={d.active === x} onClick={() => switchSeg(x)}>{x === 'residential' ? '🏠 Residential' : '🏢 Commercial'}</button>)}</span></span>
+            <span className="cat-rl"><small>Rates for</small><span className="seg cat-seg" role="group" aria-label="Rates for">{(['residential', 'commercial'] as const).map(x => <button type="button" key={x} className={d.active === x ? 'on' : ''} aria-pressed={d.active === x} onClick={() => switchSeg(x)}><Icon name={x === 'residential' ? 'dashboard' : 'clients'} size={15}/>{x === 'residential' ? 'Residential' : 'Commercial'}</button>)}</span></span>
             <span className="cat-rl"><button type="button" className="btn sm" title={`Calculate Opt B (+${pB}%) & Opt C (+${pC}%) from Opt A`} onClick={() => { setD(x => { const cur = autofillBC(state, ratesFor(x, x.active)); return { ...x, rates: x.active === 'commercial' ? { ...x.rates, commercial: cur } : { ...x.rates, residential: cur } }; }); toast(`Calculated Option B (+${pB}%) & Option C (+${pC}%) from Option A — feel free to customize!`); }}>Auto-fill B &amp; C from Opt A</button>
               <span className="seg cat-seg" role="group" aria-label="Show option">{[['ALL', 'All 3'], ['A', 'Opt A'], ['B', 'Opt B'], ['C', 'Opt C']].map(([k, l]) => <button type="button" key={k} className={tab === k ? 'on' : ''} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</span></span>
           </div>

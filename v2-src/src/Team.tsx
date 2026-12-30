@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
+import { Icon } from './icons';
 import Dialog from './ui/Dialog';
 import { ACCESS_SCREENS, getRoles, hasPw, idleMinutes, isTeamManager, normPerm, staffPerms } from './lib/access';
 import { toast } from './lib/save';
@@ -33,7 +34,7 @@ export default function Team({ state, staff }: { state: any; staff: any }) {
         </div>
       </form>}
       {canManage && <div className="card tm-sec">
-        <span>🔒 <b>Sign-in security</b> <span className="mut">· {team.filter(hasPw).length} of {team.length} people have a password</span></span>
+        <span className="ic-t"><Icon name="lock" size={15}/><b>Sign-in security</b> <span className="mut">· {team.filter(hasPw).length} of {team.length} people have a password</span></span>
         <label>Lock after <select className="inp" value={idleMinutes(state)} onChange={e => setIdle(Number(e.target.value), e.target.selectedOptions[0].textContent || '')}>{IDLE_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select> of no use</label>
       </div>}
       <div className="tm-grid">
@@ -43,7 +44,7 @@ export default function Team({ state, staff }: { state: any; staff: any }) {
             <button type="button" key={st.id} className={'tm-person' + (sel && st.id === sel.id ? ' on' : '')} aria-pressed={sel && st.id === sel.id} onClick={() => pick(st.id)}>
               <span className="tm-av">{initials(st.name)}</span>
               <span className="tm-pm"><b>{st.name}{st.id === staff.id && <em> (you)</em>}</b><small>{st.email}</small></span>
-              <span className="tm-tag">{teamLabel(st)}<small>{on} of {TEAM_AREAS.length} areas{hasPw(st) ? ' · 🔒' : ' · no password'}</small></span>
+              <span className="tm-tag">{teamLabel(st)}<small>{on} of {TEAM_AREAS.length} areas{hasPw(st) ? ' · password set' : ' · no password'}</small></span>
             </button>
           ); })}
         </section>
@@ -60,7 +61,7 @@ export default function Team({ state, staff }: { state: any; staff: any }) {
               <small>{sel.email}{staffUser(state, sel) && <> · username <b>{staffUser(state, sel)}</b></>}</small>
             </div>}
             <div className="tm-btns">
-              {(canManage || isMe) && <button type="button" className={'btn sm' + (hasPw(sel) ? '' : ' pri')} onClick={() => setPw(true)}>{hasPw(sel) ? '🔒 Change password' : 'Set password'}</button>}
+              {(canManage || isMe) && <button type="button" className={'btn sm' + (hasPw(sel) ? '' : ' pri')} onClick={() => setPw(true)}>{hasPw(sel) ? <><Icon name="lock" size={15}/>Change password</> : 'Set password'}</button>}
               {canManage && !isMe && <button type="button" className="btn sm danger" onClick={() => { if (window.confirm(`Remove ${sel.name} (${sel.email})?\n\nThey will no longer be able to use the app.`) && removeMember(state, sel, staff)) setSelId(staff.id); }}>Remove</button>}
             </div>
           </div>

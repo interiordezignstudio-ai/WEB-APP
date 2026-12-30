@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from 'react';
+import { Icon } from './icons';
 import Dialog from './ui/Dialog';
 import { toast, saveStudio } from './lib/save';
 import { cloudCfg, cloudEnabled } from './lib/cloud';
@@ -38,13 +39,13 @@ export function MorningSettings() {
   const save = (v: any) => { saveMorningPrefs(v); setM(v); };
   return (
     <section className="card mm-set">
-      <span>☀️ <b>Morning summary</b></span>
+      <span className="ic-t"><Icon name="sun" size={16}/><b>Morning summary</b></span>
       <label className="chk-row"><input type="checkbox" checked={m.on} onChange={e => { const v = { ...morningPrefs(), on: e.target.checked }; save(v); toast(e.target.checked ? `Morning summary on — ${v.time} daily` : 'Morning summary off on this device'); }} /> Show at</label>
       <input className="inp" type="time" aria-label="Morning summary time" value={m.time} disabled={!m.on} onChange={e => { if (!e.target.value) return; const v = { ...morningPrefs(), time: e.target.value }; if (hmT(new Date()) < e.target.value) v.last = ''; save(v); toast(`Morning summary at ${hm12(e.target.value)}`); }} />
       <span className="mut sm">on this device, the first time you open the app each day</span>
       <span className="sp" />
       <button type="button" className="btn sm" onClick={openMorning}>Show now</button>
-      <button type="button" className="btn sm" onClick={() => morningToPhone(q => window.confirm(q))}>📲 Daily alert on phone</button>
+      <button type="button" className="btn sm" onClick={() => morningToPhone(q => window.confirm(q))}><Icon name="phone" size={15}/>Daily alert on phone</button>
     </section>
   );
 }
@@ -57,7 +58,7 @@ export function Morning({ state, staff, go, close }: { state: any; staff: any; g
   const trow = (t: any, late: boolean) => (
     <label key={t.id} className={'mm-row' + (t.done ? ' done' : '')}><input type="checkbox" checked={!!t.done} onChange={e => setDone(t.id, e.target.checked)} aria-label={'Done: ' + t.title} />
       <span className={'tm' + (late ? ' late' : '')}>{late ? fmtDay(t.dueDate).replace(/ \d{4}$/, '') : t.dueTime ? hm12(t.dueTime) : 'Any time'}</span>
-      <span className="tt">{t.star ? '⭐ ' : ''}{t.title}{cname(t.clientId) ? <span className="sub"> · {cname(t.clientId)}</span> : null}{t.repeat ? <span className="sub"> 🔁</span> : null}</span></label>
+      <span className="tt">{t.star ? '★ ' : ''}{t.title}{cname(t.clientId) ? <span className="sub"> · {cname(t.clientId)}</span> : null}{t.repeat ? <span className="sub"> · repeats</span> : null}</span></label>
   );
   const sec = (h: string, rows: React.ReactNode[], cls = '') => rows.length ? <div className="mm-sec"><h4 className={cls}>{h}</h4>{rows}</div> : null;
   const openLead = (id: string) => { close(); requestLead(id); go('leads'); };
@@ -76,7 +77,7 @@ export function Morning({ state, staff, go, close }: { state: any; staff: any; g
       {sec('Meetings', d.meetings.map(({ l, m }) => <div key={m.id} className="mm-row"><span className="tm">{hm12(String(m.start).slice(11, 16))}</span><span className="tt">{l.name}{m.location ? <span className="sub"> · {m.location}</span> : null}</span><button type="button" className="btn sm" onClick={() => openLead(l.id)}>Open</button></div>))}
       {sec('Calls & follow-ups', d.calls.map(({ l, nx }) => <div key={l.id} className="mm-row"><span className={'tm' + (nx.at.slice(0, 10) < d.today ? ' late' : '')}>{nx.at.slice(0, 10) < d.today ? 'Overdue' : hm12(nx.at.slice(11, 16))}</span><span className="tt">{nx.label || 'Call'}: {l.name}{l.phone ? <span className="sub"> · {l.phone}</span> : null}</span><button type="button" className="btn sm" onClick={() => openLead(l.id)}>Open</button></div>))}
       {sec('Social posts today', d.posts.map((x: any) => <div key={x.id} className="mm-row"><span className="tm">{x.time ? hm12(x.time) : 'Today'}</span><span className="tt">{x.title}</span></div>))}
-      {sec('⭐ Important (no date yet / later)', d.important.map((t: any) => trow(t, false)))}
+      {sec('★ Important (no date yet / later)', d.important.map((t: any) => trow(t, false)))}
       {sec('Done today ✓', d.doneToday.slice(0, 8).map((t: any) => <div key={t.id} className="mm-row done"><span className="tm">✓</span><span className="tt">{t.title}</span></div>))}
       <IosBar state={state} staff={staff} after={close} />
       {!left && !d.meetings.length && !d.calls.length && !d.posts.length ? <p className="mut mm-none">Nothing scheduled for today 🎉</p> : null}
@@ -135,7 +136,7 @@ export function IosRemSettings({ state, staff }: { state: any; staff: any }) {
         <button type="button" className="btn sm" onClick={() => taskToCalendar(state, sampleTask())}>Test other calendar</button>
       </div>
       <p className="mut sm"><b>Google Tasks:</b> {cloudEnabled() ? (cfg.gtasks ? '✓ allowed — tasks go into your Google Tasks list and show in Google Calendar on their day.' : 'the first time you send a task, Google asks once for permission to add to Google Tasks.') : 'connect Google Drive in the card above first — tasks then go into your Google Tasks list (they show in Google Calendar and the Google Tasks app).'}</p>
-      <p className="mut sm">Then use <b>📲</b> on any task, or choose “+ iPhone Reminders / + Google Tasks” when you create one. On a laptop, use the calendar option.</p>
+      <p className="mut sm">Then use the phone button on any task, or choose “+ iPhone Reminders / + Google Tasks” when you create one. On a laptop, use the calendar option.</p>
     </section>
   );
 }

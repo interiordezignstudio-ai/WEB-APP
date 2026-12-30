@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Icon } from './icons';
 import Dialog from './ui/Dialog';
 import { PayForm } from './ClientPayments';
 import { newDraft, type PayDraft } from './lib/payments';
@@ -56,7 +57,7 @@ export default function QuickPay({ state, staff, dir: dir0 = '', amount = 0, clo
           <span className="qp-av" aria-hidden="true">{(firstNameOf(x.name) || '?').charAt(0).toUpperCase()}</span>
           <span className="qp-t"><b>{x.name}</b><small>{[x.address ? String(x.address).split(',').slice(-2).join(',').trim() : '', x.status && x.status !== 'Active' ? x.status : ''].filter(Boolean).join(' · ') || ' '}</small></span><span aria-hidden="true">›</span>
         </button>)}
-        {!ql && <button type="button" className="qp-client" onClick={() => pickClient('')}><span className="qp-av" aria-hidden="true">🏢</span><span className="qp-t"><b>Office / no project</b><small>Rent, tools, general expenses</small></span><span aria-hidden="true">›</span></button>}
+        {!ql && <button type="button" className="qp-client" onClick={() => pickClient('')}><span className="qp-av" aria-hidden="true"><Icon name="clients" size={18}/></span><span className="qp-t"><b>Office / no project</b><small>Rent, tools, general expenses</small></span><span aria-hidden="true">›</span></button>}
         {!list.length && ql && <p className="mut">No client matches.</p>}
       </div>
       <div className="qp-foot"><span>iPhone / iPad Shortcut link:</span><button type="button" className="btn sm" onClick={copy}>Copy link</button></div>

@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
+import { Icon } from './icons';
 import { scoped, staffPerms } from './lib/access';
 import { formatINR } from './lib/home';
 import { CLOSED } from './lib/leads';
@@ -34,7 +35,7 @@ export default function QuickBoq({ state, staff }: { state: any; staff: any }) {
       <div className="qb-grid">
         <div className="qb-main">
           <section className="card">
-            <h3>1. Project<span className="seg qb-seg" role="group" aria-label="Project type">{(['residential', 'commercial'] as const).map(s => <button type="button" key={s} className={q.seg === s ? 'on' : ''} aria-pressed={q.seg === s} onClick={() => setF('seg', s)}>{s === 'residential' ? '🏠 Residential' : '🏢 Commercial'}</button>)}</span></h3>
+            <h3>1. Project<span className="seg qb-seg" role="group" aria-label="Project type">{(['residential', 'commercial'] as const).map(s => <button type="button" key={s} className={q.seg === s ? 'on' : ''} aria-pressed={q.seg === s} onClick={() => setF('seg', s)}><Icon name={s === 'residential' ? 'dashboard' : 'clients'} size={15}/>{s === 'residential' ? 'Residential' : 'Commercial'}</button>)}</span></h3>
             <div className="chips" role="group" aria-label={res ? 'Home type' : 'Space type'}>
               {res ? QB_RES_TYPES.map(([t, n, a]) => <button type="button" key={t} className={'chip' + (q.resType === t ? ' on' : '')} aria-pressed={q.resType === t} onClick={() => qbChange(x => { x.resType = t; x.beds = n; x.baths = n; x.area = a; })}>{t}</button>)
                 : QB_COM_TYPES.map(t => <button type="button" key={t} className={'chip' + (q.comType === t ? ' on' : '')} aria-pressed={q.comType === t} onClick={() => setF('comType', t)}>{t}</button>)}

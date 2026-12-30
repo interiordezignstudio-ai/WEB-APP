@@ -4,6 +4,7 @@ import DocPreview from './DocPreview';
 import type { Spec } from './lib/docspec';
 import { ledgerStatement, vendorStatement } from './lib/statement';
 import { useState } from 'react';
+import { Icon } from './icons';
 import Dialog from './ui/Dialog';
 import { staffPerms } from './lib/access';
 import { formatINR, formatLakhs } from './lib/home';
@@ -50,7 +51,7 @@ export default function Payments({ state, staff, go }: { state: any; staff: any;
       <div className="ph">
         <div><h1 className="ttl">Payments</h1><p className="pmut">Money received from clients and paid to vendors &amp; labour, across all projects.</p></div>
         {edit && <span className="h-acts">
-          <button type="button" className="btn" title="Pick client → received or paid out" onClick={() => setQp(true)}>⚡ Quick payment</button>
+          <button type="button" className="btn" title="Pick client → received or paid out" onClick={() => setQp(true)}><Icon name="quickboq" size={16}/>Quick payment</button>
           <button type="button" className="btn pri" onClick={() => setForm({ id: null, d: newDraft(state, 'in', null) })}>+ Received</button>
           <button type="button" className="btn" onClick={() => setForm({ id: null, d: newDraft(state, 'out', null) })}>+ Paid out</button>
           <button type="button" className="btn" onClick={() => setVform({ id: null, d: vendorDraft(null) })}>+ Vendor / labour</button>

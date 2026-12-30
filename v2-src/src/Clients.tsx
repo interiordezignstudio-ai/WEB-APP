@@ -261,7 +261,7 @@ function ClientTasks({ c, state, staff, tasks }: { c: any; state: any; staff: an
               <div className="rt"><b>{t.title}</b><div className="meta"><span className={'tag' + (late ? ' late' : '')}>{late ? 'Overdue · ' : 'Due '}{t.dueDate || '—'}{t.dueTime ? ' · ' + t.dueTime : ''}</span>{t.gtaskId ? <span className="tag" title="In Google Tasks">✅ Google</span> : t.gcalId ? <span className="tag" title="On Google Calendar">🗓️</span> : null}</div></div>
               <div className="acts">
                 <select className="inp sm" aria-label="Assigned to" value={t.assigneeEmail || ''} onChange={e => editTask(t.id, { assigneeEmail: e.target.value }) && toast('Task reassigned')}>{!t.assigneeEmail && <option value="">Unassigned</option>}{who(t.assigneeEmail)}</select>
-                {!t.done && <button type="button" className="btn sm" onClick={() => setPhone(t)} title="Add to iPhone Reminders or a calendar">📲 Remind</button>}
+                {!t.done && <button type="button" className="btn sm" onClick={() => setPhone(t)} title="Add to iPhone Reminders or a calendar"><Icon name="phone" size={15}/>Remind</button>}
                 {<button type="button" className="btn sm" onClick={() => setEdit({ id: t.id, title: t.title, assigneeEmail: t.assigneeEmail || '', dueDate: t.dueDate || '', dueTime: t.dueTime || '' })}>Edit</button>}
                 {<button type="button" className="btn sm icon-sm" onClick={() => deleteTask(t.id, staff)} aria-label={'Delete ' + t.title}><Icon name="close" size={16} /></button>}
               </div>

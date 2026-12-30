@@ -104,7 +104,7 @@ export default function Tasks({ state, staff, go }: { state: any; staff: any; go
       </section>
 
       <MorningSettings />
-      <p className="foot">The app pops up a reminder at the time (and a phone notification if “Notifications on this device” is on). For alerts when the app is closed, use 📲 — iPhone Reminders or Google Tasks.</p>
+      <p className="foot">The app pops up a reminder at the time (and a phone notification if “Notifications on this device” is on). For alerts when the app is closed, use the phone button on a task — iPhone Reminders or Google Tasks.</p>
       {phone && <TaskPhone state={state} t={phone} close={() => setPhone(null)} goBackup={goBackup} />}
     </div>
   );
@@ -130,7 +130,7 @@ function TaskRow({ t, state, showWho, onEdit, onPhone, me }: { t: any; state: an
           {client && <span className="tag">{client.name}</span>}
           {(showWho || t.assigneeEmail !== me.email) && who && <span className="tag">{who.name}</span>}
           {t.gtaskId ? <span className="tag" title="In Google Tasks">✅ Google</span> : t.gcalId ? <span className="tag" title="On Google Calendar">🗓️</span> : null}
-          {t.phoneAt && !t.gcalId && !t.gtaskId ? <span className="tag" title="Sent to phone">📲</span> : null}
+          {t.phoneAt && !t.gcalId && !t.gtaskId ? <span className="tag" title="Sent to phone"><Icon name="phone" size={13}/></span> : null}
         </div>
       </div>
       <div className="acts">
@@ -139,7 +139,7 @@ function TaskRow({ t, state, showWho, onEdit, onPhone, me }: { t: any; state: an
             <button type="button" className={'btn sm icon-sm' + (t.star ? ' on' : '')} aria-pressed={!!t.star} onClick={() => editTask(t.id, { star: !t.star })} aria-label="Important" title="Important">{t.star ? '★' : '☆'}</button>
             <button type="button" className="btn sm" onClick={() => snooze('hour')} title="Remind me in 1 hour">+1 h</button>
             <button type="button" className="btn sm" onClick={() => snooze('tomorrow')} title="Move to tomorrow 10 am">Tomorrow</button>
-            <button type="button" className="btn sm" onClick={onPhone} title="Remind on my phone" aria-label={'Remind on my phone: ' + t.title}>📲</button>
+            <button type="button" className="btn sm" onClick={onPhone} title="Remind on my phone" aria-label={'Remind on my phone: ' + t.title}><Icon name="phone" size={16}/></button>
             <button type="button" className="btn sm" onClick={onEdit}>Edit</button>
             <button type="button" className="btn sm icon-sm" onClick={() => deleteTask(t.id, me)} aria-label={'Delete ' + t.title} title="Delete"><Icon name="close" size={16} /></button>
           </>}
