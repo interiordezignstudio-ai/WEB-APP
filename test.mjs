@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 const work=mkdtempSync(join(tmpdir(),'ids-'));
 try{
-  for(const name of ['proposal','furniture','boqLength','calendar','requirements','roomRates']){
+  for(const name of ['proposal','furniture','boqLength','calendar','requirements','roomRates','deletedEstimates']){
     const cwd=name==='proposal'?process.cwd():join(process.cwd(),'v2-src');
     const outfile=join(work,name+'.cjs');
     await build({entryPoints:[join(cwd,'tests',name+'.test.ts')],outfile,bundle:true,platform:'node',format:'cjs'});

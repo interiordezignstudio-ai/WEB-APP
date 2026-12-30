@@ -6,6 +6,7 @@ import { formatINR } from './home';
 import { partyName, moneyTitle } from './payments';
 import { fmtDay } from './site';
 import { isTeamManager } from './access';
+import { unmarkDeleted } from './deleted';
 
 export const TRASH_DAYS = 30;
 const DAY = 86400000;
@@ -85,8 +86,9 @@ export function restoreTrash(id: string) {
       if (!Array.isArray(data[p.key])) data[p.key] = [];
       const arr = data[p.key]; if (arr.some((x: any) => x.id === p.item.id)) return;
       arr.splice(Math.min(p.idx, arr.length), 0, p.item);
+      if (p.key === 'customEstimates') unmarkDeleted(data, p.item.id);
     });
-    e.parts.filter((p: any) => p.t === 'map').forEach((p: any) => { data[p.key] = data[p.key] || {}; if (!data[p.key][p.mk]) data[p.key][p.mk] = p.value; });
+    e.parts.filter((p: any) => p.t === 'map').forEach((p: any) => { data[p.key] = data[p.key] || {}; if (!data[p.key][p.mk]) data[p.key][p.mk] = p.value; if (p.key === 'boqs') unmarkDeleted(data, p.mk); });
     e.parts.filter((p: any) => p.t === 'nest').forEach((p: any) => {
       const parent = (data[p.key] || []).find((x: any) => x.id === p.pid);
       if (!parent) { missed++; return; }

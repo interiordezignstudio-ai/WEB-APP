@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from 'react';
 import { engine } from './studio';
 import { SAVED_EVENT, toast } from './save';
+import { dropDeleted } from './deleted';
 
 declare global { interface Window { google?: any } }
 
@@ -336,6 +337,7 @@ export async function cloudSync(interactive = false): Promise<boolean> {
         const remoteTime = Date.parse(meta.modifiedTime || '') || 0;
         merged = e.mergeCloudData(base, JSON.parse(localJson), remoteData, remoteTime > lastEdit);
       }
+      dropDeleted(merged); // an estimate deleted on any device never comes back with a merge
       const mergedJson = JSON.stringify(merged);
       if (!same()) throw new Changed();
       if (mergedJson !== localJson) applyMerged(merged, !base);

@@ -4,6 +4,7 @@
 import { saveStudio, toast, uid } from './save';
 import { getDateOffset } from './tasks';
 import { scoped } from './access';
+import { markDeleted, unmarkDeleted } from './deleted';
 import { catalog, catChange, catSeg, catInSeg, tierMult, tierRate, tierSpecs, CATALOG_CATEGORIES, childItems, isParent, kidQty, withFactor } from './catalog';
 
 export const BOQ_UNITS = ['sq ft', 'cu ft', 'rft', 'nos', 'trips', 'lump sum'];
@@ -492,7 +493,7 @@ export function deleteEstimateQuestion(state: any, id: string) {
   const b = ensureBoq({ boqs: { ...(state.boqs || {}) }, clients: state.clients, studioProfile: state.studioProfile }, id);
   const standalone = (state.customEstimates || []).some((x: any) => x && x.id === id);
   const label = `${b.estimateNo || 'Estimate'} (${b.clientName || 'Client'})`;
-  return standalone ? `Are you sure you want to permanently delete ${label} and all 3 options (A, B & C)?` : `Are you sure you want to delete/clear the estimate ${label} and reset all 3 options (A, B & C)?`;
+  return standalone ? `Are you sure you want to permanently delete ${label} and all 3 options (A, B & C)?` : `Are you sure you want to clear the estimate ${label}? All rooms and items in options A, B & C are removed. The estimate stays with the client, empty.`;
 }
 /** `sure`: already confirmed in the app's own window, so don't ask again. */
 export function deleteEstimate(state: any, staff: any, id: string, sure = false) {
@@ -513,13 +514,14 @@ function deleteEstimateNow(state: any, staff: any, id: string, sure: boolean) {
       trId = uid('tr'); const keep = (Array.isArray(data.trash) ? data.trash : []).filter((e: any) => e && Date.now() - new Date(e.at).getTime() <= 30 * 86400000);
       const parts: any[] = []; if (old) parts.push({ t: 'map', key: 'boqs', mk: id, value: old }); parts.push({ t: 'arr', key: 'customEstimates', idx, item: est });
       data.trash = [{ id: trId, at: new Date().toISOString(), by: staff.email || '', label: 'Custom Estimate: (no name)', icon: '🗂️', extra: 1, where: '', parts }, ...keep];
+      markDeleted(data, id);
       const rem = estRecords(data, staff);
       if (rem.length) data.activeBoqClientId = rem[0].id;
       else { const fid = uid('est'); data.customEstimates.push({ id: fid, estimateNo: 'EST-2026-041', clientName: 'New Client Estimate' }); data.activeBoqClientId = fid; ensureBoq(data, fid); }
     } else ensureBoq(data, id);
   });
   if (!saved) { toast('Could not delete: this device could not save. Its storage may be full. Try again, or delete it on the laptop.'); return; }
-  toast('Estimate deleted', { label: 'Undo', run: () => { saveStudio(data => { if (!data.boqs) data.boqs = {}; if (before) data.boqs[id] = before; if (standalone && !(data.customEstimates || []).some((x: any) => x && x.id === id)) { const tr = (data.trash || []).find((e: any) => e && e.id === trId); const p = tr && tr.parts.find((x: any) => x.t === 'arr'); if (p) data.customEstimates.splice(Math.min(p.idx, data.customEstimates.length), 0, p.item); } data.trash = (data.trash || []).filter((e: any) => !e || e.id !== trId); data.activeBoqClientId = id; }); toast('Estimate restored'); } });
+  toast(standalone ? 'Estimate deleted' : 'Estimate cleared', { label: 'Undo', run: () => { saveStudio(data => { if (!data.boqs) data.boqs = {}; unmarkDeleted(data, id); if (before) data.boqs[id] = before; if (standalone && !(data.customEstimates || []).some((x: any) => x && x.id === id)) { const tr = (data.trash || []).find((e: any) => e && e.id === trId); const p = tr && tr.parts.find((x: any) => x.t === 'arr'); if (p) data.customEstimates.splice(Math.min(p.idx, data.customEstimates.length), 0, p.item); } data.trash = (data.trash || []).filter((e: any) => !e || e.id !== trId); data.activeBoqClientId = id; }); toast('Estimate restored'); } });
 }
 export function saveRevision(id: string, labelIn: string, noteIn: string, staff: any) {
   const label = labelIn.trim() || 'V1', note = noteIn.trim() || 'Client update'; let no = '';

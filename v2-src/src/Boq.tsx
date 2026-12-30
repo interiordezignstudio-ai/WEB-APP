@@ -50,6 +50,8 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
   const [ob, setOb] = useState(false);
   const [refPick, setRefPick] = useState<RefPick | null>(null);
   const { records, matched, id, boq } = boqView(state, staff, search);
+  // A stand-alone estimate can be deleted; a client's own estimate stays with the client and is only cleared.
+  const delWord = (state.customEstimates || []).some((x: any) => x && x.id === id) ? 'Delete' : 'Clear';
   const lengthDraft=useRef<LengthDraft>({raw:'',unit:'m'});
   const previousPane=useRef<'details'|'rooms'|'fees'>('rooms');
   const [mobilePane,setPane]=useState<'details'|'rooms'|'fees'|'convert'>(boq?.clientName?'rooms':'details');
@@ -305,7 +307,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
             {!boq.isFinal && <><button type="button" className="btn sm" onClick={() => duplicateEstimate(id)}>Duplicate estimate</button>
             <button type="button" className="btn sm" onClick={() => syncFromActive(id)}>Copy this option's rooms to all 3</button></>}
             <button type="button" className="btn sm danger" onClick={() => clearAllRooms(state, id)}>Clear all rooms</button>
-            <button type="button" className="btn sm danger" onClick={() => setAskDel(true)}>Delete estimate</button>
+            <button type="button" className="btn sm danger" onClick={() => setAskDel(true)}>{delWord} estimate</button>
           </>}
           </MoreActions>
         </div>
@@ -409,9 +411,9 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
           <span className="bq-oh"><small className="mut">{it.len && it.ht && it.unit === 'sq ft' ? `${it.defaultLen}×${it.defaultHt} ft` : `Qty: ${it.defaultQty} ${it.unit}`}</small><button type="button" className="btn sm pri" onClick={() => addCatalogItem(id, it.id, pick)}>+ Add</button></span>
         </div>; })}{!pickList.length && <p className="mut">No catalog items match.</p>}</div>
       </Dialog>}
-      {askDel && <Dialog title="Delete estimate?" onClose={() => setAskDel(false)}>
+      {askDel && <Dialog title={`${delWord} estimate?`} onClose={() => setAskDel(false)}>
         <p>{deleteEstimateQuestion(state, id)}</p>
-        <div className="dlg-acts"><button type="button" className="btn" onClick={() => setAskDel(false)}>Cancel</button><button type="button" className="btn danger" onClick={() => { setAskDel(false); deleteEstimate(state, staff, id, true); }}>Delete estimate</button></div>
+        <div className="dlg-acts"><button type="button" className="btn" onClick={() => setAskDel(false)}>Cancel</button><button type="button" className="btn danger" onClick={() => { setAskDel(false); deleteEstimate(state, staff, id, true); }}>{delWord} estimate</button></div>
       </Dialog>}
       {rev && <Dialog title="Save version" onClose={() => setRev(null)}>
         <label className="fl"><small>Version label</small><input className="inp full" value={rev.label} onChange={e => setRev({ ...rev, label: e.target.value })} /></label>
