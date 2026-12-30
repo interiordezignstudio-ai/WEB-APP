@@ -487,16 +487,22 @@ export function duplicateEstimate(id: string) {
     data.boqs[newId] = c; data.activeBoqClientId = newId; });
   toast(`Duplicated as ${no}`);
 }
-export function deleteEstimate(state: any, staff: any, id: string) {
-  try { deleteEstimateNow(state, staff, id); } catch (err) {
-    console.error(err); toast(`Could not delete this estimate (${(err as Error)?.message || err}). Please take a screenshot of this message.`);
-  }
-}
-function deleteEstimateNow(state: any, staff: any, id: string) {
+/** The question asked before Delete estimate. */
+export function deleteEstimateQuestion(state: any, id: string) {
   const b = ensureBoq({ boqs: { ...(state.boqs || {}) }, clients: state.clients, studioProfile: state.studioProfile }, id);
   const standalone = (state.customEstimates || []).some((x: any) => x && x.id === id);
   const label = `${b.estimateNo || 'Estimate'} (${b.clientName || 'Client'})`;
-  if (!window.confirm(standalone ? `Are you sure you want to permanently delete ${label} and all 3 options (A, B & C)?` : `Are you sure you want to delete/clear the estimate ${label} and reset all 3 options (A, B & C)?`)) return;
+  return standalone ? `Are you sure you want to permanently delete ${label} and all 3 options (A, B & C)?` : `Are you sure you want to delete/clear the estimate ${label} and reset all 3 options (A, B & C)?`;
+}
+/** `sure`: already confirmed in the app's own window, so don't ask again. */
+export function deleteEstimate(state: any, staff: any, id: string, sure = false) {
+  try { deleteEstimateNow(state, staff, id, sure); } catch (err) {
+    console.error(err); toast(`Could not delete this estimate (${(err as Error)?.message || err}). Please take a screenshot of this message.`);
+  }
+}
+function deleteEstimateNow(state: any, staff: any, id: string, sure: boolean) {
+  const standalone = (state.customEstimates || []).some((x: any) => x && x.id === id);
+  if (!sure && !window.confirm(deleteEstimateQuestion(state, id))) return;
   const before = state.boqs && state.boqs[id] ? JSON.parse(JSON.stringify(state.boqs[id])) : null;
   let trId = '';
   const saved = saveStudio(data => {

@@ -21,7 +21,7 @@ import EstRef, { type RefPick, defaultRef } from './EstRef';
 import { comparisonSpec, estimateSpec } from './lib/estdoc';
 import {
   BOQ_UNITS, CATALOG_CATEGORIES, KEYS, SCOPE_TAGS, addCatalogItem, addInline, addRoom, setItemFactor, needsKidMigration, runKidMigration, addScopeTag, duplicateRoom, addSection, approve, blankInline, boqSeg, boqView, catInSeg, catSeg,
-  clearAllRooms, combinedFeeLabel, deleteEstimate, deleteItem, deleteRoom, deleteSection, duplicateEstimate, feesCombinedOn, grpLayout, itemMatLab, lineAmt, moveItem, moveRoom,
+  clearAllRooms, combinedFeeLabel, deleteEstimate, deleteEstimateQuestion, deleteItem, deleteRoom, deleteSection, duplicateEstimate, feesCombinedOn, grpLayout, itemMatLab, lineAmt, moveItem, moveRoom,
   moveSection, newEstimate, recordLabel, renameRoom, renameSection, roomAmt, saveRevision, sectionHere, selectEstimate, selectOption, setFee, setItemNum, setItemText, setItemUnit,
   roomShowsSplit, roomPrintsSplit, roomRateTotals, setRoomRateView, setMeta, setRoomGroup, setSegment, setVerFlag, setVerMeta, summary, syncFromActive, tierCfg, tierRate, tierSpecs, toggleLabour, toggleRateMode, toggleRateSync, type Inline,
 } from './lib/boq';
@@ -46,6 +46,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
   const [costs,showCosts]=useState(false);
   const [hist, setHist] = useState(false);
   const [tiers, setTiers] = useState(false);
+  const [askDel, setAskDel] = useState(false);
   const [ob, setOb] = useState(false);
   const [refPick, setRefPick] = useState<RefPick | null>(null);
   const { records, matched, id, boq } = boqView(state, staff, search);
@@ -304,7 +305,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
             {!boq.isFinal && <><button type="button" className="btn sm" onClick={() => duplicateEstimate(id)}>Duplicate estimate</button>
             <button type="button" className="btn sm" onClick={() => syncFromActive(id)}>Copy this option's rooms to all 3</button></>}
             <button type="button" className="btn sm danger" onClick={() => clearAllRooms(state, id)}>Clear all rooms</button>
-            <button type="button" className="btn sm danger" onClick={() => deleteEstimate(state, staff, id)}>Delete estimate</button>
+            <button type="button" className="btn sm danger" onClick={() => setAskDel(true)}>Delete estimate</button>
           </>}
           </MoreActions>
         </div>
@@ -407,6 +408,10 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
           <b>{it.name}</b>{sp && <small className="mut">{sp}</small>}
           <span className="bq-oh"><small className="mut">{it.len && it.ht && it.unit === 'sq ft' ? `${it.defaultLen}×${it.defaultHt} ft` : `Qty: ${it.defaultQty} ${it.unit}`}</small><button type="button" className="btn sm pri" onClick={() => addCatalogItem(id, it.id, pick)}>+ Add</button></span>
         </div>; })}{!pickList.length && <p className="mut">No catalog items match.</p>}</div>
+      </Dialog>}
+      {askDel && <Dialog title="Delete estimate?" onClose={() => setAskDel(false)}>
+        <p>{deleteEstimateQuestion(state, id)}</p>
+        <div className="dlg-acts"><button type="button" className="btn" onClick={() => setAskDel(false)}>Cancel</button><button type="button" className="btn danger" onClick={() => { setAskDel(false); deleteEstimate(state, staff, id, true); }}>Delete estimate</button></div>
       </Dialog>}
       {rev && <Dialog title="Save version" onClose={() => setRev(null)}>
         <label className="fl"><small>Version label</small><input className="inp full" value={rev.label} onChange={e => setRev({ ...rev, label: e.target.value })} /></label>
