@@ -8,6 +8,7 @@ import './atelier.css';
 import 'dynaura/styles-no-font.css';
 import './notices.css';
 import './phone.css';
+import './lib/confirmFallback';
 import App from './App';
 import { seedNewDevice } from './lib/firstrun';
 import { startInstall } from './lib/install';
