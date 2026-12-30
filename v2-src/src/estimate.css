@@ -14,6 +14,7 @@
 .bq-menu>summary,.scope-panel summary {cursor:pointer;list-style:none}
 .bq-menu>summary::-webkit-details-marker,.scope-panel summary::-webkit-details-marker {display:none}
 .bq-menu>div {position:absolute;top:calc(100% + 8px);right:0;padding:8px;border-radius:12px;border:1px solid var(--line);background:var(--surf);box-shadow:0 14px 48px #271c1224;width:min(262px,76vw);max-height:50dvh;overflow:auto;display:grid;animation:enter .22s var(--ease)}
+.bq-menu[data-up]>div {top:auto;bottom:calc(100% + 8px)}
 .bq-menu .btn {justify-content:flex-start;border:0;background:transparent;border-radius:6px}
 .bq-menu .btn:hover {background:var(--chip)}
 .bq-menu .btn.danger:not(.danger+.danger) {margin-top:8px;border-top:1px solid var(--line)}

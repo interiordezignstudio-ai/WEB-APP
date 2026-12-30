@@ -37,10 +37,24 @@ export function MoreActions({children}: {children: ReactNode}) {
     const escape = (e: KeyboardEvent) => {
       if (el.open && e.key === 'Escape') { el.open = false; el.querySelector('summary')?.focus(); }
     };
+    // On phones the page ends above the totals bar and tab bar, which cut off a menu that opens low on the screen
+    // (its last items, such as Delete estimate, could not be tapped). Open it upwards then, or scroll it into view.
+    const fit = () => {
+      delete el.dataset.up;
+      const menu = el.querySelector<HTMLElement>(':scope>div'); if (!el.open || !menu) return;
+      const page = el.closest<HTMLElement>('.page') || document.scrollingElement as HTMLElement;
+      const area = page.getBoundingClientRect(); const bottom = Math.min(innerHeight, area.bottom) - 8, top = Math.max(0, area.top) + 8;
+      const m = menu.getBoundingClientRect(), s = el.getBoundingClientRect();
+      if (m.bottom <= bottom) return;
+      if (s.top - 8 - m.height >= top) { el.dataset.up = ''; return; }
+      page.scrollBy({top: m.bottom - bottom});
+    };
+    el.addEventListener('toggle',fit);
     document.addEventListener('pointerdown',outside);
     document.addEventListener('focusin',outside);
     document.addEventListener('keydown',escape);
     return () => {
+      el.removeEventListener('toggle',fit);
       document.removeEventListener('pointerdown',outside);
       document.removeEventListener('focusin',outside);
       document.removeEventListener('keydown',escape);
