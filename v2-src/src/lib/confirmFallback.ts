@@ -2,6 +2,8 @@
 // "no" at once without showing anything, so Delete and similar buttons seem to do nothing. When that happens
 // during a tap, show the question in the app instead; OK taps the same button again and that answer is yes.
 const native = window.confirm.bind(window);
+// On iPad and iPhone, always ask in the app: Safari's box there can be skipped or answered for you.
+const apple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let tapped: HTMLElement | null = null;   // the button being tapped right now (only during its click handlers)
 let approved: string | null = null;      // the question just answered OK in the app's own box
 
@@ -35,6 +37,7 @@ function ask(msg: string, el: HTMLElement) {
 window.confirm = (message?: string) => {
   const msg = String(message ?? '');
   if (approved !== null && approved === msg) { approved = null; return true; }
+  if (apple && tapped && tapped.isConnected) { ask(msg, tapped); return false; }
   const t = performance.now();
   const yes = native(msg);
   // a person can't answer a real box this fast, so no box was shown

@@ -488,18 +488,23 @@ export function duplicateEstimate(id: string) {
   toast(`Duplicated as ${no}`);
 }
 export function deleteEstimate(state: any, staff: any, id: string) {
+  try { deleteEstimateNow(state, staff, id); } catch (err) {
+    console.error(err); toast(`Could not delete this estimate (${(err as Error)?.message || err}). Please take a screenshot of this message.`);
+  }
+}
+function deleteEstimateNow(state: any, staff: any, id: string) {
   const b = ensureBoq({ boqs: { ...(state.boqs || {}) }, clients: state.clients, studioProfile: state.studioProfile }, id);
-  const standalone = (state.customEstimates || []).some((x: any) => x.id === id);
+  const standalone = (state.customEstimates || []).some((x: any) => x && x.id === id);
   const label = `${b.estimateNo || 'Estimate'} (${b.clientName || 'Client'})`;
   if (!window.confirm(standalone ? `Are you sure you want to permanently delete ${label} and all 3 options (A, B & C)?` : `Are you sure you want to delete/clear the estimate ${label} and reset all 3 options (A, B & C)?`)) return;
   const before = state.boqs && state.boqs[id] ? JSON.parse(JSON.stringify(state.boqs[id])) : null;
   let trId = '';
-  saveStudio(data => {
+  const saved = saveStudio(data => {
     const old = (data.boqs || {})[id]; if (data.boqs) delete data.boqs[id];
     if (standalone) {
-      const idx = (data.customEstimates || []).findIndex((x: any) => x.id === id); const est = data.customEstimates[idx];
+      const idx = (data.customEstimates || []).findIndex((x: any) => x && x.id === id); const est = data.customEstimates[idx];
       data.customEstimates.splice(idx, 1);
-      trId = uid('tr'); const keep = (Array.isArray(data.trash) ? data.trash : []).filter((e: any) => Date.now() - new Date(e.at).getTime() <= 30 * 86400000);
+      trId = uid('tr'); const keep = (Array.isArray(data.trash) ? data.trash : []).filter((e: any) => e && Date.now() - new Date(e.at).getTime() <= 30 * 86400000);
       const parts: any[] = []; if (old) parts.push({ t: 'map', key: 'boqs', mk: id, value: old }); parts.push({ t: 'arr', key: 'customEstimates', idx, item: est });
       data.trash = [{ id: trId, at: new Date().toISOString(), by: staff.email || '', label: 'Custom Estimate: (no name)', icon: '🗂️', extra: 1, where: '', parts }, ...keep];
       const rem = estRecords(data, staff);
@@ -507,7 +512,8 @@ export function deleteEstimate(state: any, staff: any, id: string) {
       else { const fid = uid('est'); data.customEstimates.push({ id: fid, estimateNo: 'EST-2026-041', clientName: 'New Client Estimate' }); data.activeBoqClientId = fid; ensureBoq(data, fid); }
     } else ensureBoq(data, id);
   });
-  toast('Estimate deleted', { label: 'Undo', run: () => { saveStudio(data => { if (!data.boqs) data.boqs = {}; if (before) data.boqs[id] = before; if (standalone && !(data.customEstimates || []).some((x: any) => x.id === id)) { const tr = (data.trash || []).find((e: any) => e.id === trId); const p = tr && tr.parts.find((x: any) => x.t === 'arr'); if (p) data.customEstimates.splice(Math.min(p.idx, data.customEstimates.length), 0, p.item); } data.trash = (data.trash || []).filter((e: any) => e.id !== trId); data.activeBoqClientId = id; }); toast('Estimate restored'); } });
+  if (!saved) { toast('Could not delete: this device could not save. Its storage may be full. Try again, or delete it on the laptop.'); return; }
+  toast('Estimate deleted', { label: 'Undo', run: () => { saveStudio(data => { if (!data.boqs) data.boqs = {}; if (before) data.boqs[id] = before; if (standalone && !(data.customEstimates || []).some((x: any) => x && x.id === id)) { const tr = (data.trash || []).find((e: any) => e && e.id === trId); const p = tr && tr.parts.find((x: any) => x.t === 'arr'); if (p) data.customEstimates.splice(Math.min(p.idx, data.customEstimates.length), 0, p.item); } data.trash = (data.trash || []).filter((e: any) => !e || e.id !== trId); data.activeBoqClientId = id; }); toast('Estimate restored'); } });
 }
 export function saveRevision(id: string, labelIn: string, noteIn: string, staff: any) {
   const label = labelIn.trim() || 'V1', note = noteIn.trim() || 'Client update'; let no = '';
