@@ -1,5 +1,5 @@
 /* Design pass (Dec 2026): small fixes found in a full-app check, page titles in the studio serif,
-   and a quiet entrance for each screen. Loaded last, so it wins over the older layers. */
+   and an entrance for each screen. Loaded last, so it wins over the older layers. */
 
 /* Icons that replaced emoji line up with their text */
 .ic-t>svg,.tag>svg{display:inline-block}
@@ -25,24 +25,34 @@ button.kpi.on{box-shadow:inset 0 0 0 1.5px var(--acc);background:var(--soft)}
 .os .side .nav{-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent);padding-bottom:24px}
 .hub-tabs{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);padding-right:32px}
 
-/* A screen settles in: its sections rise a few pixels, one after another (laptops and iPads; phones already slide) */
-@media (min-width:768px) and (prefers-reduced-motion:no-preference){
-  .os .page>.wrap>*,.os .page>.wrap>.ph+*>*{animation:settle 340ms var(--ease) backwards}
-  .os .page>.wrap>:nth-child(2){animation-delay:40ms}
-  .os .page>.wrap>:nth-child(3){animation-delay:80ms}
-  .os .page>.wrap>:nth-child(4){animation-delay:120ms}
-  .os .page>.wrap>:nth-child(n+5){animation-delay:160ms}
-  .os .page>.wrap>.ph+*>:nth-child(2){animation-delay:70ms}
-  .os .page>.wrap>.ph+*>:nth-child(3){animation-delay:100ms}
-  .os .page>.wrap>.ph+*>:nth-child(n+4){animation-delay:130ms}
+/* A screen settles in: its sections rise and grow into place, one after another.
+   Phones get it too, on top of their sideways page slide. */
+@media (prefers-reduced-motion:no-preference){
+  .os .page>.wrap>*,.os .page>.wrap>.ph+*>*{animation:settle 620ms var(--ease) backwards}
+  .os .page>.wrap>:nth-child(2){animation-delay:70ms}
+  .os .page>.wrap>:nth-child(3){animation-delay:140ms}
+  .os .page>.wrap>:nth-child(4){animation-delay:210ms}
+  .os .page>.wrap>:nth-child(n+5){animation-delay:280ms}
+  .os .page>.wrap>.ph+*>:nth-child(2){animation-delay:150ms}
+  .os .page>.wrap>.ph+*>:nth-child(3){animation-delay:210ms}
+  .os .page>.wrap>.ph+*>:nth-child(4){animation-delay:270ms}
+  .os .page>.wrap>.ph+*>:nth-child(n+5){animation-delay:330ms}
 }
-@keyframes settle{from{opacity:0;transform:translate3d(0,8px,0)}}
+@keyframes settle{from{opacity:0;transform:translate3d(0,26px,0) scale(.965)}}
+@media (max-width:767px){@keyframes settle{from{opacity:0;transform:translate3d(0,18px,0) scale(.975)}}}
 
-/* Cards you can open lift slightly under the pointer */
+/* Windows on laptops and iPads open with a small spring instead of a faint fade */
+@media (min-width:768px) and (prefers-reduced-motion:no-preference){
+  .dlg{animation:dlg-in 380ms cubic-bezier(.34,1.36,.64,1)}
+  .dlg-scrim{animation:fade 260ms ease}
+}
+@keyframes dlg-in{from{opacity:0;transform:translate3d(0,24px,0) scale(.92)}}
+
+/* Cards and tiles you can open lift under the pointer, with a little spring */
 @media (hover:hover) and (prefers-reduced-motion:no-preference){
-  button.kpi,.os .card:is(a,button){transition:transform 200ms var(--ease),box-shadow 200ms var(--ease)}
-  button.kpi:hover,.os .card:is(a,button):hover{transform:translateY(-2px);box-shadow:0 8px 22px #3f20070f}
-  button.kpi:active,.os .card:is(a,button):active{transform:translateY(0) scale(.99)}
+  button.kpi,.os .card:is(a,button),.studio-home .kpi{transition:transform 320ms cubic-bezier(.34,1.5,.64,1),box-shadow 320ms var(--ease)}
+  button.kpi:hover,.os .card:is(a,button):hover,.studio-home .kpi:hover{transform:translateY(-5px);box-shadow:0 16px 34px #3f200718}
+  button.kpi:active,.os .card:is(a,button):active,.studio-home .kpi:active{transform:translateY(-1px) scale(.98);transition-duration:120ms}
 }
 
 /* Attendance on phones: Check in fills the row, then status and Edit side by side (a task-row indent pushed them right) */
