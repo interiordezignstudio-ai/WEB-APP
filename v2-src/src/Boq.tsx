@@ -52,9 +52,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
   const { records, matched, id, boq } = boqView(state, staff, search);
   // A stand-alone estimate can be deleted; a client's own estimate stays with the client and is only cleared.
   const delWord = (state.customEstimates || []).some((x: any) => x && x.id === id) ? 'Delete' : 'Clear';
-  const askBox = useRef<HTMLDivElement>(null);
-  // the question is the last thing in the menu: scroll the menu so its buttons can be tapped
-  useLayoutEffect(() => { const menu = askBox.current?.parentElement; if (askDel && menu) menu.scrollTop = menu.scrollHeight; }, [askDel]);
+  useEffect(() => setAskDel(false), [id]);
   const lengthDraft=useRef<LengthDraft>({raw:'',unit:'m'});
   const previousPane=useRef<'details'|'rooms'|'fees'>('rooms');
   const [mobilePane,setPane]=useState<'details'|'rooms'|'fees'|'convert'>(boq?.clientName?'rooms':'details');
@@ -303,22 +301,23 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
           {!boq.isFinal && <button type="button" className="btn sm" onClick={() => setDoc('three')}>3-option comparison</button>}
           <button type="button" className="btn sm pri" onClick={() => setDoc('one')}><Icon name="exportfile" size={16}/>PDF &amp; preview</button>
           {canEdit&&money&&<div className="qp-desktop"><ProposalButton open={()=>share(true)}/></div>}
-          <MoreActions onClose={() => setAskDel(false)}>
+          <MoreActions>
           <a className="btn sm wa" href={phone ? `https://wa.me/91${phone}?text=${waMsg}` : `https://wa.me/?text=${waMsg}`} target="_blank" rel="noopener">WhatsApp</a>
           <button type="button" className="btn sm" onClick={() => setHist(true)}>Past versions <span className="tag">{revs.length}</span></button>
           {canEdit && <>
             {!boq.isFinal && <><button type="button" className="btn sm" onClick={() => duplicateEstimate(id)}>Duplicate estimate</button>
             <button type="button" className="btn sm" onClick={() => syncFromActive(id)}>Copy this option's rooms to all 3</button></>}
             <button type="button" className="btn sm danger" onClick={() => clearAllRooms(state, id)}>Clear all rooms</button>
-            {/* Asked inside the menu, not in a window over the page: on iPhone the window did not appear. */}
-            {askDel ? <div className="bq-ask" ref={askBox} role="group" aria-label={`${delWord} estimate?`}>
-              <p>{deleteEstimateQuestion(state, id)}</p>
-              <button type="button" className="btn sm" onClick={() => setAskDel(false)}>Cancel</button>
-              <button type="button" className="btn sm danger" onClick={() => { setAskDel(false); deleteEstimate(state, staff, id, true); }}>Yes, {delWord.toLowerCase()} estimate</button>
-            </div> : <button type="button" className="btn sm danger" data-keep-open onClick={() => setAskDel(true)}>{delWord} estimate</button>}
           </>}
           </MoreActions>
         </div>
+        {/* On the page, not in the More menu: on iPhone a tap on a menu item went to the button under the menu. */}
+        {canEdit && <div className="bq-del">
+          {askDel ? <div className="bq-ask" role="group" aria-label={`${delWord} estimate?`}>
+            <p>{deleteEstimateQuestion(state, id)}</p>
+            <div className="bq-acts"><button type="button" className="btn sm" onClick={() => setAskDel(false)}>Cancel</button><button type="button" className="btn sm danger" onClick={() => { setAskDel(false); deleteEstimate(state, staff, id, true); }}>Yes, {delWord.toLowerCase()} estimate</button></div>
+          </div> : <button type="button" className="btn sm danger" onClick={() => setAskDel(true)}>{delWord} estimate</button>}
+        </div>}
       </section>
       <fieldset className="bq-fs" disabled={!canEdit}>
         <details className="card bq-det" key={id} open={!boq.clientName}>

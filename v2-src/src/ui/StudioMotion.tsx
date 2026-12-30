@@ -29,9 +29,8 @@ export function LiveValue({value}: {value:string}) {
   return <span className="live-value"><span ref={tint} aria-hidden="true"/>{value}</span>;
 }
 
-export function MoreActions({children, onClose}: {children: ReactNode; onClose?: () => void}) {
+export function MoreActions({children}: {children: ReactNode}) {
   const box = useRef<HTMLDetailsElement>(null);
-  const closed = useRef(onClose); closed.current = onClose;
   useLayoutEffect(() => {
     const el = box.current!;
     const outside = (e: Event) => { if (el.open && !el.contains(e.target as Node)) el.open = false; };
@@ -42,7 +41,6 @@ export function MoreActions({children, onClose}: {children: ReactNode; onClose?:
     // (its last items, such as Delete estimate, could not be tapped). Open it upwards then, or scroll it into view.
     const fit = () => {
       delete el.dataset.up;
-      if (!el.open) closed.current?.();
       const menu = el.querySelector<HTMLElement>(':scope>div'); if (!el.open || !menu) return;
       const page = el.closest<HTMLElement>('.page') || document.scrollingElement as HTMLElement;
       const area = page.getBoundingClientRect(); const bottom = Math.min(innerHeight, area.bottom) - 8, top = Math.max(0, area.top) + 8;
@@ -64,7 +62,7 @@ export function MoreActions({children, onClose}: {children: ReactNode; onClose?:
   },[]);
   return <details className="bq-menu" ref={box}>
     <summary className="btn sm"><Icon name="more" size={16}/>More</summary>
-    <div onClick={e => {if ((e.target as Element).closest('button,a') && !(e.target as Element).closest('[data-keep-open]') && box.current) box.current.open = false;}}>{children}</div>
+    <div onClick={e => {if ((e.target as Element).closest('button,a') && box.current) box.current.open = false;}}>{children}</div>
   </details>;
 }
 

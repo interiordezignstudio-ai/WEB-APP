@@ -15,15 +15,13 @@
 .bq-menu>summary::-webkit-details-marker,.scope-panel summary::-webkit-details-marker {display:none}
 .bq-menu>div {position:absolute;top:calc(100% + 8px);right:0;padding:8px;border-radius:12px;border:1px solid var(--line);background:var(--surf);box-shadow:0 14px 48px #271c1224;width:min(262px,76vw);max-height:50dvh;overflow:auto;display:grid;animation:enter .22s var(--ease)}
 .bq-menu[data-up]>div {top:auto;bottom:calc(100% + 8px)}
-/* iPhone Safari drew the open menu on top but sent taps to the buttons under it (Save version under Delete estimate).
-   A layer of its own, above its neighbours, makes taps land on the menu. */
-.bq-menu[open],.bq-menu>div {z-index:30}
 .bq-menu .btn {justify-content:flex-start;border:0;background:transparent;border-radius:6px}
 .bq-menu .btn:hover {background:var(--chip)}
 .bq-menu .btn.danger:not(.danger+.danger) {margin-top:8px;border-top:1px solid var(--line)}
-.bq-ask {display:grid;gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
-.bq-ask p {margin:0 0 4px;padding:0 10px;font-size:13px;line-height:1.4}
-.bq-menu .bq-ask .btn.danger {margin-top:0;border-top:0}
+.bq-del {display:flex;justify-content:flex-end}
+.bq-ask {display:grid;gap:10px;width:100%;padding:12px;border-radius:12px;background:var(--chip)}
+.bq-ask p {margin:0;font-size:13.5px;line-height:1.45}
+.bq-ask .bq-acts {justify-content:flex-end}
 .bq-meta {gap:14px 16px}
 .bq-det summary b {font-size:16px;font-weight:600;margin-right:6px;overflow-wrap:anywhere}
 .bq-det summary>span:last-child {color:var(--acc);font-weight:500}
