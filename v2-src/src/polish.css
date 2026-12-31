@@ -21,9 +21,11 @@ button.kpi.on{box-shadow:inset 0 0 0 1.5px var(--acc);background:var(--soft)}
 .att-wf>input:first-child{grid-column:1/-1}
 @media (max-width:640px){.att-wf{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.att-wf>.btn{grid-column:1/-1}}
 
-/* Lists cut off at the edge show that there is more: side menu (bottom) and client tabs (right) */
-.os .side .nav{-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent);padding-bottom:24px}
-.hub-tabs{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);padding-right:32px}
+/* Side menu: a fade above "Collapse menu" shows there is more to scroll. It is drawn on the footer,
+   not as a mask on the scrolling list: Safari on iPad skipped drawing menu names under a mask. */
+.os .side .rtools{position:relative}
+.os .side .rtools:before{content:'';position:absolute;left:0;right:0;bottom:100%;height:28px;pointer-events:none;background:linear-gradient(transparent,var(--rail,var(--frame)))}
+.os .side .nav{padding-bottom:24px}
 
 /* A screen settles in: its sections rise and grow into place, one after another.
    Phones get it too, on top of their sideways page slide. */
