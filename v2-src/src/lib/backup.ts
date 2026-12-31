@@ -106,15 +106,21 @@ export function restoreDefaultBanner() { if (putBanner('', false)) toast('Studio
 // ---- full backup (same file as the studio app's "Download full backup") ----
 export function lastBackup(): string { try { return localStorage.getItem(LAST_BACKUP_KEY) || ''; } catch { return ''; } }
 
-export function downloadFullBackup(label = 'full-backup'): boolean {
-  const E = engine(); if (!E) return false;
+/** The full backup file (as text), or '' when nothing is saved on this device yet. Also used for the weekly Drive copy. */
+export function fullBackupJson(now = new Date()): string {
+  const E = engine(); if (!E) return '';
   const keys = Object.assign(E.backupKeys(), store.storedKeys()); // the large keys are in IndexedDB, not localStorage
-  if (!keys[E.STORAGE_KEY]) { toast('Nothing saved on this device yet'); return false; }
+  if (!keys[E.STORAGE_KEY]) return '';
+  return JSON.stringify({ format: E.FULL_BACKUP_FORMAT, version: 1, app: 'Interior Dezign Studio OS', createdAt: now.toISOString(), summary: E.backupSummary(keys[E.STORAGE_KEY]), keys });
+}
+
+export function downloadFullBackup(label = 'full-backup'): boolean {
   const now = new Date();
-  const file = { format: E.FULL_BACKUP_FORMAT, version: 1, app: 'Interior Dezign Studio OS', createdAt: now.toISOString(), summary: E.backupSummary(keys[E.STORAGE_KEY]), keys };
+  const json = fullBackupJson(now);
+  if (!json) { if (engine()) toast('Nothing saved on this device yet'); return false; }
   const p = (n: number) => String(n).padStart(2, '0');
   const stamp = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}_${p(now.getHours())}${p(now.getMinutes())}`;
-  const url = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: 'application/json' }));
+  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
   const a = document.createElement('a'); a.href = url; a.download = `IDS_${label}_${stamp}.json`; a.rel = 'noopener';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);

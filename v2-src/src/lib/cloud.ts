@@ -353,6 +353,7 @@ export async function cloudSync(interactive = false): Promise<boolean> {
     patchCfg({ connected: true, remoteVersion: newVersion });
     setStatus('synced'); ok = true;
     if (!relay) rememberAccount();
+    if (!call) void weeklyBackup(); // signed in to Google on this device (not through the helper)
   } catch (err: any) {
     if (err instanceof Changed) { queued = true; setStatus('pending'); }
     else if (err.code === 'conflict') { queued = true; setStatus('pending'); }
@@ -369,6 +370,57 @@ export async function cloudSync(interactive = false): Promise<boolean> {
     if (queued) { queued = false; setTimeout(() => cloudSync(), 300); }
   }
   return ok;
+}
+
+// ---- weekly backup copy in Google Drive ----
+// Once a week, a device signed in as an admin saves a dated full backup (the same file as "Download full backup")
+// into a Backups folder inside the studio folder, and keeps the last 8. It is separate from the synced data file,
+// so a mistake that syncs (a wrong delete, a bad import) never changes it.
+export const BACKUP_FOLDER_NAME = 'Backups';
+const BACKUP_PREFIX = 'IDS_weekly-backup_';
+const LAST_DRIVE_BACKUP_KEY = 'ids_last_drive_backup';
+const WEEK_MS = 7 * 86400000, KEEP_BACKUPS = 8;
+let backingUp = false;
+/** When the newest weekly backup in Drive was made, as this device last saw it (0 if never). */
+export function lastDriveBackup(): number { try { return Number(localStorage.getItem(LAST_DRIVE_BACKUP_KEY)) || 0; } catch { return 0; } }
+export function adminHere(): boolean {
+  let ss: any = null;
+  try { ss = JSON.parse(sessionStorage.getItem('ids_session') || localStorage.getItem('ids_session') || 'null'); } catch { /* ignore */ }
+  if (!ss || !ss.email) return false;
+  let data: any = null; try { data = JSON.parse(store.getItem(E().STORAGE_KEY) || 'null'); } catch { /* ignore */ }
+  const me = ((data && data.staff) || []).find((s: any) => s.email === ss.email);
+  return Boolean(me && me.role === 'Principal / Admin');
+}
+async function backupFolder(): Promise<string> {
+  const parent = await ensureFolder(); const c = cloudCfg();
+  if (c.backupFolderId) { try { const f = await gApi(`${DRIVE}/files/${c.backupFolderId}?fields=id,trashed`); if (!f.trashed) return f.id; } catch (e: any) { if (e.code !== 404) throw e; } }
+  const q = encodeURIComponent(`mimeType='application/vnd.google-apps.folder' and name='${BACKUP_FOLDER_NAME}' and '${parent}' in parents and trashed=false`);
+  const found = await gApi(`${DRIVE}/files?q=${q}&fields=files(id)&spaces=drive`);
+  if (found.files && found.files.length) { patchCfg({ backupFolderId: found.files[0].id }); return found.files[0].id; }
+  const made = await gApi(`${DRIVE}/files?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: BACKUP_FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder', parents: [parent] }) });
+  patchCfg({ backupFolderId: made.id }); return made.id;
+}
+async function weeklyBackup() {
+  if (backingUp || Date.now() - lastDriveBackup() < WEEK_MS || !adminHere()) return;
+  backingUp = true;
+  try {
+    const folder = await backupFolder();
+    const q = encodeURIComponent(`'${folder}' in parents and name contains '${BACKUP_PREFIX}' and trashed=false`);
+    const list: any[] = ((await gApi(`${DRIVE}/files?q=${q}&fields=files(id,createdTime)&orderBy=createdTime desc&pageSize=100&spaces=drive`)).files) || [];
+    const newest = list.length ? Date.parse(list[0].createdTime) || 0 : 0;
+    if (Date.now() - newest < WEEK_MS) { localStorage.setItem(LAST_DRIVE_BACKUP_KEY, String(newest)); return; } // another admin device made this week's
+    const { fullBackupJson } = await import('./backup');
+    const now = new Date(); const json = fullBackupJson(now); if (!json) return;
+    const p = (n: number) => String(n).padStart(2, '0');
+    const fd = new FormData();
+    fd.append('metadata', new Blob([JSON.stringify({ name: `${BACKUP_PREFIX}${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}.json`, parents: [folder], mimeType: 'application/json' })], { type: 'application/json' }));
+    fd.append('file', new Blob([json], { type: 'application/json' }));
+    await gApi(`${DRIVE_UP}/files?uploadType=multipart&fields=id`, { method: 'POST', body: fd });
+    localStorage.setItem(LAST_DRIVE_BACKUP_KEY, String(now.getTime()));
+    // keep the newest 8 (the one just made and 7 before it); older ones go to Drive's bin, which keeps them 30 days
+    for (const f of list.slice(KEEP_BACKUPS - 1)) await gApi(`${DRIVE}/files/${f.id}?fields=id`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) });
+  } catch { /* tried again after the next sync */ }
+  finally { backingUp = false; }
 }
 
 async function rememberAccount() {

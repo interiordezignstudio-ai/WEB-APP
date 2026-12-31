@@ -4,7 +4,7 @@ import { Field } from './QuickBoq';
 import { toast } from './lib/save';
 import { tierCfg } from './lib/portfolio';
 import { tierPct } from './lib/catalog';
-import { DRIVE_DATA_NAME, DRIVE_FOLDER_NAME, cloudCfg, connectDrive, disconnectDrive, askRelayCode, httpOk, patchCfg, relayOn, savedClientId, signedIn, syncNow, useCloud } from './lib/cloud';
+import { BACKUP_FOLDER_NAME, adminHere, lastDriveBackup, DRIVE_DATA_NAME, DRIVE_FOLDER_NAME, cloudCfg, connectDrive, disconnectDrive, askRelayCode, httpOk, patchCfg, relayOn, savedClientId, signedIn, syncNow, useCloud } from './lib/cloud';
 import { IosRemSettings } from './Phone';
 import { RelaySettings } from './Relay';
 import { setCalendarAuto } from './lib/phone';
@@ -145,6 +145,7 @@ function DriveCard() {
           </> : <button type="button" className="btn pri sm" onClick={connectDrive} disabled={!httpOk() || c.status === 'syncing'}>{cfg.connected ? 'Reconnect Google Drive' : 'Connect Google Drive'}</button>}
         </div>
       </div>
+      {connected && !relay && adminHere() && <p className="mut sm">Weekly backup: every week an admin’s device also saves a dated copy of all studio data to {DRIVE_FOLDER_NAME} / {BACKUP_FOLDER_NAME}, and keeps the last 8. {lastDriveBackup() ? <>Latest: {new Date(lastDriveBackup()).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}.</> : 'The first one is made at this device’s next sync.'}</p>}
       {connected && !relay && <label className="alert-opt"><input type="checkbox" checked={cal} onChange={async e => { const want = e.target.checked; setCal(want); const m = await setCalendarAuto(want); if (m) toast(m); setCal(cloudCfg().calendar === true); }} />
         <span><b>Add meetings to Google Calendar automatically</b><small>Site visits, office and online meetings go straight into the studio calendar (online ones get a Google Meet link). Google asks once for permission.</small></span></label>}
       {!relay && <details className="cloud-adv" open={!savedClientId()}>
