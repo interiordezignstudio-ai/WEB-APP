@@ -1,14 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import './styles.css';
-import './studio.css';
-import './estimate.css';
-import './refinement.css';
-import './atelier.css';
-import 'dynaura/styles-no-font.css';
-import './notices.css';
-import './phone.css';
-import './polish.css';
+import 'dynaura/styles-no-font.css'; // the notification island's own styles (only .dynaura-* elements)
+import './app.css';
 import './lib/confirmFallback';
 import App from './App';
 import { seedNewDevice } from './lib/firstrun';

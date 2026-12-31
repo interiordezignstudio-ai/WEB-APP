@@ -11,7 +11,6 @@ import {categories,fmt,googleDraft,istToday,mail,nextMonth,niceDay,plus,prettyTi
 import {type CalendarSession} from './lib/calendarSync';
 import Dialog from './ui/Dialog';
 import CalendarGoogle from './CalendarGoogle';
-import './calendar.css';
 
 const kinds=Object.keys(categories) as Category[];
 const modes=['Month','Week','Agenda'] as const;

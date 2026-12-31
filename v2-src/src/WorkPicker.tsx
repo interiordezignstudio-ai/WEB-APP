@@ -1,6 +1,5 @@
 import {useState} from 'react';
 import {CIVIL_WORK,includesWork,toggleWork} from './lib/renovation';
-import './workPicker.css';
 
 type Props = {
   options:string[];

@@ -3,7 +3,6 @@ import {Icon} from './icons';
 import {convertPlan, readPlanLabel, type LengthDraft} from './lib/boqLength';
 import Dialog from './ui/Dialog';
 import {LiveValue} from './ui/StudioMotion';
-import './boqConvert.css';
 
 type Props = {draft:MutableRefObject<LengthDraft>; close:()=>void; standalone?:boolean};
 const units = {mm:'Millimetres', m:'Metres'};

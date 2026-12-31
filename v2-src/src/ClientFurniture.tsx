@@ -11,7 +11,6 @@ import {
   blankFurniture,blankLaminate,copyFurniture,filled,finishFor,furnitureFor,furnitureSources,furnitureSpec,
   groupFurniture,labelFor,partCount,sampleUrl,writeFurniture,type FurnitureItem,type FurnitureSource,type Laminate
 } from './lib/furniture';
-import './furniture.css';
 
 const rooms=['Living room','Kitchen','Dining','Master bedroom','Bedroom','Guest bedroom','Kids bedroom','Study','Foyer','Pooja room','Bathroom','Balcony','Office'];
 const surfaces=['Outer / shutters','Inner / carcass','Accent panel','Drawer fronts','Open shelves','Tabletop','Back panel','Edge band'];

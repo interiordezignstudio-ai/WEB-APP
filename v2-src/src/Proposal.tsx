@@ -11,7 +11,6 @@ import {snapshot,draftOf,studioNumber,phone,type Draft} from './lib/proposal';
 import {quote,publicView,type Snapshot} from './lib/proposalCore';
 import {preparePlan,imagePage,saveDrawings,drawings} from './lib/proposalPlan';
 import {proposalConfig,setupFolder,authorise,scriptURL,validAlias,findPublished,publish,revoke,type Published} from './lib/proposalDrive';
-import './proposal.css';
 
 const msg=(e:any)=>e?.message||'Please try again.';
 const date=(n:number)=>new Date(n).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric'});
