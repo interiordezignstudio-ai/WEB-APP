@@ -138,7 +138,7 @@ function RolesEditor({ state, close }: { state: any; close: () => void }) {
     <Dialog title="Edit roles" onClose={close} wide>
       <div className="seg sub role-tabs" role="tablist" aria-label="Roles">
         {names.map(n => <button type="button" role="tab" key={n} aria-selected={n === cur} className={n === cur ? 'on' : ''} onClick={() => pick(n)}>{n}</button>)}
-        <button type="button" role="tab" aria-selected={isNew} className={isNew ? 'on' : ''} onClick={() => pick(null)}>+ New role</button>
+        <button type="button" role="tab" aria-selected={isNew} className={isNew ? 'on' : ''} onClick={() => pick(null)}><Icon name="plus" size={16}/>New role</button>
       </div>
       <label className="fl wide"><small>Role name</small><input className="inp full" value={f.name} readOnly={admin} placeholder="e.g. Junior Designer" autoFocus={isNew} onChange={e => setF({ ...f, name: e.target.value })} /></label>
       <p className="mut sm">{isNew ? 'A new role. Tick what people with this role can see and do.' : `${users} person${users === 1 ? '' : 's'} use${users === 1 ? 's' : ''} this role. Changes apply to all of them (people with custom access are not affected).`}</p>

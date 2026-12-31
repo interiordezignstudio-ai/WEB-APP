@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Dialog from './ui/Dialog';
 import { uid } from './lib/save';
 import { saveTrades, starterTrades, tradeRows } from './lib/paymain';
+import { Icon } from './icons';
 
 export function EditTradesLink({ state }: { state: any }) {
   const [open, setOpen] = useState(false);
@@ -32,7 +33,7 @@ function TradesEditor({ state, close }: { state: any; close: () => void }) {
         ); }) : <p className="mut">No trades. Add one below.</p>}
       </div>
       <div className="h-acts trade-more">
-        <button type="button" className="btn sm" onClick={add}>+ Add trade</button>
+        <button type="button" className="btn sm" onClick={add}><Icon name="plus" size={16}/>Add trade</button>
         <button type="button" className="btn sm" onClick={() => { if (window.confirm('Restore the starter trade list?\n\nYour own trades in the list are replaced. Vendors keep their trade.')) setRows(starterTrades().map(t => ({ ...t, orig: (rows.find(x => x.id === t.id) || { orig: '' }).orig || '' }))); }}>Restore starter list</button>
       </div>
       <div className="dlg-acts"><button type="button" className="btn" onClick={close}>Cancel</button><button type="button" className="btn pri" onClick={() => { saveTrades(rows); close(); }}>Save list</button></div>

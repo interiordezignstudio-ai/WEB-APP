@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
+import { Icon } from './icons';
 import { PartnerSheetCard } from './PartnerSheet';
 import Dialog from './ui/Dialog';
 import { BillForm } from './Bills';
@@ -92,7 +93,7 @@ export default function ClientPayments({ c, state, staff, perms }: { c: any; sta
                   {m.payments.length ? m.payments.map((p: any) => <Row key={p.id} m={p} />) : <p className="none">No payment recorded for this milestone yet.</p>}
                   {edit && <div className="acts">
                     {m.status !== 'paid' && m.expected > 0 && <button type="button" className="btn sm pri" onClick={() => markMilestonePaid(state, c, fin, i, staff)}>Mark fully paid · {formatINR(m.balance)}</button>}
-                    {m.status !== 'paid' && <button type="button" className="btn sm" onClick={() => setForm({ id: null, d: newDraft(state, 'in', c, i) })}>+ Part payment</button>}
+                    {m.status !== 'paid' && <button type="button" className="btn sm" onClick={() => setForm({ id: null, d: newDraft(state, 'in', c, i) })}><Icon name="plus" size={16}/>Part payment</button>}
                     {m.payments.length > 0 && <button type="button" className="btn sm" onClick={() => markMilestoneDue(state, c, fin, i)}>Mark as due</button>}
                     {bill ? <button type="button" className="btn sm" onClick={() => setDoc(invoiceSpec(state, bill))}>Bill {bill.invoiceNo} · {bill.status}</button> : <button type="button" className="btn sm" onClick={() => setBillFor(i)}>Create GST bill</button>}
                   </div>}
@@ -104,7 +105,7 @@ export default function ClientPayments({ c, state, staff, perms }: { c: any; sta
       </section>
 
       <section className="card mt"><h3>Money in & out
-        {edit && <span className="h-acts">{(allIns.length + allOuts.length) > 0 && <button type="button" className="btn sm" title="PDF of the payments shown with the filters below" onClick={() => { const sp = clientStatement(state, c, hf, edit); if (sp) setDoc(sp); else toast('Nothing to put in the PDF with these filters'); }}>PDF (as filtered)</button>}<button type="button" className="btn sm pri" onClick={() => setForm({ id: null, d: newDraft(state, 'in', c) })}>+ Received</button><button type="button" className="btn sm" onClick={() => setForm({ id: null, d: newDraft(state, 'out', c) })}>+ Paid out</button></span>}
+        {edit && <span className="h-acts">{(allIns.length + allOuts.length) > 0 && <button type="button" className="btn sm" title="PDF of the payments shown with the filters below" onClick={() => { const sp = clientStatement(state, c, hf, edit); if (sp) setDoc(sp); else toast('Nothing to put in the PDF with these filters'); }}>PDF (as filtered)</button>}<button type="button" className="btn sm pri" onClick={() => setForm({ id: null, d: newDraft(state, 'in', c) })}><Icon name="plus" size={16}/>Received</button><button type="button" className="btn sm" onClick={() => setForm({ id: null, d: newDraft(state, 'out', c) })}><Icon name="plus" size={16}/>Paid out</button></span>}
       </h3>
         {edit && (allIns.length + allOuts.length) > 1 && <>
           <div className="filters pf hub-pf">

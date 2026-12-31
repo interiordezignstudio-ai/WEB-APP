@@ -2,6 +2,7 @@
 import { formatINR } from './lib/home';
 import { setFinalStatus, versionSummary } from './lib/clients';
 import { ONGOING_LABEL, createClientEstimate, createFinal, createOngoing, deleteOngoing, ongoingOf, openFinal, openOngoing, openOption, setOngoingStatus } from './lib/estflow';
+import { Icon } from './icons';
 const FINAL_ST: [string, string][] = [['Draft', 'Draft'], ['Shared', 'Shared with client'], ['Approved', 'Approved by client']];
 
 export default function ClientEstimate({ c, state, perms }: { c: any; state: any; perms: any }) {
@@ -95,8 +96,8 @@ function OngoingCard({ c, state, perms, canBoq }: { c: any; state: any; perms: a
     <section className="card og-card" id="ongoing-card">
       <h3><span>Ongoing estimates <span className="pmut0">· keep adding items as the site goes on</span></span>
         {can && <span className="h-acts">
-          <button type="button" className="btn sm pri" onClick={() => createOngoing(c.id, 'extra')}>+ Extra work</button>
-          <button type="button" className="btn sm" onClick={() => createOngoing(c.id, 'running')}>+ Running estimate</button>
+          <button type="button" className="btn sm pri" onClick={() => createOngoing(c.id, 'extra')}><Icon name="plus" size={16}/>Extra work</button>
+          <button type="button" className="btn sm" onClick={() => createOngoing(c.id, 'running')}><Icon name="plus" size={16}/>Running estimate</button>
         </span>}
       </h3>
       <p className="pmut0"><b>Extra work</b> is added on top of the approved estimate. A <b>running estimate</b> is for a client without a fixed quote — it grows as you add items. Both open in the BOQ builder (rooms, catalog items, rates, PDF). Once the client approves one, its total is added to the contract value in Payments.</p>

@@ -6,6 +6,7 @@ import { toast } from './lib/save';
 import { WA_FIELDS, type WaCtx, defaultWaTemplates, hasBlanks, saveWaTemplates, tplFor, waAudience, waFill, waLink, waLogSent, waPerson, waTemplatesOf } from './lib/wa';
 import { phoneDigits } from './lib/leads';
 import { whatsappLink } from './lib/clients';
+import { Icon } from './icons';
 
 export async function copyText(text: string) {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* fall back */ }
@@ -87,7 +88,7 @@ function WaManage({ drafts, setDrafts, close, back, saved }: { drafts: any[]; se
         ))}
         {!drafts.length && <p className="pmut0">No saved messages. Add one below.</p>}
       </div>
-      <button type="button" className="btn" onClick={add}>+ Add a message</button>
+      <button type="button" className="btn" onClick={add}><Icon name="plus" size={16}/>Add a message</button>
       <div className="dlg-acts">
         <button type="button" className="btn" onClick={reset}>Restore starter messages</button>
         <span className="sp" />

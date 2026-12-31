@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Dialog from './ui/Dialog';
 import { formatINR } from './lib/home';
 import { deleteRevision, KEYS, lineAmt, restoreRevision, roomAmt, summary } from './lib/boq';
+import { Icon } from './icons';
 
 export default function EstVersions({ id, boq, canEdit, onNew, close }: { id: string; boq: any; canEdit: boolean; onNew: () => void; close: () => void }) {
   const revs: any[] = Array.isArray(boq.revisions) ? boq.revisions : [];
@@ -32,8 +33,8 @@ export default function EstVersions({ id, boq, canEdit, onNew, close }: { id: st
     </Dialog>;
   }
   return <Dialog title="Estimate Revision History & Change Log" onClose={close} wide>
-    {canEdit && <div className="bq-acts"><button type="button" className="btn sm pri" onClick={onNew}>+ Save Current as New Revision</button></div>}
-    {!revs.length ? <p className="mut">No revision snapshots saved yet. Click <b>“+ Save Current as New Revision”</b> above to log client changes.</p>
+    {canEdit && <div className="bq-acts"><button type="button" className="btn sm pri" onClick={onNew}><Icon name="plus" size={16}/>Save as new revision</button></div>}
+    {!revs.length ? <p className="mut">No revision snapshots saved yet. Click <b>Save as new revision</b> above to log client changes.</p>
       : revs.map(r => <section className="card rv" key={r.id}>
         <div>
           <div className="bq-acts"><span className="tag warn">{r.label}</span><b>{r.note}</b></div>

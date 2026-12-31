@@ -3,6 +3,7 @@ import { toast } from './lib/save';
 import { relayOn, relayPost, relayUrl } from './lib/cloud';
 import { siteBase, ghRepo } from './lib/portfolio';
 import { copyText } from './WaSend';
+import { Icon } from './icons';
 
 // The admin side of staff phones (as the studio app's renderRelaySettings). Kept per device, as before.
 const RELAY_ADMIN_KEY = 'ids_relay_admin';
@@ -105,7 +106,7 @@ export function RelaySettings({ perms }: { perms: any }) {
           {ready && old === false && <p className="mut sm">Helper is up to date ✓</p>}
           {showScript && script && <textarea className="inp full relay-script" readOnly aria-label="Helper script" value={scriptText()} onFocus={e => e.currentTarget.select()} rows={8} />}
           {ready && <>
-            <div className="h-acts"><button type="button" className="btn pri sm" onClick={add}>+ Link a staff phone</button><button type="button" className="btn sm" onClick={() => { setDevices(null); refresh(); }}>Refresh list</button></div>
+            <div className="h-acts"><button type="button" className="btn pri sm" onClick={add}><Icon name="plus" size={16}/>Link a staff phone</button><button type="button" className="btn sm" onClick={() => { setDevices(null); refresh(); }}>Refresh list</button></div>
             {code && <div className="es-box"><b>Link code for {code.name}</b> — enter it on their phone (open the app → “Staff phone? Enter the link code”). Shown once.
               <div className="es-key relay-code">{code.code}</div>
               <div className="h-acts"><button type="button" className="btn sm" onClick={async () => { await copyText(code.code); toast('Copied'); }}>Copy code</button><button type="button" className="btn sm" onClick={wa}>Send on WhatsApp</button></div></div>}

@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
+import { Icon } from './icons';
 import Dialog from './ui/Dialog';
 import DocPreview from './DocPreview';
 import type { Spec } from './lib/docspec';
@@ -152,7 +153,7 @@ function DayForm({ state, staff, me, date, clients, close }: any) {
             <input className="inp" aria-label="Hours" type="number" min={0} step={0.25} value={w.hours} placeholder="Hrs" onChange={e => setW(w.id, 'hours', e.target.value)} />
             <button type="button" className="btn sm g" aria-label="Remove" onClick={() => setD({ ...d, work: d.work.filter(x => x.id !== w.id) })}>✕</button>
           </div>)) : <p className="none">No work added for this day.</p>}
-        <button type="button" className="btn sm" onClick={() => setD({ ...d, work: [...d.work, { id: uid('w'), text: '', clientId: '', hours: '' }] })}>+ Add work</button>
+        <button type="button" className="btn sm" onClick={() => setD({ ...d, work: [...d.work, { id: uid('w'), text: '', clientId: '', hours: '' }] })}><Icon name="plus" size={16}/>Add work</button>
         <div className="dlg-acts">
           {r && <button type="button" className="btn g danger" onClick={() => { clearDay(staff, date); close(); }}>Clear this day</button>}
           <span className="sp" /><button type="button" className="btn" onClick={close}>Cancel</button><button type="submit" className="btn pri">Save</button>

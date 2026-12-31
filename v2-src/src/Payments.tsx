@@ -52,9 +52,9 @@ export default function Payments({ state, staff, go }: { state: any; staff: any;
         <div><h1 className="ttl">Payments</h1><p className="pmut">Money received from clients and paid to vendors &amp; labour, across all projects.</p></div>
         {edit && <span className="h-acts">
           <button type="button" className="btn" title="Pick client → received or paid out" onClick={() => setQp(true)}><Icon name="quickboq" size={16}/>Quick payment</button>
-          <button type="button" className="btn pri" onClick={() => setForm({ id: null, d: newDraft(state, 'in', null) })}>+ Received</button>
-          <button type="button" className="btn" onClick={() => setForm({ id: null, d: newDraft(state, 'out', null) })}>+ Paid out</button>
-          <button type="button" className="btn" onClick={() => setVform({ id: null, d: vendorDraft(null) })}>+ Vendor / labour</button>
+          <button type="button" className="btn pri" onClick={() => setForm({ id: null, d: newDraft(state, 'in', null) })}><Icon name="plus" size={16}/>Received</button>
+          <button type="button" className="btn" onClick={() => setForm({ id: null, d: newDraft(state, 'out', null) })}><Icon name="plus" size={16}/>Paid out</button>
+          <button type="button" className="btn" onClick={() => setVform({ id: null, d: vendorDraft(null) })}><Icon name="plus" size={16}/>Vendor / labour</button>
         </span>}
       </div>
 
@@ -210,7 +210,7 @@ function Vendors({ state, staff, edit, vendors, setForm, setVform, toLedger, rng
               <small className="vm">{v.phone ? <><a href={'tel:' + String(v.phone).replace(/[^\d+]/g, '')}>{v.phone}</a> · </> : null}{pays.length ? `last paid ${fmtDay(pays[0].date)}` : 'no payments yet'}{projects.length ? ' · ' + projects.slice(0, 3).join(', ') : ''}</small>
               <div className="acts">
                 {v.phone && <><a className="btn sm" href={'tel:' + String(v.phone).replace(/[^\d+]/g, '')}>Call</a><button type="button" className="btn sm" onClick={() => setWaV(v.id)}>WhatsApp</button></>}
-                {edit && <button type="button" className="btn sm pri" onClick={() => setForm({ id: null, d: { ...newDraft(state, 'out', null), vendorId: v.id, category: v.type === 'Vendor / supplier' ? 'Material' : v.type === 'Contractor' ? 'Contractor' : 'Labour' } })}>+ Pay</button>}
+                {edit && <button type="button" className="btn sm pri" onClick={() => setForm({ id: null, d: { ...newDraft(state, 'out', null), vendorId: v.id, category: v.type === 'Vendor / supplier' ? 'Material' : v.type === 'Contractor' ? 'Contractor' : 'Labour' } })}><Icon name="plus" size={16}/>Pay</button>}
                 {pays.length > 0 && <><button type="button" className="btn sm" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? open.filter(x => x !== v.id) : [...open, v.id])}>{isOpen ? 'Hide' : 'Payments'} ({pays.length})</button>
                   <button type="button" className="btn sm" onClick={() => toLedger(v.id)}>Show in ledger</button>
                   <button type="button" className="btn sm" onClick={() => { const sp = vendorStatement(state, v, rng); if (sp) setDoc(sp); else toast(`No payments to ${v.name} in ${rng.label.toLowerCase()} — choose “All time” above`); }}>Statement PDF</button></>}

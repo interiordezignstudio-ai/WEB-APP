@@ -42,18 +42,16 @@ export default function Home({ state, staff, go, allowed, openTools }: { openToo
   return (
     <div className={'wrap studio-home'+(m.admin?' studio-admin':'')}>
       <section className="welcome"><StudioScene/><div className="welcome-copy">
-        <div className="eyebrow"><Icon name="social" size={15}/>{new Date().toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long', year:'numeric'})}</div>
-        <h1 className="ttl">{m.greet}, {m.firstName}</h1>
+        <h1 className="ttl">{new Date().toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long'})}</h1>
       <p className="pmut">{m.summary.split('. ').slice(1).join('. ') || m.summary}</p>
         <div className="welcome-actions">
-          <button className="btn" type="button" onClick={()=>go('calendar')}><Icon name="calendar" size={16}/>Calendar</button>
           {allowed('boq') && <button className="btn pri" type="button" onClick={() => go('boq')}><Icon name="boq" size={16}/>Open BOQ</button>}
           {allowed('leads') && <button className={'btn' + (allowed('boq') ? '' : ' pri')} type="button" onClick={() => go('leads')}><Icon name="leads" size={16}/>View leads</button>}
         </div></div>
       </section>
       <div className="trial-intro">
         <div><b>Studio tools</b><small>Every screen in one place</small></div>
-        <button className="btn pri" type="button" onClick={openTools} aria-haspopup="dialog">All tools</button>
+        <button className="btn" type="button" onClick={openTools} aria-haspopup="dialog">All tools</button>
       </div>
       <nav className="phone-shortcuts" aria-label="Studio shortcuts">
         {([['boq','BOQ builder'],['tasks','Tasks'],['payments','Payments'],['clients','Clients'],['leads','Leads'],['catalog','Catalogue'],['portfolio','Our work']] as const)

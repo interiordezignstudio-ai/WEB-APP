@@ -64,7 +64,7 @@ export function Morning({ state, staff, go, close }: { state: any; staff: any; g
   const openLead = (id: string) => { close(); requestLead(id); go('leads'); };
   const copy = async () => { const txt = morningText(state, morningData(state, staff)); try { await navigator.clipboard.writeText(txt); toast('Summary copied'); } catch { window.prompt('Copy', txt); } };
   return (
-    <Dialog title={`${morningGreeting()}, ${String(staff.name || '').split(' ')[0] || 'there'}`} onClose={close}>
+    <Dialog title="Daily summary" onClose={close}>
       <p className="mut">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
       <div className="mm-stats">
         <div className="mm-stat"><b>{d.todays.length}</b><small>tasks today</small></div>

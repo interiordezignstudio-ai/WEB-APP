@@ -6,6 +6,7 @@ import Dialog from './ui/Dialog';
 import { uid } from './lib/save';
 import { fmtDay } from './lib/site';
 import { SR_ROOMS, sendSiteReq, srCount, srData, srHasAny, srSave, srSuggest } from './lib/sitereq';
+import { Icon } from './icons';
 
 export function SiteReqSection({ state, l, staff, name, edit }: { state: any; l: any; staff: any; name: (e: string) => string; edit: () => void }) {
   const s = l.siteReq || {}; const has = srHasAny(l);
@@ -57,7 +58,7 @@ export function SiteReqEditor({ l, staff, close }: { l: any; staff: any; close: 
     <Dialog title={`Site requirements · ${l.name}`} onClose={done} wide>
       <label className="fl sr-date"><small>Site meeting date</small><input type="date" className="inp" value={s.date || ''} onChange={e => change({ ...s, date: e.target.value })} /></label>
       <div className="fl"><small>Add a room</small>
-        <div className="chips">{SR_ROOMS.map(([n]) => <button type="button" key={n} className="chip" onClick={() => addRoom(n)}>+ {n}</button>)}<button type="button" className="chip dash" onClick={() => addRoom('')}>+ Other room</button></div></div>
+        <div className="chips">{SR_ROOMS.map(([n]) => <button type="button" key={n} className="chip" onClick={() => addRoom(n)}>+ {n}</button>)}<button type="button" className="chip dash" onClick={() => addRoom('')}><Icon name="plus" size={16}/>Other room</button></div></div>
       {!s.rooms.length && <p className="sr-empty">Tap a room above, then tap the things the client wants in it — like <b>TV unit</b> in the living room or <b>Bed</b> and <b>Wardrobe</b> in a bedroom.</p>}
       {s.rooms.map((r: any) => {
         const picked = (r.items || []).map((i: any) => String(i.name || '').trim());
@@ -79,7 +80,7 @@ export function SiteReqEditor({ l, staff, close }: { l: any; staff: any; close: 
                 <button type="button" className="btn icon sm" aria-label={`Delete ${it.name || 'item'}`} onClick={() => room(r.id, x => { x.items = x.items.filter((y: any) => y.id !== it.id); return x; }, true)}>✕</button>
               </div>
             ))}</div>}
-            <button type="button" className="btn sm" onClick={() => addItem(r)}>+ Other item</button>
+            <button type="button" className="btn sm" onClick={() => addItem(r)}><Icon name="plus" size={16}/>Other item</button>
           </section>
         );
       })}

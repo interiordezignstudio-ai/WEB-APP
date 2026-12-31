@@ -9,6 +9,7 @@ import {
 } from './lib/site';
 import DocPreview from './DocPreview';
 import type { Spec } from './lib/docspec';
+import { Icon } from './icons';
 
 const tel = (p: any) => 'tel:' + String(p || '').replace(/[^\d+]/g, '');
 
@@ -42,7 +43,7 @@ function Timeline({ c, state, staff, r }: { c: any; state: any; staff: any; r: a
       {r.editSite && <div className="irow end">
         <label className="fl"><small>Work starts on</small><input className="inp" type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
         <button type="button" className="btn pri" onClick={() => makeStandardTimeline(c.id, start)}>Create standard timeline (13 phases, ~60 days)</button>
-        <button type="button" className="btn" onClick={() => setEd({ id: null, orig: '', d: newPhase(c) })}>+ Add phase myself</button>
+        <button type="button" className="btn" onClick={() => setEd({ id: null, orig: '', d: newPhase(c) })}><Icon name="plus" size={16}/>Add phase myself</button>
       </div>}
       {dialog}
     </section>
@@ -57,7 +58,7 @@ function Timeline({ c, state, staff, r }: { c: any; state: any; staff: any; r: a
   const ticks: string[] = []; for (let k = 0; k < days; k += 7) ticks.push(addDays(rng.from, k));
   return (
     <section className="card"><h3>Project timeline
-      <span className="h-acts"><label className="chk-row sm"><input type="checkbox" checked={Boolean(state.tlPdfVendors)} onChange={e => setTlPdfVendors(e.target.checked)} /> Vendor names in PDF</label><button type="button" className="btn sm" onClick={() => setDoc(timelineSpec(state, c))}>Timeline PDF</button>{r.editSite && <button type="button" className="btn sm pri" onClick={() => setEd({ id: null, orig: '', d: newPhase(c) })}>+ Phase</button>}</span>
+      <span className="h-acts"><label className="chk-row sm"><input type="checkbox" checked={Boolean(state.tlPdfVendors)} onChange={e => setTlPdfVendors(e.target.checked)} /> Vendor names in PDF</label><button type="button" className="btn sm" onClick={() => setDoc(timelineSpec(state, c))}>Timeline PDF</button>{r.editSite && <button type="button" className="btn sm pri" onClick={() => setEd({ id: null, orig: '', d: newPhase(c) })}><Icon name="plus" size={16}/>Phase</button>}</span>
     </h3>
       <div className="kpis">
         <div className="card kpi k1"><small>Start</small><b className="sm">{fmtDay(rng.from)}</b></div>
@@ -130,7 +131,7 @@ function SiteVendors({ c, state, staff, r, deps }: { c: any; state: any; staff: 
   const groups: [string, string][] = [['now', 'On site now'], ['soon', 'Coming in the next 14 days'], ['later', 'Later'], ['done', 'Finished']];
   const unassigned = (c.timeline || []).filter((p: any) => !(p.vendorIds || []).length && p.status !== 'Done');
   return (
-    <section className="card"><h3>Vendors on site {r.editSite && <button type="button" className="btn sm pri" onClick={() => setEd({ id: null, d: { vendorId: '__new', nvName: '', nvPhone: '', trade: '', phaseId: '', work: '', from: getDateOffset(0), to: '' } })}>+ Add vendor</button>}</h3>
+    <section className="card"><h3>Vendors on site {r.editSite && <button type="button" className="btn sm pri" onClick={() => setEd({ id: null, d: { vendorId: '__new', nvName: '', nvPhone: '', trade: '', phaseId: '', work: '', from: getDateOffset(0), to: '' } })}><Icon name="plus" size={16}/>Add vendor</button>}</h3>
       {!deps.length && <p className="none">No vendors yet. Press “+ Add vendor” to add a carpenter, electrician, shop etc. working on this site. You can link them to a timeline phase or just list them.</p>}
       {groups.map(([k, label]) => { const l = deps.filter(x => x.when === k); return l.length ? (
         <div key={k}><h4 className="sub-h">{label}</h4>
@@ -228,7 +229,7 @@ function Checklist({ c, state, staff, r }: { c: any; state: any; staff: any; r: 
         </details>
       ); })}
       {r.editSite && <form className="irow mt" onSubmit={e => { e.preventDefault(); if (addStage(c.id, stage)) setStage(''); }}>
-        <input className="inp full" aria-label="New stage" placeholder="New stage, e.g. Wallpaper" value={stage} onChange={e => setStage(e.target.value)} /><button type="submit" className="btn sm">+ Add stage</button>
+        <input className="inp full" aria-label="New stage" placeholder="New stage, e.g. Wallpaper" value={stage} onChange={e => setStage(e.target.value)} /><button type="submit" className="btn sm"><Icon name="plus" size={16}/>Add stage</button>
       </form>}
       {doc && <DocPreview state={state} spec={doc} close={() => setDoc(null)} />}
     </section>

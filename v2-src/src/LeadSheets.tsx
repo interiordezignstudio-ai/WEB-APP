@@ -10,6 +10,7 @@ import { type MetaInfo, type Pending, META_SHEET_TITLE, connectSheetLink, create
 import { notifyNewLeads } from './lib/alerts';
 import { readStudio } from './lib/studio';
 import LeadImport from './LeadImport';
+import { Icon } from './icons';
 
 const time = (t: number) => new Date(t).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 let lastMetaCheck = 0; let metaInfo: MetaInfo = null; // this device, this session (as the studio app)
@@ -123,7 +124,7 @@ export function FeedsCard({ state, staff }: { state: any; staff: any }) {
           </div>
         );
       })}
-      {canEdit && <div className="bk-acts"><button type="button" className={'btn' + (feeds.length ? '' : ' pri')} disabled={!connected} onClick={() => setAdding(true)}>+ Link a Google Sheet</button></div>}
+      {canEdit && <div className="bk-acts"><button type="button" className={'btn' + (feeds.length ? '' : ' pri')} disabled={!connected} onClick={() => setAdding(true)}><Icon name="plus" size={16}/>Link a Google Sheet</button></div>}
       {adding && <LeadImport state={state} staff={staff} close={() => setAdding(false)} done={() => {}} />}
     </section>
   );

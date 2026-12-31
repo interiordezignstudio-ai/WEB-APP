@@ -142,7 +142,7 @@ export default function Leads({ state, staff, go }: { state: any; staff: any; go
         <button className="phone-tools" type="button" aria-expanded={toolsOpen} onClick={()=>showTools(!toolsOpen)}><Icon name={toolsOpen?'close':'more'} size={20}/>{toolsOpen?'Close':'Lead tools'}</button>
         <div><h1 className="ttl">Leads</h1><p className="pmut">Manage enquiries, calls and upcoming visits.</p></div>
         {!perms.canEditLeads && <span className="ph-acts"><button type="button" className="btn" onClick={() => setWa('')}>WhatsApp messages</button><button type="button" className="btn" onClick={() => setCallLog(true)}>Call log</button></span>}
-        {perms.canEditLeads && <span className="ph-acts"><button type="button" className="btn" onClick={() => setWa('')}>WhatsApp messages</button><button type="button" className="btn" onClick={() => setCallLog(true)}>Call log</button><button type="button" className="btn" onClick={() => setImporting(true)}>Import leads</button><button type="button" className="btn pri" onClick={() => setAdding(true)}>+ New lead</button></span>}
+        {perms.canEditLeads && <span className="ph-acts"><button type="button" className="btn" onClick={() => setWa('')}>WhatsApp messages</button><button type="button" className="btn" onClick={() => setCallLog(true)}>Call log</button><button type="button" className="btn" onClick={() => setImporting(true)}>Import leads</button><button type="button" className="btn pri" onClick={() => setAdding(true)}><Icon name="plus" size={16}/>New lead</button></span>}
       </div>
 
       <StageStrip all={all} stage={stage} setStage={value=>{setStage(value);setView('all')}}/>
@@ -329,7 +329,7 @@ function LeadDetail({ state, l, perms, staff, team, name, close, startFlow, onCa
       <LeadFiles l={l} staff={staff} canEdit={perms.canEditLeads !== false} />
       {l.notes && <div className="ld-sec"><h3>Notes</h3><p className="pre pmut0">{l.notes}</p></div>}
       <div className="ld-sec">
-        <div className="ld-sec-h"><h3>Calls &amp; discussions <span className="mut">· {calls} call{calls === 1 ? '' : 's'}</span></h3>{perms.canEditLeads && <button type="button" className="btn sm pri" onClick={() => setDisc(true)}>+ Add call / discussion</button>}</div>
+        <div className="ld-sec-h"><h3>Calls &amp; discussions <span className="mut">· {calls} call{calls === 1 ? '' : 's'}</span></h3>{perms.canEditLeads && <button type="button" className="btn sm pri" onClick={() => setDisc(true)}><Icon name="plus" size={16}/>Add call / discussion</button>}</div>
         {hist.length ? hist.map((a: any, i: number) => (
           <div key={a.id}>
             {(i === 0 || dayKey(a.at) !== dayKey(hist[i - 1].at)) && <div className="hist-day">{dayTitle(a.at)}</div>}

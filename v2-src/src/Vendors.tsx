@@ -104,7 +104,7 @@ export default function Vendors({ state, staff }: { state: any; staff: any }) {
         <h2>Rate card <span className="mut sm">{ratesOf(state, open.id).length}</span></h2><span className="sp" />
         {edit && <button type="button" className="btn sm" onClick={() => setVform({ id: open.id, d: vDraft(open) })}><Icon name="more" size={16} /> Edit vendor</button>}
         {ratesOf(state, open.id).length > 0 && <button type="button" className="btn sm" onClick={() => downloadRates(state, ratesOf(state, open.id))}>Export</button>}
-        {edit && <button type="button" className="btn sm acc" onClick={() => setRform(rDraft(open.id))}>+ Add rate</button>}
+        {edit && <button type="button" className="btn sm acc" onClick={() => setRform(rDraft(open.id))}><Icon name="plus" size={16}/>Add rate</button>}
       </div>
       <RateCard state={state} v={open} edit={edit} onEdit={r => setRform(rDraft(open.id, r))} onDup={r => setRform({ ...rDraft(open.id, r), id: null, spec: r.spec ? r.spec + ' (copy)' : '(copy)' })} onAdd={kind => setRform({ ...rDraft(open.id), kind, split: kind === 'Material + Labour' })} />
       {forms}
@@ -131,7 +131,7 @@ export default function Vendors({ state, staff }: { state: any; staff: any }) {
         <span className="h-acts">
           {edit && <button type="button" className="btn" onClick={() => fileRef.current?.click()}>Import CSV</button>}
           {rates.length > 0 && <button type="button" className="btn" onClick={() => downloadRates(state, rates.filter(rateHit))}>Export</button>}
-          {edit && <button type="button" className="btn pri" onClick={() => setVform({ id: null, d: vDraft(null) })}>+ New vendor</button>}
+          {edit && <button type="button" className="btn pri" onClick={() => setVform({ id: null, d: vDraft(null) })}><Icon name="plus" size={16}/>New vendor</button>}
           <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={e => { onImport(e.target.files?.[0]); e.target.value = ''; }} />
         </span>
       </div>
@@ -193,7 +193,7 @@ export default function Vendors({ state, staff }: { state: any; staff: any }) {
 }
 
 function Empty({ edit, has, add }: { edit: boolean; has: boolean; add: () => void }) {
-  return <div className="vr-empty">{has ? <p className="mut">No vendors match these filters.</p> : <><p className="mut">No vendors yet.</p>{edit && <button type="button" className="btn pri" onClick={add}>+ New vendor</button>}</>}</div>;
+  return <div className="vr-empty">{has ? <p className="mut">No vendors match these filters.</p> : <><p className="mut">No vendors yet.</p>{edit && <button type="button" className="btn pri" onClick={add}><Icon name="plus" size={16}/>New vendor</button>}</>}</div>;
 }
 
 function RateMc({ state, r, vendor, edit, onEdit }: { state: any; r: any; vendor?: string; edit: boolean; onEdit: () => void }) {
@@ -206,7 +206,7 @@ function RateMc({ state, r, vendor, edit, onEdit }: { state: any; r: any; vendor
 
 function RateCard({ state, v, edit, onEdit, onDup, onAdd }: { state: any; v: any; edit: boolean; onEdit: (r: any) => void; onDup: (r: any) => void; onAdd: (kind: string) => void }) {
   const list = ratesOf(state, v.id);
-  if (!list.length) return <div className="vr-empty"><p className="mut">No rates for {v.name} yet.</p>{edit && <button type="button" className="btn acc" onClick={() => onAdd('Product')}>+ Add rate</button>}</div>;
+  if (!list.length) return <div className="vr-empty"><p className="mut">No rates for {v.name} yet.</p>{edit && <button type="button" className="btn acc" onClick={() => onAdd('Product')}><Icon name="plus" size={16}/>Add rate</button>}</div>;
   const kinds = [...RATE_KINDS, ...new Set(list.map(r => r.kind).filter(k => !RATE_KINDS.includes(k)))].filter(k => list.some(r => r.kind === k));
   return <>{kinds.map(k => { const g = list.filter(r => r.kind === k); return <div key={k}>
     <div className="vr-grp"><span className={'vr-tag ' + (k === 'Product' ? 't3' : k === 'Service' ? 't1' : 't2')}>{k}</span><span className="mut">{g.length}</span></div>
@@ -219,7 +219,7 @@ function RateCard({ state, v, edit, onEdit, onDup, onAdd }: { state: any; v: any
         {edit && <td className="acts"><button type="button" className="vr-ib" aria-label={'Edit ' + r.item} title="Edit" onClick={() => onEdit(r)}>✎</button> <button type="button" className="vr-ib" aria-label={'Duplicate ' + r.item} title="Duplicate" onClick={() => onDup(r)}>⧉</button></td>}
       </tr>)}
       {edit && <tr className="vr-add" onClick={() => onAdd(k)}><td colSpan={7}>+ Add rate</td></tr>}</tbody></table>
-    <div className="vr-cards only-m">{g.map(r => <RateMc key={r.id} state={state} r={r} edit={edit} onEdit={() => onEdit(r)} />)}{edit && <button type="button" className="btn vr-dash" onClick={() => onAdd(k)}>+ Add rate</button>}</div>
+    <div className="vr-cards only-m">{g.map(r => <RateMc key={r.id} state={state} r={r} edit={edit} onEdit={() => onEdit(r)} />)}{edit && <button type="button" className="btn vr-dash" onClick={() => onAdd(k)}><Icon name="plus" size={16}/>Add rate</button>}</div>
   </div>; })}</>;
 }
 

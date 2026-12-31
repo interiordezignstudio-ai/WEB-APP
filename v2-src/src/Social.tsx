@@ -5,6 +5,7 @@ import { compressImageFile } from './lib/selections';
 import { fmtDay } from './lib/site';
 import { toast } from './lib/save';
 import { type PostDraft, SP_DOT, SP_PLATFORMS, SP_STATUSES, SP_THEMES, SP_TYPES, deletePost, monthDays, movePost, newPost, posts, savePost, spDueNow, spShort, ymd } from './lib/social';
+import { Icon } from './icons';
 
 const thisMonth = () => ymd(new Date()).slice(0, 7);
 const sortTime = (a: any, b: any) => String(a.time || '99').localeCompare(String(b.time || '99'));
@@ -37,7 +38,7 @@ export default function Social({ state, staff }: { state: any; staff: any }) {
     <div className="wrap socx">
       <div className="ph">
         <div><h1 className="ttl">Social calendar</h1><p className="pmut">Plan posts and reels — drag a post onto another day to move it.</p></div>
-        <button type="button" className="btn pri" onClick={() => add({ date: sel })}>+ New post</button>
+        <button type="button" className="btn pri" onClick={() => add({ date: sel })}><Icon name="plus" size={16}/>New post</button>
       </div>
       <div className="sc-bar">
         <div className="sc-nav"><button type="button" className="btn sm" aria-label="Previous month" onClick={() => shift(-1)}>‹</button><button type="button" className="btn sm" onClick={() => shift(0)}>Today</button><button type="button" className="btn sm" aria-label="Next month" onClick={() => shift(1)}>›</button></div>
@@ -70,14 +71,14 @@ export default function Social({ state, staff }: { state: any; staff: any }) {
             })}
           </div>
           <section className="card sc-sel">
-            <h3>{new Date(sel + 'T00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}<button type="button" className="btn sm" onClick={() => add({ date: sel, status: 'Draft' })}>+ Post on this day</button></h3>
+            <h3>{new Date(sel + 'T00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}<button type="button" className="btn sm" onClick={() => add({ date: sel, status: 'Draft' })}><Icon name="plus" size={16}/>Post on this day</button></h3>
             {(byDay[sel] || []).length ? (byDay[sel] || []).map(x => row(x)) : <p className="mut">Nothing planned for this day.</p>}
           </section>
         </div>
         <div className="sc-side">
           {due.length > 0 && <section className="card"><h3 className="due">Due — not posted yet</h3>{due.slice(0, 6).map((x: any) => row(x))}</section>}
           <section className="card"><h3>Coming up</h3>{upcoming.length ? upcoming.map((x: any) => row(x)) : <p className="mut">Nothing scheduled ahead. Plan 2–3 posts a week to stay visible.</p>}</section>
-          <section className="card"><h3>Ideas · no date<button type="button" className="btn sm" onClick={() => add({ status: 'Idea' })}>+ Idea</button></h3>
+          <section className="card"><h3>Ideas · no date<button type="button" className="btn sm" onClick={() => add({ status: 'Idea' })}><Icon name="plus" size={16}/>Idea</button></h3>
             <p className="mut sm">Drag an idea onto a day to schedule it.</p>
             {ideas.length ? ideas.map((x: any) => row(x, true)) : <p className="mut">Jot down post ideas here — site photos to share, tips, festivals.</p>}
           </section>

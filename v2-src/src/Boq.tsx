@@ -187,7 +187,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
         </span>
         <span className="bq-rl">
           {money && <b className="bq-rt"><LiveValue value={formatINR(roomAmt(room))}/></b>}
-          <button type="button" className="btn sm" onClick={() => { setPick(r); setPickQ(''); }} title="Add from catalog">+ Add item</button>
+          <button type="button" className="btn sm" onClick={() => { setPick(r); setPickQ(''); }} title="Add from catalog"><Icon name="plus" size={16}/>Add item</button>
           {canEdit && <button type="button" className="btn sm" title="Make a copy of this room with all its items" onClick={() => duplicateRoom(id, r)}>Duplicate</button>}
           <button type="button" className="btn sm danger" aria-label={`Delete ${room.name}`} onClick={() => deleteRoom(state, id, r)}>✕</button>
         </span>
@@ -245,7 +245,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
             <td data-label="Unit"><select className="inp sm" aria-label="New item unit" value={f.unit} onChange={e => setInline(r, { unit: e.target.value })}>{BOQ_UNITS.map(u => <option key={u}>{u}</option>)}</select></td>
             {money && split && <><td data-label="Material (₹)"><input className="inp num" type="number" inputMode="decimal" aria-label="New item material rate" value={f.mat} onChange={e => setInline(r, { mat: e.target.value })} /></td><td data-label="Labour (₹)"><input className="inp num" type="number" inputMode="decimal" aria-label="New item labour rate" value={f.lab} onChange={e => setInline(r, { lab: e.target.value })} /></td></>}
             {money && <td data-label="Rate (₹)"><input className="inp num b" type="number" inputMode="decimal" aria-label="New item rate" value={f.rate} onChange={e => setInline(r, { rate: e.target.value })} /></td>}
-            <td className="bq-submit"><button type="button" className="btn sm pri" onClick={() => { if (addInline(id, r, f, split)) setInl(x => { const y = { ...x }; delete y[r]; return y; }); }}>+ Add</button></td>
+            <td className="bq-submit"><button type="button" className="btn sm pri" onClick={() => { if (addInline(id, r, f, split)) setInl(x => { const y = { ...x }; delete y[r]; return y; }); }}><Icon name="plus" size={16}/>Add</button></td>
             {money && <td />}
           </tr>
         </tbody>
@@ -350,7 +350,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
         <div className="bq-opts linked">{ogs.filter(o => o.id !== id && (!boq.ongoingType || ogs.findIndex(z => z.id === id) < ogs.indexOf(o))).map(o => <OgCard key={o.id} o={o} money={money} />)}</div>
         <div className="bq-tools">
           {money && <button type="button" className="btn sm" role="switch" aria-checked={defaultSplit} onClick={() => toggleRateMode(state)}>Show material and labour by default</button>}
-          <span className="tag">{sm.itemCount} Line Item{sm.itemCount === 1 ? '' : 's'}</span>
+          <span className="tag">{sm.itemCount} line item{sm.itemCount === 1 ? '' : 's'}</span>
           <button type="button" className={'btn sm' + (!boq.ratesSeparate ? ' on' : '')} role="switch" aria-checked={!boq.ratesSeparate} onClick={() => toggleRateSync(state, id)}>Sync rates across options</button>
           <button type="button" className="btn sm" title="Names, titles, scope, price % and default specs & terms for Options A, B & C" onClick={() => setTiers(true)}><Icon name="tune" size={15}/>Tier settings</button>
           <span className="grow" />
@@ -364,14 +364,14 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
             {canEdit && v.rooms.length>1 && <button type="button" className="btn sm room-fold-all" onClick={()=>{
             const close=!!document.querySelector('.bq-room .fold[aria-expanded="true"]');
             window.dispatchEvent(new CustomEvent('ids-fold-rooms',{detail:close}));
-          }}>Fold / unfold all</button>}<button type="button" className="btn sm pri" onClick={() => addRoom(id)}>+ Add Room</button><button type="button" className="btn sm" title="A heading above rooms, e.g. Ground Floor / First Floor" onClick={() => addSection(id)}>+ Section</button></div></div>
+          }}>Fold / unfold all</button>}<button type="button" className="btn sm" onClick={() => addRoom(id)}><Icon name="plus" size={16}/>Add room</button><button type="button" className="btn sm" title="A heading above rooms, e.g. Ground Floor / First Floor" onClick={() => addSection(id)}><Icon name="plus" size={16}/>Section</button></div></div>
           <details className="scope-panel"><summary>Edit option {k} label, scope and finishes</summary>
           <label className="fl"><small>Option {k} Tier Label</small><Field className="inp full b" placeholder="Option A: Essential Laminate" value={v.title || ''} onValue={x => setVerMeta(id, 'title', x)} /></label>
           <label className="fl"><small>Option {k} Scope of Work &amp; Finishes *</small><Area className="inp full" rows={2} placeholder="Describe finish tier (Laminate / PU / Veneer), hardware brand & inclusions..." value={v.scopeOfWork || ''} onValue={x => setVerMeta(id, 'scopeOfWork', x)} /></label>
           <div className="chips">{SCOPE_TAGS.map(([t, l]) => <button type="button" key={t} className="chip" onClick={() => addScopeTag(id, t)}>{l}</button>)}</div>
           </details>
         </section>
-        {!v.rooms.length ? <>{(v.groups || []).map(head)}<section className="card empty"><h3>No rooms or items in this estimate yet</h3><p>Add a room, then choose catalogue items or enter your own.</p><button type="button" className="btn pri sm" onClick={() => addRoom(id)}>+ Add First Room</button></section></>
+        {!v.rooms.length ? <>{(v.groups || []).map(head)}<section className="card empty"><h3>No rooms or items in this estimate yet</h3><p>Add a room, then choose catalogue items or enter your own.</p><button type="button" className="btn pri sm" onClick={() => addRoom(id)}><Icon name="plus" size={16}/>Add first room</button></section></>
           : grpLayout(v).map(x => ('head' in x ? head(x.head) : roomCard(x.room)))}
         <section className="card bq-tot" tabIndex={-1}>
           <div className="bq-fees">
@@ -415,7 +415,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
         <div className="bq-cat">{pickList.map((it: any) => { const sp = tierSpecs(it, k); return <div className="bq-ci" key={it.id}>
           <span className="bq-oh"><span className="tag">{it.category || ''}</span>{money && <b>{formatINR(tierRate(state, it, k))}/{it.unit}</b>}</span>
           <b>{it.name}</b>{sp && <small className="mut">{sp}</small>}
-          <span className="bq-oh"><small className="mut">{it.len && it.ht && it.unit === 'sq ft' ? `${it.defaultLen}×${it.defaultHt} ft` : `Qty: ${it.defaultQty} ${it.unit}`}</small><button type="button" className="btn sm pri" onClick={() => addCatalogItem(id, it.id, pick)}>+ Add</button></span>
+          <span className="bq-oh"><small className="mut">{it.len && it.ht && it.unit === 'sq ft' ? `${it.defaultLen}×${it.defaultHt} ft` : `Qty: ${it.defaultQty} ${it.unit}`}</small><button type="button" className="btn sm pri" onClick={() => addCatalogItem(id, it.id, pick)}><Icon name="plus" size={16}/>Add</button></span>
         </div>; })}{!pickList.length && <p className="mut">No catalog items match.</p>}</div>
       </Dialog>}
       {rev && <Dialog title="Save version" onClose={() => setRev(null)}>
@@ -435,7 +435,7 @@ function LinkCard({ tag, ok, title, v, money, go }: { tag: string; ok?: boolean;
     <button type="button" className="bq-opt bq-link" onClick={go} title="Open">
       <span className="bq-oh"><span className="tag">{tag}</span>{ok ? <span className="tag ok">✓ Approved</span> : <small>Open →</small>}</span>
       <b className="bq-ot">{title}</b>
-      <span className="bq-ov"><strong>{money ? formatINR(sm.grandTotal) : `${sm.itemCount} Items`}</strong><small>{(v.rooms || []).length} Rooms • {sm.itemCount} Items</small></span>
+      <span className="bq-ov"><strong>{money ? formatINR(sm.grandTotal) : `${sm.itemCount} items`}</strong><small>{(v.rooms || []).length} rooms · {sm.itemCount} items</small></span>
     </button>
   );
 }

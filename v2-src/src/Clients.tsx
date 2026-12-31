@@ -46,7 +46,7 @@ export default function Clients({ state, staff, go }: { state: any; staff: any; 
   const imported = (id: string) => { setFilter('All'); setQ(''); setSel(id); setOpenOnPhone(true); setTab('overview'); };
   if (!all.length) return (
     <div className="wrap"><h1 className="ttl">Clients</h1><p className="pmut">Everything for each client in one place.</p>
-      <div className="card empty"><p>No onboarded clients yet. Convert a won lead, or add a client here.</p><div className="h-acts"><ImportProject done={imported} />{perms.canEditClients && <button type="button" className="btn pri" onClick={() => setAdding(true)}>+ Add client</button>}</div></div>{addDlg}</div>
+      <div className="card empty"><p>No onboarded clients yet. Convert a won lead, or add a client here.</p><div className="h-acts"><ImportProject done={imported} />{perms.canEditClients && <button type="button" className="btn pri" onClick={() => setAdding(true)}><Icon name="plus" size={16}/>Add client</button>}</div></div>{addDlg}</div>
   );
 
   const pick = (id: string) => { setSel(id); setOpenOnPhone(true); setTab('overview'); };
@@ -54,7 +54,7 @@ export default function Clients({ state, staff, go }: { state: any; staff: any; 
     <div className="wrap clients">
       <div className="ph">
         <div><h1 className="ttl">Clients</h1><p className="pmut">Track project stages, tasks and site activity.</p></div>
-        <div className="h-acts"><ImportProject done={imported} />{perms.canEditClients && <button type="button" className="btn pri" onClick={() => setAdding(true)}>+ Add client</button>}</div>
+        <div className="h-acts"><ImportProject done={imported} />{perms.canEditClients && <button type="button" className="btn pri" onClick={() => setAdding(true)}><Icon name="plus" size={16}/>Add client</button>}</div>
       </div>
       <div className={'hub' + (openOnPhone ? ' open' : '')}>
         <aside className="card hub-list" aria-label="Clients">
@@ -135,8 +135,8 @@ function Workspace({ c, state, staff, perms, tab, setTab, back, go }: { c: any; 
           <button type="button" className="btn client-tools" aria-expanded={showTools} onClick={()=>setTools(!showTools)}><Icon name={showTools?'close':'more'} size={17}/>{showTools?'Close':'More'}</button>
           {c.phone && <a className="btn sm" href={'tel:' + String(c.phone).replace(/[^\d+]/g, '')}><Icon name="phone" size={15} />Call</a>}
           {c.phone && <button type="button" className="btn sm" onClick={() => setWa(true)}>WhatsApp</button>}
-          <button type="button" className="btn sm quick-task" onClick={() => setTab('tasks')}>+ Task</button>
-          <button type="button" className="btn sm" onClick={() => setTab('notes')}>+ Site note</button>
+          <button type="button" className="btn sm quick-task" onClick={() => setTab('tasks')}><Icon name="plus" size={16}/>Task</button>
+          <button type="button" className="btn sm" onClick={() => setTab('notes')}><Icon name="plus" size={16}/>Site note</button>
           {drive && <a className="btn sm" href={drive} target="_blank" rel="noopener">Drive folder <Icon name="out" size={14} /></a>}
           <MouButton c={c} state={state} staff={staff} perms={perms} goBackup={() => { if (go) { go('backup'); setTimeout(() => document.getElementById('esign-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 250); } }} />
           <button type="button" className="btn sm" onClick={() => setTab('estimate')}>Estimate</button>

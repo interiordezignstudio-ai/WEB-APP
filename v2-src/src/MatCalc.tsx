@@ -6,6 +6,7 @@ import { MC_CFG, MC_LUX, MC_TILES, MC_TYPES, addRoom, addUnit, delRoom, delUnit,
 import { Field } from './QuickBoq';
 import DocPreview from './DocPreview';
 import McFromEst from './McFromEst';
+import { Icon } from './icons';
 
 const TABS: [string, string][] = [['rooms', 'Rooms'], ['furniture', 'Furniture → ply, laminate, hardware'], ['paint', 'Paint'], ['ceiling', 'False ceiling'], ['floor', 'Flooring & tiles'], ['lights', 'Lights'], ['wall', 'Wallpaper'], ['cfg', 'Assumptions']];
 const ROOM_QUICK = ['Living', 'Kitchen', 'Master bedroom', 'Bedroom 2', 'Bathroom', 'Passage'];
@@ -41,7 +42,7 @@ export default function MatCalc({ state, staff }: { state: any; staff: any }) {
         <td><button type="button" className="btn sm" aria-label={`Remove ${r.name || 'room'}`} onClick={() => delRoom(r.id)}>✕</button></td>
       </tr>)}
     </tbody></table></div>
-    <div className="mc-acts"><button type="button" className="btn sm" onClick={() => addR('')}>+ Add room</button>{ROOM_QUICK.map(x => <button type="button" key={x} className="btn sm" onClick={() => addR(x)}>+ {x}</button>)}</div>
+    <div className="mc-acts"><button type="button" className="btn sm" onClick={() => addR('')}><Icon name="plus" size={16}/>Add room</button>{ROOM_QUICK.map(x => <button type="button" key={x} className="btn sm" onClick={() => addR(x)}>+ {x}</button>)}</div>
     <p className="mc-note">Sizes in feet. Height is the floor-to-ceiling height (10 ft if empty). Doors and windows are subtracted from wall paint.</p>
   </>;
   else if (tab === 'furniture') body = <>

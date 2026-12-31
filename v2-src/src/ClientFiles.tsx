@@ -48,7 +48,7 @@ export default function ClientFiles({ c, state, staff, perms }: { c: any; state:
         </section>
       </div>
 
-      <section className="card mt"><h3>Link bundles {!ed && !ro && <button type="button" className="btn sm pri" onClick={() => setEd({ id: null, name: '', message: '', linkIds: [] })}>+ New bundle</button>}</h3>
+      <section className="card mt"><h3>Link bundles {!ed && !ro && <button type="button" className="btn sm pri" onClick={() => setEd({ id: null, name: '', message: '', linkIds: [] })}><Icon name="plus" size={16}/>New bundle</button>}</h3>
         <p className="mut sm">Group many links together and send them in one WhatsApp message to the client or a vendor.</p>
         {ed && <form className="ls-ed" onSubmit={e => { e.preventDefault(); if (saveBundle(c.id, ed.id, ed)) setEd(null); }}>
           <label className="fl"><small>Bundle name *</small><input className="inp full" autoFocus value={ed.name} onChange={e => setEd({ ...ed, name: e.target.value })} placeholder="e.g. Kitchen final drawings, For carpenter" /></label>

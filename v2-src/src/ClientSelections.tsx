@@ -15,6 +15,7 @@ import {
   nameFromFile, newSelBulk, poSpec, saveSelBulk, saveSelCats, selCatRows, selCatUsed, selbBlankRow, selectionSpec, setSelShowRates, starterSelCats,
 } from './lib/selections';
 import { PayForm } from './ClientPayments';
+import { Icon } from './icons';
 
 
 export default function ClientSelections({ c, state, staff, perms }: { c: any; state: any; staff: any; perms: any }) {
@@ -57,7 +58,7 @@ function SelList({ c, state, staff, r, all, makePO }: { c: any; state: any; staf
         {all.length > 0 && <button type="button" className="btn sm" onClick={() => setDoc(selectionSpec(state, c, f, showRates))}>PDF{r.money ? (showRates ? ' (with rates)' : ' (no rates)') : ''}</button>}
         {r.editSel && <button type="button" className="btn sm" onClick={() => setCatsOpen(true)}>Categories</button>}
         {r.editSel && <button type="button" className="btn sm" onClick={() => setBulk(true)}>📷 Add many items</button>}
-        {r.editSel && <button type="button" className="btn sm pri" onClick={() => setForm({ id: null, d: newSelection(state, c.id) })}>+ Add selection</button>}
+        {r.editSel && <button type="button" className="btn sm pri" onClick={() => setForm({ id: null, d: newSelection(state, c.id) })}><Icon name="plus" size={16}/>Add selection</button>}
       </span>
     </h3>
       {all.length ? <div className="filters">
@@ -159,7 +160,7 @@ function POList({ c, state, staff, r, pos, open }: { c: any; state: any; staff: 
   const sum = (k: string) => shown.filter(p => p.status !== 'Cancelled').reduce((a, p) => a + (T.get(p.id) as any)[k], 0);
   const pill = (t: any) => t.payState === 'paid' ? <span className="tag ok">Paid</span> : t.payState === 'part' ? <span className="tag warn">Paid {formatINR(t.paid)}</span> : t.payState === 'cancelled' ? <span className="tag">Cancelled</span> : <span className="tag late">Not paid</span>;
   return (
-    <section className="card"><h3>Purchase orders {r.po && <button type="button" className="btn sm pri" onClick={() => open({ id: null, d: newPO(state, c, []) })}>+ New PO</button>}</h3>
+    <section className="card"><h3>Purchase orders {r.po && <button type="button" className="btn sm pri" onClick={() => open({ id: null, d: newPO(state, c, []) })}><Icon name="plus" size={16}/>New PO</button>}</h3>
       {pos.length ? <div className="kpis">
         <div className="card kpi k1"><small>PO value</small><b>{formatINR(sum('total'))}</b></div>
         <div className="card kpi k2"><small>Paid</small><b>{formatINR(sum('paid'))}</b></div>
@@ -229,7 +230,7 @@ function POForm({ c, state, staff, id, start, close }: { c: any; state: any; sta
           ))}
         </div>
         <div className="irow">
-          <button type="button" className="btn sm" onClick={() => setD((x: any) => ({ ...x, items: [...x.items, blankPoItem()] }))}>+ Add line</button>
+          <button type="button" className="btn sm" onClick={() => setD((x: any) => ({ ...x, items: [...x.items, blankPoItem()] }))}><Icon name="plus" size={16}/>Add line</button>
           {avail.length > 0 && <select className="inp" aria-label="Add from selections" value="" onChange={e => { const s = avail.find((x: any) => x.id === e.target.value); if (s) setD((x: any) => ({ ...x, items: [...x.items.filter((it: any) => String(it.name || '').trim() || it.selId), selToItem(s)] })); }}><option value="">+ Add from selections…</option>{avail.map((s: any) => <option key={s.id} value={s.id}>{s.category} · {s.name}</option>)}</select>}
         </div>
         <div className="sb-sides tot">
@@ -266,7 +267,7 @@ function SelCats({ state, close }: { state: any; close: () => void }) {
         ); }) : <p className="mut">No categories. Add one below.</p>}
       </div>
       <div className="h-acts trade-more">
-        <button type="button" className="btn sm" onClick={add}>+ Add category</button>
+        <button type="button" className="btn sm" onClick={add}><Icon name="plus" size={16}/>Add category</button>
         <button type="button" className="btn sm" onClick={() => { if (window.confirm('Restore the starter category list?\n\nYour own categories in the list are replaced. Items keep their category.')) setRows(starterSelCats()); }}>Restore starter list</button>
       </div>
       <div className="dlg-acts"><button type="button" className="btn" onClick={close}>Cancel</button><button type="button" className="btn pri" onClick={() => { if (saveSelCats(rows)) close(); }}>Save list</button></div>
@@ -307,7 +308,7 @@ function SelBulk({ c, state, staff, r, start, close }: { c: any; state: any; sta
       </div>
       <div className="h-acts selb-add">
         <label className={'btn pri' + (busy ? ' dis' : '')}>📷 Choose photos (pick many)<input type="file" accept="image/*" multiple hidden disabled={busy} onChange={e => { addFiles([...(e.target.files || [])]); e.target.value = ''; }} /></label>
-        <button type="button" className="btn" onClick={() => { const row = selbBlankRow(); setRows(x => [...x, row]); setTimeout(() => document.getElementById('selb-' + row.id)?.focus(), 30); }}>+ Item without photo</button>
+        <button type="button" className="btn" onClick={() => { const row = selbBlankRow(); setRows(x => [...x, row]); setTimeout(() => document.getElementById('selb-' + row.id)?.focus(), 30); }}><Icon name="plus" size={16}/>Item without photo</button>
         <span className="mut sm">Each photo becomes one item. Tap a photo to change it.</span>
       </div>
       <div className="selb-list">

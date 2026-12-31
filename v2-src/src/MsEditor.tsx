@@ -6,6 +6,7 @@ import { formatINR } from './lib/home';
 import { toast, uid } from './lib/save';
 import { clientFinance } from './lib/clients';
 import { type MsRow, fmtPct, msBase, msCheck, msEditorStart, msOrphans, msRowsTotal, saveMsSchedule, useDefaultSchedule } from './lib/payments';
+import { Icon } from './icons';
 
 export default function MsEditor({ c, state, close }: { c: any; state: any; close: () => void }) {
   const [start] = useState(() => msEditorStart(state, c));
@@ -42,7 +43,7 @@ export default function MsEditor({ c, state, close }: { c: any; state: any; clos
         ))}
       </div>
       <div className="mse-foot">
-        <button type="button" className="btn sm" onClick={() => { const left = Math.max(0, Math.round((100 - tot) * 100) / 100); setRows(x => [...x, { id: uid('ms'), name: '', pct: left || '', oldLabel: '' }]); }}>+ Add milestone</button>
+        <button type="button" className="btn sm" onClick={() => { const left = Math.max(0, Math.round((100 - tot) * 100) / 100); setRows(x => [...x, { id: uid('ms'), name: '', pct: left || '', oldLabel: '' }]); }}><Icon name="plus" size={16}/>Add milestone</button>
         <b className={'amt ' + (okTot ? 'in' : 'out')}>Total {fmtPct(tot)}%{okTot ? ' ✓' : ' — must be 100%'}</b>
       </div>
       <label className="chk-row"><input type="checkbox" checked={asDefault} onChange={e => setAsDefault(e.target.checked)} /> Also make this the default for new clients</label>

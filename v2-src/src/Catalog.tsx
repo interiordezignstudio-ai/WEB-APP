@@ -28,7 +28,7 @@ export default function Catalog({ state, staff }: { state: any; staff: any }) {
     <div className="wrap catx">
       <div className="ph">
         <div><h1 className="ttl">Item catalog</h1><p className="pmut">Showing {SEG_LABEL[seg].toLowerCase()} rates — material &amp; labour rates and Option A, B &amp; C specifications</p></div>
-        {edit && <div className="ph-acts"><button type="button" className="btn" title="Adds the Pune starter items you don't already have. Your own items and edits are kept." onClick={loadStarter}>Load Pune starter items</button><button type="button" className="btn pri" onClick={() => setForm(catDraft(null, seg))}>+ Add item</button></div>}
+        {edit && <div className="ph-acts"><button type="button" className="btn" title="Adds the Pune starter items you don't already have. Your own items and edits are kept." onClick={loadStarter}>Load Pune starter items</button><button type="button" className="btn pri" onClick={() => setForm(catDraft(null, seg))}><Icon name="plus" size={16}/>Add item</button></div>}
       </div>
       <section className="card cat-bar">
         <div className="cat-top">
@@ -59,7 +59,7 @@ export default function Catalog({ state, staff }: { state: any; staff: any }) {
             <span className="cat-a">{edit && <><button type="button" className="btn sm" aria-label={`Edit ${it.name}`} title="Edit item" onClick={() => setForm(catDraft(raw, seg))}>✎</button><button type="button" className="btn sm" aria-label={`Duplicate ${it.name}`} title="Duplicate item" onClick={() => dupCatItem(raw.id)}>⧉</button><button type="button" className="btn sm danger" aria-label={`Delete ${it.name}`} title="Delete item" onClick={() => deleteCatItem(raw.id, staff)}>✕</button></>}</span>
           </div>
         ); })}
-      </div> : <section className="card none"><b>{all.length ? 'No matching items found' : 'Your catalog is empty'}</b><p className="mut">{all.length ? 'Try clearing your search or choosing “All categories”.' : 'Add your standard furniture, modular kitchen, false ceiling & civil items once — they stay saved for every estimate.'}</p>{edit && !all.length && <button type="button" className="btn pri sm" onClick={() => setForm(catDraft(null, seg))}>+ Add first catalog item</button>}</section>}
+      </div> : <section className="card none"><b>{all.length ? 'No matching items found' : 'Your catalog is empty'}</b><p className="mut">{all.length ? 'Try clearing your search or choosing “All categories”.' : 'Add your standard furniture, modular kitchen, false ceiling & civil items once — they stay saved for every estimate.'}</p>{edit && !all.length && <button type="button" className="btn pri sm" onClick={() => setForm(catDraft(null, seg))}><Icon name="plus" size={16}/>Add first catalog item</button>}</section>}
       {form && <CatForm state={state} d0={form} cost={cost} close={() => setForm(null)} />}
     </div>
   );

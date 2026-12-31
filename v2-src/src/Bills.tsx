@@ -9,6 +9,7 @@ import { openClientHint } from './lib/clients';
 import { msList } from './lib/payments';
 import { toast } from './lib/save';
 import { BILL_STATUSES, type BillDraft, TAX_TYPES, billAmount, billRecords, billsOf, deleteBill, invGross, invGst, invoiceSpec, saveBill, setBillStatus, statusLabel } from './lib/bills';
+import { Icon } from './icons';
 
 const FILTERS = ['All', 'Draft', 'Sent', 'Paid'];
 
@@ -30,7 +31,7 @@ export default function Bills({ state, staff, go }: { state: any; staff: any; go
     <div className="wrap billx">
       <div className="ph">
         <div><h1 className="ttl">GST bills</h1><p className="pmut">Milestone tax invoices raised on each client's estimate.</p></div>
-        {edit && <button type="button" className="btn pri" onClick={() => setForm(true)}>+ New bill</button>}
+        {edit && <button type="button" className="btn pri" onClick={() => setForm(true)}><Icon name="plus" size={16}/>New bill</button>}
       </div>
       <div className="kpis">
         {tile('Billed', formatLakhs(sum(billed)), `${billed.length} bill${billed.length === 1 ? '' : 's'} sent`, '', 'All', 'k1')}

@@ -11,7 +11,7 @@ const EXEC_STAGES = ['2D/3D Design & Approval', 'Civil & False Ceiling', 'Modula
 export const STAGE_SHORT = ['Design', 'Civil & Ceiling', 'Carpentry', 'Finishes', 'Handover'];
 
 export const formatINR = (n: any) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
-export const formatLakhs = (n: any) => { const v = Number(n) || 0; return v >= 100000 ? '₹' + (v / 100000).toFixed(2).replace(/\.00$/, '') + ' L' : formatINR(v); };
+export const formatLakhs = (n: any) => { const v = Number(n) || 0; return v >= 100000 ? '₹' + (v / 100000).toFixed(2).replace(/\.?0+$/, '') + ' L' : formatINR(v); };
 const getDateOffset = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().split('T')[0]; };
 const parseDT = (s: any) => { if (!s) return null; const d = new Date(String(s).length === 10 ? `${s}T10:00` : String(s).replace(/([+-]\d\d)(\d\d)$/, '$1:$2')); return isNaN(+d) ? null : d; };
 const atTime = (daysAhead: number, h: number, m = 0) => { const d = new Date(); d.setDate(d.getDate() + daysAhead); d.setHours(h, m, 0, 0); return d; };
@@ -61,7 +61,7 @@ const itemCount = (ver: any) => (ver && ver.rooms || []).reduce((n: number, r: a
 export type Row = { key: string; title: string; sub: string; due: Due; tone: 'blue' | 'green' | 'clay' | 'rose'; phone?: string };
 export type Tile = { label: string; value: string; foot: string; to: string; tone?: 'late' };
 export type HomeModel = {
-  perms: Perms; firstName: string; greet: string; summary: string; tiles: Tile[]; attention: Row[];
+  perms: Perms; summary: string; tiles: Tile[]; attention: Row[];
   tasksTitle: string; tasks: { id: string; title: string; who: string; client: string; done: boolean; google: boolean; due: Due }[];
   followups: { id: string; name: string; sub: string; due: Due }[] | null;
   projects: { id: string; name: string; stage: string; pct: number; due: number | null }[] | null;
@@ -82,9 +82,6 @@ export function homeModel(state: any, staff: any): HomeModel {
   const tasks = sc.tasks;
   const invoices = state.invoices || [];
   const today = getDateOffset(0);
-  const hour = new Date().getHours();
-  const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const firstName = String(staff.name || '').split(/\s+/)[0];
   const staffName = (e: string) => ((state.staff || []).find((s: any) => s.email === e) || {}).name || e || '';
 
   const openLeads = leads.filter((l: any) => !CLOSED_LEAD_STAGES.includes(l.stage));
@@ -211,5 +208,5 @@ export function homeModel(state: any, staff: any): HomeModel {
     admin = { staff: staffRows, clients: clientRows, payments: payRows, payTotal: payRows.reduce((t, r) => t + r.due, 0), toBillTotal: fins.reduce((t: number, x: any) => t + x.f.toBill, 0) };
   }
 
-  return { kind, sales, admin, perms, firstName, greet, summary, tiles, attention, tasksTitle: staff.scope === 'All Records' ? 'Team tasks' : 'My tasks', tasks: sortedTasks, followups, projects };
+  return { kind, sales, admin, perms, summary, tiles, attention, tasksTitle: staff.scope === 'All Records' ? 'Team tasks' : 'My tasks', tasks: sortedTasks, followups, projects };
 }

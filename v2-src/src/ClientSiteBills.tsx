@@ -10,6 +10,7 @@ import { toast, uid } from './lib/save';
 import { siteBillDraft, type PayDraft, vendorById } from './lib/payments';
 import { saveSiteRates, SB_UNITS, billsOf, blankItem, deleteSiteBill, newBill, saveSiteBill, sbAutoQty, sbQty, sbTotals, siteBillSpec, siteBillWaText, siteRates } from './lib/sitebills';
 import { PayForm } from './ClientPayments';
+import { Icon } from './icons';
 
 const day = (d: string) => { const x = d ? new Date(d + 'T00:00:00') : null; return x && !isNaN(+x) ? x.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
 const first = (n: string) => String(n || '').trim().split(/\s+/)[0] || '';
@@ -28,7 +29,7 @@ export default function ClientSiteBills({ c, state, staff, perms }: { c: any; st
   return (
     <div className="pays">
       <section className="card"><h3>Site bills & measurement sheets
-        {edit && <span className="h-acts"><button type="button" className="btn sm" onClick={() => setRatesOpen(true)}>Rate list</button><button type="button" className="btn sm pri" onClick={() => setForm({ id: null, d: newBill(state, c.id) })}>+ New site bill</button></span>}
+        {edit && <span className="h-acts"><button type="button" className="btn sm" onClick={() => setRatesOpen(true)}>Rate list</button><button type="button" className="btn sm pri" onClick={() => setForm({ id: null, d: newBill(state, c.id) })}><Icon name="plus" size={16}/>New site bill</button></span>}
       </h3>
         <p className="mut sm sb-intro">Measure work on site once (e.g. tiling 450 sq ft). The same sheet gives a <b>client bill</b> at client rates and a <b>labour / vendor bill</b> at labour rates.</p>
         {bills.length > 0 && <div className="kpis">
@@ -50,7 +51,7 @@ export default function ClientSiteBills({ c, state, staff, perms }: { c: any; st
                 <div><small>Margin</small><b className={'amt ' + (t.margin >= 0 ? 'in' : 'out')}>{formatINR(t.margin)}</b></div>
               </div>
               <div className="sb-acts">
-                {edit && t.clientBal > 0 && <button type="button" className="btn sm" onClick={() => setPay(siteBillDraft(state, 'in', c, b, t.clientBal))}>+ Client paid</button>}
+                {edit && t.clientBal > 0 && <button type="button" className="btn sm" onClick={() => setPay(siteBillDraft(state, 'in', c, b, t.clientBal))}><Icon name="plus" size={16}/>Client paid</button>}
                 {edit && t.labourBal > 0 && b.vendorId && <button type="button" className="btn sm pri" onClick={() => setPay(siteBillDraft(state, 'out', c, b, t.labourBal))}>Pay {v ? first(v.name) : 'labour'} {formatINR(t.labourBal)}</button>}
                 {edit && <button type="button" className="btn sm" onClick={() => setForm({ id: b.id, d: { nvName: '', nvPhone: '', ...JSON.parse(JSON.stringify(b)) } })}>Edit</button>}
                 <button type="button" className="btn sm" onClick={() => setDoc(siteBillSpec(state, b, 'client'))}>Client bill PDF</button>
@@ -135,7 +136,7 @@ function BillForm({ state, staff, c, id, start, close }: { state: any; staff: an
             );
           })}
         </div>
-        <button type="button" className="btn sm" onClick={() => setD((x: any) => ({ ...x, items: [...x.items, blankItem()] }))}>+ Add line</button>
+        <button type="button" className="btn sm" onClick={() => setD((x: any) => ({ ...x, items: [...x.items, blankItem()] }))}><Icon name="plus" size={16}/>Add line</button>
         <label className="chk-row"><input type="checkbox" checked={Boolean(d.gst)} onChange={e => setD((x: any) => ({ ...x, gst: e.target.checked }))} /> Add 18% GST to the client bill</label>
         <div className="sb-sides tot">
           <div><small>Client bill</small><b>{formatINR(t.client)}</b>{t.gst ? <small>+ GST {formatINR(t.gst)} = <b>{formatINR(t.clientTotal)}</b></small> : null}</div>
@@ -169,7 +170,7 @@ function RateList({ state, close }: { state: any; close: () => void }) {
           </div>
         ))}
       </div>
-      <button type="button" className="btn sm" onClick={() => setRows(x => [...x, { id: uid('sr'), desc: '', unit: 'sq ft', clientRate: 0, labourRate: 0 }])}>+ Add work</button>
+      <button type="button" className="btn sm" onClick={() => setRows(x => [...x, { id: uid('sr'), desc: '', unit: 'sq ft', clientRate: 0, labourRate: 0 }])}><Icon name="plus" size={16}/>Add work</button>
       <div className="dlg-acts"><button type="button" className="btn" onClick={close}>Cancel</button><button type="button" className="btn pri" onClick={() => { saveSiteRates(rows); close(); }}>Save rate list</button></div>
     </Dialog>
   );

@@ -71,7 +71,7 @@ export async function sysNotify(title: string, body: string, tag: string, data: 
 export let openTarget: (d: any) => void = () => {};
 export function setOpenTarget(f: (d: any) => void) { openTarget = f; }
 
-const leadLine = (l: any, money: boolean) => [l.property, l.location, money && l.budget ? (Number(l.budget) >= 100000 ? '₹' + (Number(l.budget) / 100000).toFixed(2).replace(/\.00$/, '') + ' L' : '₹' + Math.round(Number(l.budget)).toLocaleString('en-IN')) : '', l.possession ? `Possession: ${l.possession}` : ''].filter(Boolean).join(' · ');
+const leadLine = (l: any, money: boolean) => [l.property, l.location, money && l.budget ? (Number(l.budget) >= 100000 ? '₹' + (Number(l.budget) / 100000).toFixed(2).replace(/\.?0+$/, '') + ' L' : '₹' + Math.round(Number(l.budget)).toLocaleString('en-IN')) : '', l.possession ? `Possession: ${l.possession}` : ''].filter(Boolean).join(' · ');
 
 /** New leads arrived (from a sheet, or from another device): pop-up, chime and notification, once per lead. */
 export function notifyNewLeads(state: any, me: any, leads: any[], origin: string) {
