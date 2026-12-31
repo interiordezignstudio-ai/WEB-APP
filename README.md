@@ -4,7 +4,7 @@ The studio's web app: leads, clients, Quick BOQ, item catalog, BOQ estimates, GS
 
 The app is in `v2/` (built from the source in `v2-src/`); the web address opens it through `index.html`. It is hosted free on GitHub Pages, and all studio data is saved in **your own Google Drive**. Nothing is stored on GitHub.
 
-The old version of the app is kept for a short while as a backup at `classic.html` (open the web address with `?classic=1`). It uses the same saved data.
+The old version of the app (`classic.html`) is retired. Each device now keeps the studio data in the browser's IndexedDB storage (`v2-src/src/lib/store.ts`), which the old version can't read, so `?classic=1` and `classic.html` open the app in `v2/` instead.
 
 ## 1. Turn on the website (one time)
 

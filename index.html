@@ -14,10 +14,9 @@
   <meta name="apple-mobile-web-app-title" content="Dezign Studio" />
   <script>
     // The studio app lives in v2/. Links keep what they ask for (?quick=pay, ?morning=1, ?est=…, #/tasks).
-    // ?classic=1 opens the old studio app (kept for a short while as a backup — same saved data).
+    // The old studio app (classic.html) is retired: it can't read the data now kept in IndexedDB, so ?classic=1 opens v2 too.
     (function () {
       var q = location.search || '', h = location.hash || '';
-      if (/[?&]classic=1(&|$)/.test(q)) { location.replace('classic.html' + q + h); return; }
       location.replace('v2/' + q + h);
     })();
   </script>

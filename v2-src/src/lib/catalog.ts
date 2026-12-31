@@ -4,6 +4,7 @@ import { saveStudio, toast, uid } from './save';
 import { engine } from './studio';
 import { trashArr } from './selections';
 import { STARTER_CATALOG } from './catalogStarter';
+import * as store from './store';
 
 export const CATALOG_CATEGORIES = ['Carpentry & Wardrobes', 'PU & Veneer Finishes', 'Modular Kitchen', 'False Ceiling & POP', 'Electrical & Lighting', 'Civil & Tiling', 'Painting & Wallpapers'];
 export const CAT_UNITS = ['sq ft', 'cu ft', 'rft', 'nos', 'trips', 'lump sum'];
@@ -35,7 +36,7 @@ export function tierSpecs(ci: any, k: string) {
 // when it starts, and writes both on every save. The new app does exactly the same.
 function readUniversal(): any[] | null {
   const E = engine(); if (!E) return null;
-  try { const raw = localStorage.getItem(E.UNIVERSAL_CATALOG_KEY); const a = raw ? JSON.parse(raw) : null; return Array.isArray(a) ? a : null; } catch { return null; }
+  try { const raw = store.getItem(E.UNIVERSAL_CATALOG_KEY); const a = raw ? JSON.parse(raw) : null; return Array.isArray(a) ? a : null; } catch { return null; }
 }
 export function catalog(s: any): any[] { const u = readUniversal(); if (u && u.length) return u; return Array.isArray(s.catalog) ? s.catalog : []; }
 /** Save a catalog change: same as saveStudio, then the catalog's own key is written too (as the studio app does). */
@@ -43,7 +44,7 @@ export function catChange(fn: (data: any) => void | false): boolean {
   const ok = saveStudio(data => { data.catalog = catalog(data); return fn(data); });
   if (!ok) return false;
   const E = engine();
-  try { const main = JSON.parse(localStorage.getItem(E.STORAGE_KEY) || '{}'); if (Array.isArray(main.catalog)) localStorage.setItem(E.UNIVERSAL_CATALOG_KEY, JSON.stringify(main.catalog)); } catch { /* the main data is saved; the studio app rewrites this key on its next save */ }
+  try { const main = JSON.parse(store.getItem(E.STORAGE_KEY) || '{}'); if (Array.isArray(main.catalog)) store.setItem(E.UNIVERSAL_CATALOG_KEY, JSON.stringify(main.catalog)); } catch { /* the main data is saved; the studio app rewrites this key on its next save */ }
   return true;
 }
 function nextCode(list: any[]) { const nums = list.map(c => Number(String(c.code || '').replace(/\D/g, '')) || 0); return `CAT-${Math.max(100, ...nums) + 1}`; }

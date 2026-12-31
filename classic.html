@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>/* Retired: this device's studio data has moved to IndexedDB, which this old app can't read. Open the studio app instead. */ try { if (localStorage.getItem('studio_data_in_indexeddb') === '1') location.replace('v2/' + location.search + location.hash); } catch (e) { /* ignore */ }</script>
   <script>/* opened with something to do (?est=, ?quick=, ?classic=1…): this tab stays in the studio app instead of opening the new design */ try { if (location.search) sessionStorage.setItem('ids_classic', '1'); } catch (e) { /* ignore */ }</script>
   <script>
     (function () {

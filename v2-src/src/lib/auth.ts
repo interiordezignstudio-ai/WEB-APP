@@ -5,6 +5,7 @@
 import { engine } from './studio';
 import { pwFp, readSession, securityOn } from './access';
 import { saveStudio } from './save';
+import * as store from './store';
 
 const SESSION_KEY = 'ids_session';
 export const cleanUser = (v: any) => String(v || '').trim().toLowerCase().replace(/^@/, '').replace(/[^a-z0-9._-]/g, '');
@@ -58,7 +59,7 @@ function writeSession(ss: any) {
 /** Sign in as this person (the studio app's unlockAs). */
 export function unlockAs(state: any, st: any, noPw = false) {
   const remember = rememberPref();
-  const fresh = (() => { try { return JSON.parse(localStorage.getItem(engine().STORAGE_KEY) || 'null'); } catch { return null; } })() || state;
+  const fresh = (() => { try { return JSON.parse(store.getItem(engine().STORAGE_KEY) || 'null'); } catch { return null; } })() || state;
   const cur = (fresh.staff || []).find((x: any) => x.email === st.email) || st;
   writeSession({ email: cur.email, user: staffUser(fresh, cur), fp: pwFp(cur), at: Date.now(), last: Date.now(), noPw: !!noPw, remember });
   try { if (remember) localStorage.setItem('ids_last_user', staffUser(fresh, cur) || cur.email); else localStorage.removeItem('ids_last_user'); } catch { /* ignore */ }

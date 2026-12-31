@@ -10,6 +10,7 @@ import { saveStudio, uid } from './save';
 import { getDateOffset, joinPlace, normPossession, normProperty, normalizeLead } from './leads';
 import { askSheetsAccess, cloudEnabled, googleToken, gApi, relayOn, setSheetsRead } from './cloud';
 import { markLeadsNotified } from './alerts';
+import * as store from './store';
 
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
 const META_SHEET_TAB = 'Leads';
@@ -336,7 +337,7 @@ export function applyFeedRows(state: any, me: any, feedId: string, header: strin
 }
 
 // ---------- checking the sheets in the background ----------
-const readSaved = () => { try { return JSON.parse(localStorage.getItem(engine().STORAGE_KEY) || 'null'); } catch { return null; } };
+const readSaved = () => { try { return JSON.parse(store.getItem(engine().STORAGE_KEY) || 'null'); } catch { return null; } };
 let busy = false;
 /**
  * Check the Meta sheet and every linked sheet once. Calls onNew with the leads that were added.

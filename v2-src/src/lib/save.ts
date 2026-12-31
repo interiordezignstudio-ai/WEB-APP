@@ -5,6 +5,7 @@
 // the catalog key (lib/catalog.ts), exactly as the studio app does on every save.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { engine } from './studio';
+import * as store from './store';
 
 export const SAVED_EVENT = 'ids-saved';
 
@@ -15,7 +16,7 @@ export function saveStudio(change: (data: any) => void | false): boolean {
   const E = engine(); if (!E) return false;
   if ((window as any).__idsRestoring) return false; // a backup is being restored; the app reopens in a moment
   let raw: string | null = null;
-  try { raw = localStorage.getItem(E.STORAGE_KEY); } catch { return false; }
+  try { raw = store.getItem(E.STORAGE_KEY); } catch { return false; }
   if (!raw) return false;
   let data: any;
   try { data = JSON.parse(raw); } catch { return false; }
@@ -28,7 +29,7 @@ export function saveStudio(change: (data: any) => void | false): boolean {
   E.recordsOf(data).forEach(([k, r]: [string, any]) => { if (before.get(k) !== snap(r)) { r._mt = now; edited = true; } });
   const json = JSON.stringify(data);
   if (json === raw) return true;
-  try { localStorage.setItem(E.STORAGE_KEY, json); } catch { return false; }
+  try { store.setItem(E.STORAGE_KEY, json); } catch { return false; }
   if (edited) { try { localStorage.setItem('ids_last_edit', String(now)); } catch { /* ignore */ } }
   window.dispatchEvent(new Event(SAVED_EVENT));
   return true;

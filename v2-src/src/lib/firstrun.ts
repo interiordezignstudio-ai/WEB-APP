@@ -4,6 +4,7 @@
 // first-time admin password work the same here. Dates are counted from today, as in the studio app.
 import { STARTER_CATALOG } from './catalogStarter';
 import { engine } from './studio';
+import * as store from './store';
 
 const TEMPLATE: any = {
  "activeTab": "boq",
@@ -533,14 +534,14 @@ export const firstRunState = () => fill(TEMPLATE, new Date().toISOString());
 export function seedNewDevice(): boolean {
   const E = engine(); if (!E) return false;
   try {
-    if (localStorage.getItem(E.STORAGE_KEY)) return false;
+    if (store.getItem(E.STORAGE_KEY)) return false;
     const s = firstRunState();
-    const uni = localStorage.getItem(E.UNIVERSAL_CATALOG_KEY);
+    const uni = store.getItem(E.UNIVERSAL_CATALOG_KEY);
     let saved: any = null; try { saved = uni ? JSON.parse(uni) : null; } catch { /* ignore */ }
     if (Array.isArray(saved) && saved.length) s.catalog = saved; // a catalog already on this device wins, as in the studio app
-    else localStorage.setItem(E.UNIVERSAL_CATALOG_KEY, JSON.stringify(s.catalog));
+    else store.setItem(E.UNIVERSAL_CATALOG_KEY, JSON.stringify(s.catalog));
     localStorage.setItem(E.STARTER_SEEDED_KEY, '1');
-    localStorage.setItem(E.STORAGE_KEY, JSON.stringify(s));
+    store.setItem(E.STORAGE_KEY, JSON.stringify(s));
     return true;
   } catch { return false; }
 }

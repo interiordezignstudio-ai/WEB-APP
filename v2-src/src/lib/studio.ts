@@ -2,6 +2,7 @@
 // Saving goes through ./save.ts.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from 'react';
+import * as store from './store';
 
 declare global { interface Window { IDSEngine?: any } }
 
@@ -9,7 +10,7 @@ export function engine() { return window.IDSEngine; }
 
 export function readStudio(): any | null {
   const E = engine(); if (!E) return null;
-  try { const raw = localStorage.getItem(E.STORAGE_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
+  try { const raw = store.getItem(E.STORAGE_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
 }
 
 /** The saved studio data, refreshed when the studio app saves in another tab or window. */

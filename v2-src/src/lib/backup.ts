@@ -5,6 +5,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { engine } from './studio';
 import { saveStudio, toast } from './save';
+import * as store from './store';
 
 export const BANK_FIELDS: [string, string][] = [['accName', 'Account name'], ['bankName', 'Bank'], ['accNo', 'A/C No.'], ['ifsc', 'IFSC'], ['branch', 'Branch'], ['upi', 'UPI ID']];
 export const DEFAULT_BANNER = './brand-banner.jpg';
@@ -69,7 +70,7 @@ export function setFooter(on: boolean) {
 
 // ---- banner ----
 function bannerKey() { const E = engine(); return E ? E.BANNER_KEY : 'interior_dezign_brand_banner_v1'; }
-function savedBanner() { try { return localStorage.getItem(bannerKey()) || ''; } catch { return ''; } }
+function savedBanner() { try { return store.getItem(bannerKey()) || ''; } catch { return ''; } }
 export function bannerView(state: any) {
   const sp = state.studioProfile || {};
   const custom = String(sp.bannerDataUrl || '') || savedBanner();
@@ -78,7 +79,7 @@ export function bannerView(state: any) {
 const bannerChanged = () => window.dispatchEvent(new Event('ids-saved'));
 
 function putBanner(url: string, hidden: boolean): boolean {
-  try { if (url) localStorage.setItem(bannerKey(), url); else localStorage.removeItem(bannerKey()); } catch { return false; }
+  try { if (url) store.setItem(bannerKey(), url); else store.removeItem(bannerKey()); } catch { return false; }
   saveStudio(d => { if (!d.studioProfile) d.studioProfile = {}; d.studioProfile.bannerDataUrl = ''; d.studioProfile.bannerHidden = hidden; });
   bannerChanged();
   return true;
@@ -107,7 +108,7 @@ export function lastBackup(): string { try { return localStorage.getItem(LAST_BA
 
 export function downloadFullBackup(label = 'full-backup'): boolean {
   const E = engine(); if (!E) return false;
-  const keys = E.backupKeys();
+  const keys = Object.assign(E.backupKeys(), store.storedKeys()); // the large keys are in IndexedDB, not localStorage
   if (!keys[E.STORAGE_KEY]) { toast('Nothing saved on this device yet'); return false; }
   const now = new Date();
   const file = { format: E.FULL_BACKUP_FORMAT, version: 1, app: 'Interior Dezign Studio OS', createdAt: now.toISOString(), summary: E.backupSummary(keys[E.STORAGE_KEY]), keys };
@@ -140,13 +141,14 @@ export async function restoreFullBackup(fileObj: File) {
   try {
     Object.keys(file.keys).forEach(k => {
       if (E.FULL_BACKUP_SKIP.has(k) || !(k.startsWith('interior_dezign') || k.startsWith('ids_'))) return;
-      if (typeof file.keys[k] === 'string') localStorage.setItem(k, file.keys[k]);
+      if (typeof file.keys[k] === 'string' && k !== store.MOVED_KEY) store.setItem(k, file.keys[k]);
     });
   } catch {
     (window as any).__idsRestoring = false;
     alert('Restoring stopped because this device ran out of storage space. Your previous data was downloaded as a file just now; nothing else was deleted.');
     return;
   }
+  await store.flush();
   toast('Backup restored, reopening the app…');
   setTimeout(() => location.reload(), 1500);
 }

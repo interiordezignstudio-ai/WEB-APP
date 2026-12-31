@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Making and handing over PDFs — same library (jsPDF 2.5.1, same CDNs), branding and delivery as the studio app.
 import { toast } from './save';
+import * as store from './store';
 
 const SOURCES = [
   'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
@@ -33,7 +34,7 @@ const BANNER_KEY = 'interior_dezign_brand_banner_v1';
 export async function brandBannerUrl(state: any) {
   const prof = state.studioProfile || {};
   let own = prof.bannerDataUrl || '';
-  if (!own) { try { own = localStorage.getItem(((window as any).IDSEngine || {}).BANNER_KEY || BANNER_KEY) || ''; } catch { own = ''; } }
+  if (!own) { try { own = store.getItem(((window as any).IDSEngine || {}).BANNER_KEY || BANNER_KEY) || ''; } catch { own = ''; } }
   if (own) return own;
   return prof.bannerHidden ? '' : (await import('./brandImages')).DEFAULT_BRAND_BANNER;
 }

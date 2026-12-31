@@ -8,6 +8,7 @@ import { useSyncExternalStore } from 'react';
 import { engine } from './studio';
 import { SAVED_EVENT, toast } from './save';
 import { dropDeleted } from './deleted';
+import * as store from './store';
 
 declare global { interface Window { google?: any } }
 
@@ -180,9 +181,9 @@ export function relayCodeParse(code: string) {
 }
 /** The admin removed this phone: take the studio data off it (as the studio app's relayUnlinked). */
 function relayUnlinked() {
-  try { localStorage.removeItem(E().STORAGE_KEY); localStorage.removeItem(E().CLOUD_CFG_KEY); localStorage.removeItem('ids_last_user'); sessionStorage.clear(); } catch { /* ignore */ }
+  try { store.removeItem(E().STORAGE_KEY); localStorage.removeItem(E().CLOUD_CFG_KEY); localStorage.removeItem('ids_last_user'); sessionStorage.clear(); } catch { /* ignore */ }
   window.alert('This phone has been unlinked by the studio admin. The studio data has been removed from it.');
-  location.reload();
+  void store.flush().then(() => location.reload());
 }
 /** A staff phone enters the code the admin made — it then syncs through the helper, with no Google sign-in. */
 export async function relayLinkWithCode(code: string) {
@@ -207,7 +208,7 @@ export async function askRelayCode() {
 }
 
 // ---- the data that is shared between devices: what the studio app holds in memory ----
-function localRaw() { const e = E(); try { return [localStorage.getItem(e.STORAGE_KEY), localStorage.getItem(e.BANNER_KEY) || '', localStorage.getItem(e.UNIVERSAL_CATALOG_KEY)]; } catch { return [null, '', null]; } }
+function localRaw() { const e = E(); try { return [store.getItem(e.STORAGE_KEY), store.getItem(e.BANNER_KEY) || '', store.getItem(e.UNIVERSAL_CATALOG_KEY)]; } catch { return [null, '', null]; } }
 function payloadFrom(raw: (string | null)[]) {
   const data = JSON.parse(raw[0] as string);
   if (data.studioProfile && !data.studioProfile.bannerDataUrl && raw[1]) data.studioProfile.bannerDataUrl = raw[1]; // banner kept in its own key
@@ -218,16 +219,16 @@ function payloadFrom(raw: (string | null)[]) {
 /** Save what came from Drive, keeping this device's screen settings — as the studio app's applyCloudData. */
 function applyMerged(merged: any, firstLoad: boolean) {
   const e = E();
-  const cur = JSON.parse(localStorage.getItem(e.STORAGE_KEY) || '{}');
+  const cur = JSON.parse(store.getItem(e.STORAGE_KEY) || '{}');
   const had = new Set((cur.leads || []).map((l: any) => l.id));
   const next = JSON.parse(JSON.stringify(merged));
   e.LOCAL_UI_KEYS.forEach((k: string) => { if (cur[k] !== undefined) next[k] = cur[k]; });
   if (next.studioProfile === undefined) next.studioProfile = {};
   const banner = next.studioProfile.bannerDataUrl || '';
   next.studioProfile = Object.assign({}, next.studioProfile, { bannerDataUrl: '' });
-  if (Array.isArray(next.catalog)) localStorage.setItem(e.UNIVERSAL_CATALOG_KEY, JSON.stringify(next.catalog));
-  localStorage.setItem(e.STORAGE_KEY, JSON.stringify(next));
-  try { if (banner) localStorage.setItem(e.BANNER_KEY, banner); else localStorage.removeItem(e.BANNER_KEY); } catch { /* banner too big: the rest is saved */ }
+  if (Array.isArray(next.catalog)) store.setItem(e.UNIVERSAL_CATALOG_KEY, JSON.stringify(next.catalog));
+  store.setItem(e.STORAGE_KEY, JSON.stringify(next));
+  try { if (banner) store.setItem(e.BANNER_KEY, banner); else store.removeItem(e.BANNER_KEY); } catch { /* banner too big: the rest is saved */ }
   window.dispatchEvent(new Event(SAVED_EVENT));
   // leads added on another device: lib/alerts.ts shows them, as the studio app's applyCloudData does
   const arrived = (next.leads || []).filter((l: any) => !had.has(l.id));
@@ -277,7 +278,7 @@ function shrinkOk(next: any, drive: any, interactive: boolean) {
 }
 
 export async function cloudSync(interactive = false): Promise<boolean> {
-  const e = E(); if (!e) return false;
+  const e = E(); if (!e || store.storeFailed()) return false;
   if (!clientId() && !relayOn()) return false;
   if (!interactive && !cloudEnabled()) return false;
   if (busy) { queued = true; return false; }
