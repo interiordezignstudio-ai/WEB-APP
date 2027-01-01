@@ -1870,6 +1870,7 @@ body {text-rendering:optimizeLegibility}
 .card {padding:20px;box-shadow:var(--elevation)}
 .card h3 {font-size:16px;letter-spacing:-.02em}
 .card h3 svg {color:var(--acc);flex-shrink:0}
+.card h3 .btn svg {color:inherit}
 .card h3 .btn {letter-spacing:0}
 .dlg {border-radius:18px}
 .btn, .inp, .btn.sm,.btn.icon {border-radius:8px}
