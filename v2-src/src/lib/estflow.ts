@@ -95,10 +95,10 @@ export function onboardEstimate(estId: string, f: ObForm, me: any): string | nul
   return cid;
 }
 
-// ---- Ongoing estimates: "Extra work" (on top of the approved estimate) and "Running estimate" ----
+// ---- Ongoing estimates: "Additional work" (on top of the approved estimate) and "Running estimate" ----
 // Each is its own estimate in the BOQ builder (one option, like the final estimate), marked ongoingType: 'extra' | 'running'
 // and linked by clientId. Once the client approves it, its total counts in the client's contract value (clientFinance).
-export const ONGOING_LABEL: Record<string, string> = { extra: 'Extra work', running: 'Running estimate' };
+export const ONGOING_LABEL: Record<string, string> = { extra: 'Additional work', running: 'Running estimate' };
 export const ongoingOf = (state: any, clientId: string) => Object.entries(state.boqs || {})
   .filter(([, b]: [string, any]) => b && b.ongoingType && b.clientId === clientId && b.versions && b.versions.A)
   .map(([id, b]: [string, any]) => ({ id, b }))
@@ -121,9 +121,9 @@ export function createOngoing(clientId: string, type: 'extra' | 'running') {
     delete base.specsText; delete base.termsText;
     const n = Object.values(data.boqs).filter((b: any) => b && b.ongoingType === type && b.clientId === c.id).length + 1;
     Object.assign(base, {
-      title: type === 'extra' ? `Extra work ${n} — additional items` : `Running estimate${n > 1 ? ' ' + n : ''}`,
+      title: type === 'extra' ? `Additional work ${n}` : `Running estimate${n > 1 ? ' ' + n : ''}`,
       scopeOfWork: type === 'extra' ? 'Additional work requested during the project, on top of the approved estimate' : `${c.scope || 'Interior'} — items added as the site progresses`,
-      rooms: [{ name: type === 'extra' ? 'Extra work' : 'Living Room', items: [] }],
+      rooms: [{ name: type === 'extra' ? 'Additional work' : 'Living Room', items: [] }],
     });
     const blank = () => ({ title: '—', scopeOfWork: '', includeGst: base.includeGst !== false, rooms: [{ name: 'Living Room', items: [] }] });
     const id = uid('og');
@@ -138,7 +138,7 @@ export function createOngoing(clientId: string, type: 'extra' | 'running') {
   });
   if (!made) return;
   goRoute('boq');
-  toast(type === 'extra' ? 'Extra work estimate created — add items as the site goes on' : 'Running estimate created — add rooms and items as the site goes on');
+  toast(type === 'extra' ? 'Additional work estimate created — add items as the site goes on' : 'Running estimate created — add rooms and items as the site goes on');
 }
 export function openOngoing(id: string) {
   const ok = saveStudio(d => { const b = (d.boqs || {})[id]; if (!b) return false; d.activeBoqClientId = id; b.activeVersion = 'A'; });

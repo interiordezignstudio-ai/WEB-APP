@@ -87,7 +87,7 @@ function FinalCard({ c, boqs, perms, canBoq }: { c: any; boqs: any; perms: any; 
   );
 }
 
-/** Ongoing estimates: Extra work (on top of the approved estimate) and Running estimate (items added as the site goes on). */
+/** Ongoing estimates: Additional work (on top of the approved estimate) and Running estimate (items added as the site goes on). */
 function OngoingCard({ c, state, perms, canBoq }: { c: any; state: any; perms: any; canBoq: boolean }) {
   const list = ongoingOf(state, c.id);
   const can = perms.canEditBoq && canBoq;
@@ -96,11 +96,11 @@ function OngoingCard({ c, state, perms, canBoq }: { c: any; state: any; perms: a
     <section className="card og-card" id="ongoing-card">
       <h3><span>Ongoing estimates <span className="pmut0">· keep adding items as the site goes on</span></span>
         {can && <span className="h-acts">
-          <button type="button" className="btn sm pri" onClick={() => createOngoing(c.id, 'extra')}><Icon name="plus" size={16}/>Extra work</button>
+          <button type="button" className="btn sm pri" onClick={() => createOngoing(c.id, 'extra')}><Icon name="plus" size={16}/>Additional work</button>
           <button type="button" className="btn sm" onClick={() => createOngoing(c.id, 'running')}><Icon name="plus" size={16}/>Running estimate</button>
         </span>}
       </h3>
-      <p className="pmut0"><b>Extra work</b> is added on top of the approved estimate. A <b>running estimate</b> is for a client without a fixed quote — it grows as you add items. Both open in the BOQ builder (rooms, catalog items, rates, PDF). Once the client approves one, its total is added to the contract value in Payments.</p>
+      <p className="pmut0"><b>Additional work</b> is added on top of the approved estimate. A <b>running estimate</b> is for a client without a fixed quote — it grows as you add items. Both open in the BOQ builder (rooms, catalog items, rates, PDF). Once the client approves one, its total is added to the contract value in Payments.</p>
       {list.length ? list.map(({ id, b }) => {
         const sum = versionSummary(b.versions.A); const st = b.finalStatus || 'Draft';
         return (

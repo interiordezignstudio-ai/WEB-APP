@@ -86,7 +86,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
       <section className="card empty"><h3>No estimates yet</h3><p>Start a 3-option estimate (A, B &amp; C).</p>{canEdit && <button type="button" className="btn pri" onClick={() => newEstimate(state)}><span className="plus-icon" aria-hidden="true">+</span>New estimate</button>} {convertButton}</section>{converter}</div>
   );
   const k = boq.activeVersion; const v = boq.versions[k]; const sm = summary(v);
-  // a client's running / extra-work estimates sit next to Options A, B & C (and the other way round), not as separate picks
+  // a client's running / additional-work estimates sit next to Options A, B & C (and the other way round), not as separate picks
   const cid: string = boq.ongoingType ? (boq.clientId || '') : ((state.clients || []).some((c: any) => c.id === id) ? id : '');
   const ogs = cid ? ongoingOf(state, cid) : [];
   // the client's estimate is shown as one card: the approved option, else the option last worked on
@@ -295,7 +295,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
         <div className="bq-acts bq-commands">
           {canEdit && <>
             <button type="button" className="btn sm" onClick={() => newEstimate(state)}><span className="plus-icon" aria-hidden="true">+</span>New estimate</button>
-            {cid && <button type="button" className="btn sm" title="Items the client asked for on top of the approved estimate" onClick={() => createOngoing(cid, 'extra')}><Icon name="plus" size={16}/>Extra work</button>}
+            {cid && <button type="button" className="btn sm" title="Items the client asked for on top of the approved estimate" onClick={() => createOngoing(cid, 'extra')}><Icon name="plus" size={16}/>Additional work</button>}
             <button type="button" className="btn sm" onClick={() => setRev({ label: `V${revs.length + 1}`, note: '' })}>Save version <span className="tag">{boq.currentRevision || `V${revs.length + 1}`}</span></button>
           </>}
           <button type="button" className={'btn sm' + (refPick ? ' on' : '')} aria-pressed={Boolean(refPick)} onClick={() => { if (refPick) { setRefPick(null); return; } const d0 = defaultRef(state, id, boq); if (d0) setRefPick(d0); }}>Side by side</button>
@@ -339,13 +339,13 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
           </div>}
           {visibleOptions.map(x => { const d = sums[x].grandTotal - sums.A.grandTotal; const app = boq.approvedVersion === x; return (
           <button type="button" key={x} data-tier={x} className={'bq-opt' + (k === x ? ' on' : '') + (app ? ' app' : '')} aria-pressed={k === x} onClick={() => k !== x && selectOption(id, x)}>
-            <span className="bq-oh">{!boq.isFinal && <i className="tier-mark">{x}</i>}<span className="tag">{boq.ongoingType === 'extra' ? 'EXTRA WORK • on top of the approved estimate' : boq.ongoingType === 'running' ? 'RUNNING ESTIMATE • add items as the site goes on' : boq.isFinal ? `FINAL ESTIMATE • from Option ${boq.fromOption || 'A'}` : tierCfg(state,x).name}</span>{app && <span className="tag ok">✓ Approved</span>}{k === x && <small>{canEdit?'Editing':'Viewing'}</small>}</span>
+            <span className="bq-oh">{!boq.isFinal && <i className="tier-mark">{x}</i>}<span className="tag">{boq.ongoingType === 'extra' ? 'ADDITIONAL WORK • on top of the approved estimate' : boq.ongoingType === 'running' ? 'RUNNING ESTIMATE • add items as the site goes on' : boq.isFinal ? `FINAL ESTIMATE • from Option ${boq.fromOption || 'A'}` : tierCfg(state,x).name}</span>{app && <span className="tag ok">✓ Approved</span>}{k === x && <small>{canEdit?'Editing':'Viewing'}</small>}</span>
             <b className="bq-ot" title={boq.versions[x].title}>{(boq.versions[x].title || '').replace(/^Option [ABC]:\s*/i,'')}{!boq.isFinal && money && !boq.ratesSeparate && x!=='A' && <span> · +{tierPct(state,x)}%</span>}</b>
             <span className="bq-ov"><strong><LiveValue value={displayed(x)}/></strong><small>{boq.versions[x].rooms.length} {boq.versions[x].rooms.length===1?'room':'rooms'} · {sums[x].itemCount} {sums[x].itemCount===1?'item':'items'} · {!money ? 'Quantities only' : x === 'A' ? 'Base tier' : d >= 0 ? `+${formatINR(d)} vs Opt A` : `${formatINR(d)} vs Opt A`}</small></span>
           </button>); })}
         </div>
         <Pocket>{visibleOptions.map(x=><button type="button" key={x} className={k===x?'on':''} aria-pressed={k===x} onClick={()=>k!==x && selectOption(id,x)}>
-          <span>{boq.isFinal ? (boq.ongoingType==='extra'?'Extra work':boq.ongoingType==='running'?'Running':'Final') : x+' · '+tierCfg(state,x).name}{boq.approvedVersion===x && <span className="approved" aria-label="Approved"> ✓</span>}</span>
+          <span>{boq.isFinal ? (boq.ongoingType==='extra'?'Additional work':boq.ongoingType==='running'?'Running':'Final') : x+' · '+tierCfg(state,x).name}{boq.approvedVersion===x && <span className="approved" aria-label="Approved"> ✓</span>}</span>
           <strong><LiveValue value={displayed(x)}/></strong>
         </button>)}{roomJump(true)}</Pocket>
         <div className="bq-opts linked">{ogs.filter(o => o.id !== id && (!boq.ongoingType || ogs.findIndex(z => z.id === id) < ogs.indexOf(o))).map(o => <OgCard key={o.id} o={o} money={money} />)}</div>
@@ -440,7 +440,7 @@ function LinkCard({ tag, ok, title, v, money, go }: { tag: string; ok?: boolean;
     </button>
   );
 }
-/** The client's running estimate / extra work, shown next to Options A, B & C. */
+/** The client's running estimate / additional work, shown next to Options A, B & C. */
 function OgCard({ o, money }: { o: { id: string; b: any }; money: boolean }) {
   const b = o.b; const st = b.finalStatus || 'Draft';
   return <LinkCard tag={`${b.ongoingType === 'running' ? '↻ ' : '＋ '}${(ONGOING_LABEL[b.ongoingType] || 'Estimate').toUpperCase()} • ${b.estimateNo || ''}${st === 'Approved' ? '' : ' • ' + st}`} ok={st === 'Approved'} title={b.versions.A.title} v={b.versions.A} money={money} go={() => selectEstimate(o.id)} />;

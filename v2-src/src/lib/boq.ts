@@ -24,7 +24,7 @@ export function estRecords(state: any, staff: any) {
   return [
     ...cl.map((c: any) => ({ id: c.id, label: `${c.name} (${c.scope})` })),
     ...cl.filter((c: any) => c.finalBoqId && boqs[c.finalBoqId]).map((c: any) => ({ id: c.finalBoqId, label: `FINAL — ${c.name}` })),
-    ...cl.flatMap((c: any) => Object.entries(boqs).filter(([, b]: [string, any]) => b && b.ongoingType && b.clientId === c.id).map(([id, b]: [string, any]) => ({ id, label: `${b.ongoingType === 'extra' ? 'EXTRA WORK' : 'RUNNING'} — ${c.name}` }))),
+    ...cl.flatMap((c: any) => Object.entries(boqs).filter(([, b]: [string, any]) => b && b.ongoingType && b.clientId === c.id).map(([id, b]: [string, any]) => ({ id, label: `${b.ongoingType === 'extra' ? 'ADDITIONAL WORK' : 'RUNNING'} — ${c.name}` }))),
     ...(state.customEstimates || []).map((e: any) => ({ id: e.id, label: `${e.estimateNo || 'EST'} — ${e.clientName || 'Draft Estimate'}` })),
   ];
 }

@@ -129,7 +129,7 @@ function refBlock(state: any, keys: string[]): SpecBlock[] {
 }
 const processBlock = (state: any, boq: any): SpecBlock[] => { if (boq.showProcess === false) return []; const st = processSteps(state); return st.length ? [{ type: 'svg', svg: processSvg(st) }] : []; };
 const clientOf = (state: any, id: string) => (state.clients || []).find((c: any) => c.id === id);
-export const boqDocTitle = (boq: any) => (boq && boq.ongoingType === 'extra' ? 'EXTRA WORK — ADDITIONAL ITEMS' : boq && boq.ongoingType === 'running' ? 'RUNNING ESTIMATE & BOQ' : boq && boq.isFinal ? 'FINAL ESTIMATE & BOQ' : 'INTERIOR ESTIMATE & BOQ');
+export const boqDocTitle = (boq: any) => (boq && boq.ongoingType === 'extra' ? 'ADDITIONAL WORK' : boq && boq.ongoingType === 'running' ? 'RUNNING ESTIMATE & BOQ' : boq && boq.isFinal ? 'FINAL ESTIMATE & BOQ' : 'INTERIOR ESTIMATE & BOQ');
 
 // PDF figures that add up: every printed amount is whole rupees, and each printed total is the sum of the printed
 // figures above it. The Grand Total is the app's own (unchanged); any rupee left over shows as a "Round off" line.

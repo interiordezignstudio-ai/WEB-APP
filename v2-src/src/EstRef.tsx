@@ -1,11 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // BOQ builder → "Side by side": another estimate shown read-only next to the one being edited,
-// e.g. what the client was given at first while adding to a running or extra-work estimate.
+// e.g. what the client was given at first while adding to a running or additional-work estimate.
 import { formatINR } from './lib/home';
 import { KEYS, estRecords, lineAmt, recordLabel, roomAmt, summary } from './lib/boq';
 
 export type RefPick = { id: string; k: string };
-/** What to show first: for extra work / running / final, the client's approved estimate; otherwise another option of this one. */
+/** What to show first: for additional work / running / final, the client's approved estimate; otherwise another option of this one. */
 export function defaultRef(state: any, id: string, boq: any): RefPick | null {
   const boqs = state.boqs || {};
   if (boq && boq.clientId && boq.isFinal) {
