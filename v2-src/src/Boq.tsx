@@ -26,7 +26,7 @@ import {
   roomShowsSplit, roomPrintsSplit, roomRateTotals, setRoomRateView, setMeta, setRoomGroup, setSegment, setVerFlag, setVerMeta, summary, syncFromActive, tierCfg, tierRate, tierSpecs, toggleLabour, toggleRateMode, toggleRateSync, type Inline,
 } from './lib/boq';
 import { tierPct } from './lib/catalog';
-import { ONGOING_LABEL, ongoingOf } from './lib/estflow';
+import { ONGOING_LABEL, createOngoing, ongoingOf } from './lib/estflow';
 
 export function Area({ value, onValue, ...rest }: { value: string; onValue: (v: string) => void } & Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'>) {
   const [v, setV] = useState<string | null>(null);
@@ -295,6 +295,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
         <div className="bq-acts bq-commands">
           {canEdit && <>
             <button type="button" className="btn sm" onClick={() => newEstimate(state)}><span className="plus-icon" aria-hidden="true">+</span>New estimate</button>
+            {cid && <button type="button" className="btn sm" title="Items the client asked for on top of the approved estimate" onClick={() => createOngoing(cid, 'extra')}><Icon name="plus" size={16}/>Extra work</button>}
             <button type="button" className="btn sm" onClick={() => setRev({ label: `V${revs.length + 1}`, note: '' })}>Save version <span className="tag">{boq.currentRevision || `V${revs.length + 1}`}</span></button>
           </>}
           <button type="button" className={'btn sm' + (refPick ? ' on' : '')} aria-pressed={Boolean(refPick)} onClick={() => { if (refPick) { setRefPick(null); return; } const d0 = defaultRef(state, id, boq); if (d0) setRefPick(d0); }}>Side by side</button>
