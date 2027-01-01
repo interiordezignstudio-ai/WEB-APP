@@ -339,3 +339,63 @@ export function saveTierSettings(state: any, d: Record<string, TierDraft>, apply
   });
   toast(applyId ? `Saved and applied to ${estNo}` : 'Option A, B & C defaults saved');
 }
+
+// ---- the whole project in one PDF: main estimate, then each additional-work estimate, then a summary ----
+/** The client's main estimate as the PDF shows it: the approved final estimate, else the approved (or open) option. */
+function projectMain(state: any, clientId: string): { boq: any; approved: boolean; label: string } | null {
+  const boqs = state.boqs || {}; const c = clientOf(state, clientId); if (!c) return null;
+  const fin = c.finalBoqId && boqs[c.finalBoqId] && boqs[c.finalBoqId].versions ? boqs[c.finalBoqId] : null;
+  if (fin && fin.finalStatus === 'Approved') return { boq: { ...fin, activeVersion: 'A' }, approved: true, label: 'Final estimate' };
+  const src = boqs[clientId]; if (!src || !src.versions) return null;
+  const k = src.approvedVersion && src.versions[src.approvedVersion] ? src.approvedVersion : (src.activeVersion || 'A');
+  return { boq: { ...src, activeVersion: k }, approved: Boolean(src.approvedVersion), label: `Main estimate · Option ${k}` };
+}
+/** The client's additional-work estimates, oldest first (the same list as estflow's ongoingOf, without importing it). */
+const projectExtras = (state: any, clientId: string) => Object.entries(state.boqs || {})
+  .filter(([, b]: [string, any]) => b && b.ongoingType === 'extra' && b.clientId === clientId && b.versions && b.versions.A)
+  .map(([id, b]: [string, any]) => ({ id, b }))
+  .sort((x, y) => String(x.b.made || '').localeCompare(String(y.b.made || '')));
+export const hasProjectPdf = (state: any, clientId: string) => Boolean(clientId && projectMain(state, clientId) && projectExtras(state, clientId).length);
+
+export function projectSpec(state: any, clientId: string, allowBreakdown = true): Spec {
+  const main = projectMain(state, clientId)!; const extras = projectExtras(state, clientId);
+  const client = clientOf(state, clientId); const mb = main.boq;
+  const name = mb.clientName || (client && client.name) || 'Valued Client';
+  const contact = mb.clientContact || (client && client.phone) || '';
+  const parts = [{ id: clientId, boq: mb, approved: main.approved, label: main.label },
+    ...extras.map(({ id, b }) => ({ id, boq: { ...b, activeVersion: 'A' }, approved: b.finalStatus === 'Approved', label: b.versions.A.title || 'Additional work' }))];
+  const blocks: SpecBlock[] = [];
+  const rows: [string, string, number][] = [];
+  parts.forEach((p, i) => {
+    const status = p.approved ? 'Approved' : 'Awaiting approval';
+    const title = `${i + 1}. ${p.label}`;
+    blocks.push({ type: 'heading', band: true, text: title, right: `${p.boq.estimateNo || ''}${p.boq.estimateDate ? ' · ' + p.boq.estimateDate : ''} · ${status}` });
+    // the rooms, items and totals of this part, exactly as its own PDF prints them
+    const own = estimateSpec(state, p.id, p.boq, allowBreakdown).blocks;
+    const end = own.findIndex(b => b.type === 'totals');
+    own.slice(0, end + 1).forEach(b => blocks.push(b.type === 'totals'
+      ? { type: 'totals', rows: b.rows.map(r => r[0] === 'Grand Total' ? [`Total · ${p.label}`, r[1], r[2]] as [string, string, any?] : r) }
+      : b));
+    const note = own[end + 1]; if (note && note.type === 'text' && /LABOUR ONLY/.test(note.text)) blocks.push(note);
+    rows.push([title.replace(/^\d+\. /, ''), status, Math.round(summary(p.boq.versions[p.boq.activeVersion]).grandTotal)]);
+  });
+  const approvedTotal = rows.filter(r => r[1] === 'Approved').reduce((s, r) => s + r[2], 0);
+  const allTotal = rows.reduce((s, r) => s + r[2], 0);
+  blocks.push({ type: 'heading', band: true, text: 'Project summary', right: 'All amounts include GST where charged' });
+  blocks.push({ type: 'table', cols: [{ label: '#', w: 8 }, { label: 'Part of the project', w: 100 }, { label: 'Status', w: 40 }, { label: 'Amount (₹)', w: 38, align: 'right' }],
+    rows: rows.map((r, i) => ({ cells: [String(i + 1), r[0], r[1], formatINR(r[2])] })) });
+  const tot: [string, string, any?][] = [['Approved total', formatINR(approvedTotal), allTotal === approvedTotal ? { bold: true, fill: '#F8E9DF', color: '#A44A22' } : undefined]];
+  if (allTotal !== approvedTotal) tot.push(['Total including work awaiting approval', formatINR(allTotal), { bold: true, fill: '#F8E9DF', color: '#A44A22' }]);
+  blocks.push({ type: 'totals', rows: tot });
+  const k = mb.activeVersion;
+  blocks.push({ type: 'bank', rows: bankRowsFor(state, 'estimate') }, ...processBlock(state, mb), ...appendixBlocks(state, mb, k));
+  const today = getDateOffset(0);
+  return {
+    title: 'COMPLETE PROJECT ESTIMATE', docTitle: `${mb.estimateNo} Complete project — ${name}`,
+    filename: `${mb.estimateNo || 'EST'}_Complete_Project_${name.replace(/\s+/g, '_')}`,
+    info: { leftLabel: 'Prepared For (Client)', leftName: name, leftSub: contact ? `Contact: ${contact}` : '', rightLabel: 'Project Estimate Details',
+      rightLines: [`Main estimate + ${extras.length} additional-work estimate${extras.length === 1 ? '' : 's'}`, `Estimate No: ${mb.estimateNo || ''}`, `Date: ${today}`],
+      rows: [['Project / Site Address', mb.siteAddress || (client && client.address) || 'Pune, Maharashtra'], ['Scope of Work', (mb.versions[k] && mb.versions[k].scopeOfWork) || 'Turnkey Interior Works']] },
+    blocks, footer: true,
+  };
+}

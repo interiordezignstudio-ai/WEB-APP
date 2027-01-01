@@ -18,7 +18,7 @@ import {ProposalButton,ShareProposal,ScopeLock} from './Proposal';
 import TierSettings from './TierSettings';
 import EstOnboard from './EstOnboard';
 import EstRef, { type RefPick, defaultRef } from './EstRef';
-import { comparisonSpec, estimateSpec } from './lib/estdoc';
+import { comparisonSpec, estimateSpec, hasProjectPdf, projectSpec } from './lib/estdoc';
 import {
   BOQ_UNITS, CATALOG_CATEGORIES, KEYS, SCOPE_TAGS, addCatalogItem, addInline, addRoom, setItemFactor, needsKidMigration, runKidMigration, addScopeTag, duplicateRoom, addSection, approve, blankInline, boqSeg, boqView, catInSeg, catSeg,
   clearAllRooms, combinedFeeLabel, deleteEstimate, deleteEstimateQuestion, deleteItem, deleteRoom, deleteSection, duplicateEstimate, feesCombinedOn, grpLayout, itemMatLab, lineAmt, moveItem, moveRoom,
@@ -41,7 +41,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
   const [pickQ, setPickQ] = useState(''); const [pickCat, setPickCat] = useState('ALL');
   const [rev, setRev] = useState<{ label: string; note: string } | null>(null);
   const [inl, setInl] = useState<Record<number, Inline>>({});
-  const [doc, setDoc] = useState<'' | 'one' | 'three'>('');
+  const [doc, setDoc] = useState<'' | 'one' | 'three' | 'project'>('');
   const [sharing,share]=useState(false);
   const [costs,showCosts]=useState(false);
   const [hist, setHist] = useState(false);
@@ -301,6 +301,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
           <button type="button" className={'btn sm' + (refPick ? ' on' : '')} aria-pressed={Boolean(refPick)} onClick={() => { if (refPick) { setRefPick(null); return; } const d0 = defaultRef(state, id, boq); if (d0) setRefPick(d0); }}>Side by side</button>
           {!boq.isFinal && <button type="button" className="btn sm" onClick={() => setDoc('three')}>3-option comparison</button>}
           <button type="button" className="btn sm pri" onClick={() => setDoc('one')}><Icon name="exportfile" size={16}/>PDF &amp; preview</button>
+          {hasProjectPdf(state, cid) && <button type="button" className="btn sm" title="Main estimate and every additional work in one PDF, with a combined total" onClick={() => setDoc('project')}>Complete project PDF</button>}
           {canEdit&&money&&<div className="qp-desktop"><ProposalButton open={()=>share(true)}/></div>}
           <MoreActions>
           <a className="btn sm wa" href={phone ? `https://wa.me/91${phone}?text=${waMsg}` : `https://wa.me/?text=${waMsg}`} target="_blank" rel="noopener">WhatsApp</a>
@@ -407,7 +408,7 @@ export default function Boq({ state, staff }: { state: any; staff: any }) {
       {sharing&&canEdit&&money&&<ShareProposal key={id} state={state} boq={boq} id={id} admin={!!perms.canManageTeam} close={()=>share(false)}/>}
       {tiers && <TierSettings state={state} boq={boq} boqId={canEdit ? id : undefined} close={() => setTiers(false)} />}
       {hist && <EstVersions id={id} boq={boq} canEdit={canEdit} onNew={() => { setHist(false); setRev({ label: `V${revs.length + 1}`, note: '' }); }} close={() => setHist(false)} />}
-      {doc && <DocPreview state={state} spec={doc === 'one' ? estimateSpec(state, id, boq, money) : comparisonSpec(state, id, boq, money)} close={() => setDoc('')} />}
+      {doc && <DocPreview state={state} spec={doc === 'one' ? estimateSpec(state, id, boq, money) : doc === 'project' ? projectSpec(state, cid, money) : comparisonSpec(state, id, boq, money)} close={() => setDoc('')} />}
 
       {money&&costs&&<RoomCosts state={state} boq={boq} options={visibleOptions} displayed={displayed} onClose={()=>showCosts(false)} onRoom={r=>{showCosts(false);requestAnimationFrame(()=>jump('[data-room="'+r+'"]'))}}/>}
       {pick !== null && <Dialog title={`Add from catalog → ${(v.rooms[pick] || {}).name || ''}`} onClose={() => setPick(null)} wide>
