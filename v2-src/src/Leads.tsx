@@ -9,7 +9,7 @@ import { scoped, staffPerms } from './lib/access';
 import { formatINR, formatLakhs, whenLabel, type Due } from './lib/home';
 import {
   CALL_TEXT, CLOSED, LEAD_STAGES, MEETING_KINDS, NEXT_PRESETS, NOT_INTERESTED_REASONS, POSSESSION_OPTIONS, PROPERTY_OPTIONS, SCOPE_OPTIONS, SOURCES, STYLE_OPTIONS,
-  EDITABLE_ACTIVITY, activityText, addLead, callerName, dayKey, dayTitle, isCallLike, isOutsideCaller, leadMatchesSource, leadOrigin, sourceOptions, atTime, calendarLink, changeLead, editLeadDetails, getDateOffset, lastCall, leadInfoRows, leadNext, leadToCall, localDT, missedInARow, normalizeLead,
+  EDITABLE_ACTIVITY, activityText, addLead, callerName, dayKey, dayTitle, isCallLike, isOutsideCaller, leadMatchesSource, leadOrigin, sourceOptions, atTime, calendarLink, changeLead, editLeadDetails, getDateOffset, lastCall, leadInfoRows, leadNext, leadCallBucket, localDT, missedInARow, normalizeLead,
   ordinal, parseDT, phoneDigits, quickTimes, saveFlow, saveLeadScope, suggestNoAnswerTime, type Flow,
 } from './lib/leads';
 import { saveStudio, toast } from './lib/save';
@@ -59,7 +59,7 @@ export default function Leads({ state, staff, go }: { state: any; staff: any; go
   const setMine = (v: boolean) => { mineMemo = v; keepFilters(); setMineRaw(v); };
   const [sort, setSortRaw] = useState<'new' | 'due'>(sortMemo);
   const setSort = (v: 'new' | 'due') => { sortMemo = v; keepFilters(); setSortRaw(v); };
-  const [view, setView] = useState<'todo' | 'called' | 'all'>(['todo', 'called', 'all'].includes(state.leadCallView) ? state.leadCallView : 'todo');
+  const [view, setView] = useState<'todo' | 'due' | 'called' | 'all'>(['todo', 'due', 'called', 'all'].includes(state.leadCallView) ? state.leadCallView : 'todo');
   const [open, setOpen] = useState<string | null>(null);
   const [flow, setFlow] = useState<{ id: string; start: string; meetingId?: string } | null>(null);
   const [adding, setAdding] = useState(() => takeNewLeadHint() && Boolean(perms.canEditLeads));
@@ -90,8 +90,8 @@ export default function Leads({ state, staff, go }: { state: any; staff: any; go
     const ow = !mine || String(l.ownerEmail || '').toLowerCase() === String(staff.email).toLowerCase();
     return text && st && ow && leadMatchesSource(state, l, source);
   });
-  const counts = { todo: 0, called: 0, all: filtered.length };
-  const bucket = new Map(filtered.map(l => { const b = leadToCall(l) ? 'todo' : 'called'; counts[b]++; return [l.id, b]; }));
+  const counts = { todo: 0, due: 0, called: 0, all: filtered.length };
+  const bucket = new Map(filtered.map(l => { const b = leadCallBucket(l); counts[b]++; return [l.id, b]; }));
   const shown = view === 'all' || searching ? filtered.slice() : filtered.filter(l => bucket.get(l.id) === view);
   const pos = new Map(all.map((l, i) => [l.id, i]));
   shown.sort((a, b) => {
@@ -163,10 +163,10 @@ export default function Leads({ state, staff, go }: { state: any; staff: any; go
 
       {hidden > 0 && <p className="note">Showing only leads assigned to you. {hidden} other studio lead{hidden === 1 ? ' is' : 's are'} hidden.</p>}
       <div className="chips views" role="tablist" aria-label="Which leads to show">
-        {([['todo', 'To call'], ['called', 'Called'], ['all', 'All leads']] as const).map(([k, t]) => (
+        {([['todo', 'To call'], ['due', 'Follow-ups due'], ['called', 'Called'], ['all', 'All leads']] as const).map(([k, t]) => (
           <button key={k} type="button" role="tab" aria-selected={view === k} className={'chip' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{t} <b>{counts[k]}</b></button>
         ))}
-        <span className="hint">{searching ? 'Searching all leads' : view === 'todo' ? 'Not called yet, and follow-ups due now. A lead leaves this list when you log a call.' : view === 'called' ? 'Called leads waiting for their next follow-up.' : ''}</span>
+        <span className="hint">{searching ? 'Searching all leads' : view === 'todo' ? 'New leads not called yet. A lead leaves this list when you log a call.' : view === 'due' ? 'Called before, and the next call is due now.' : view === 'called' ? 'Called leads waiting for their next follow-up.' : ''}</span>
         <span className="sp" />
         <span className="seg" role="group" aria-label="Layout"><button type="button" className={board ? '' : 'on'} aria-pressed={!board} onClick={() => showBoard(false)}><Icon name="list" size={16}/>List</button><button type="button" className={board ? 'on' : ''} aria-pressed={board} onClick={() => showBoard(true)}><Icon name="board" size={16}/>Board</button></span>
         {canBulk && <button type="button" className="btn sm" onClick={() => { setPicking(!picking); setPicked(new Set()); }}>{picking ? 'Done selecting' : 'Select & delete'}</button>}
@@ -200,7 +200,7 @@ export default function Leads({ state, staff, go }: { state: any; staff: any; go
           </section>
         ); })}
       </div> : <section className="card list" aria-label="Leads">
-        {shown.length>0 && <div className="lead-strip"><b>{board?'Board':view==='todo' && !searching?'Call queue':view==='called' && !searching?'Called leads':'Enquiries'}</b><span className="count">{shown.length}</span><small>Stage &amp; follow-up{perms.canSeeMoney?' · Budget':''}</small></div>}
+        {shown.length>0 && <div className="lead-strip"><b>{board?'Board':view==='todo' && !searching?'Call queue':view==='due' && !searching?'Follow-ups due':view==='called' && !searching?'Called leads':'Enquiries'}</b><span className="count">{shown.length}</span><small>Stage &amp; follow-up{perms.canSeeMoney?' · Budget':''}</small></div>}
         {shown.length ? shown.map(l => {
           const closed = CLOSED.includes(l.stage); const nx = leadNext(l);
           const org = leadOrigin(state, l);
@@ -223,7 +223,7 @@ export default function Leads({ state, staff, go }: { state: any; staff: any; go
               </span>}
             </div>
           );
-        }) : <p className="none">{view === 'todo' && !searching && counts.all ? 'All caught up — no leads waiting for a call right now. Tap Called or All leads to see the rest.' : 'No leads match.'}</p>}
+        }) : <p className="none">{view === 'todo' && !searching && counts.all ? 'All caught up — no new leads waiting for a first call. Tap Follow-ups due or Called to see the rest.' : view === 'due' && !searching && counts.all ? 'No follow-ups due right now.' : 'No leads match.'}</p>}
       </section>}
 
       {lead && !flow && <LeadDetail state={state} l={lead} perms={perms} staff={staff} team={team} name={name} close={() => setOpen(null)} startFlow={(s, mid) => setFlow({ id: lead.id, start: s, meetingId: mid })} onCall={() => call(lead)} onWa={() => setWa(lead.id)} onBoq={boqOk && (perms.canEditBoq || leadEstimateId(state, lead)) ? () => toBoq(lead) : undefined} onConvert={() => toClient(lead)} />}

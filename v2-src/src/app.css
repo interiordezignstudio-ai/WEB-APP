@@ -3340,7 +3340,7 @@ button:focus-visible,summary:focus-visible {outline:2px solid var(--acc);outline
   .os .leads>.card.filters .inp,.os .leads>.card.filters .btn{background:var(--surf);min-width:0}
   .leads .filters[data-expanded=true] select.inp{animation:phone-in 240ms var(--ease)}
   .os .leads .views{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0}
-  .os .leads .views .chip{display:flex;margin:0;align-items:center;justify-content:center;gap:5px;min-height:44px;background:var(--surf);border:1px solid var(--line);border-radius:12px;flex:1 1 29%;font-size:13px;letter-spacing:-.02em;padding:5px 3px;white-space:nowrap}
+  .os .leads .views .chip{display:flex;margin:0;align-items:center;justify-content:center;gap:5px;min-height:44px;background:var(--surf);border:1px solid var(--line);border-radius:12px;flex:1 1 40%;font-size:13px;letter-spacing:-.02em;padding:5px 3px;white-space:nowrap}
   .os .leads .views .chip.on{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 40%,var(--line));background:var(--soft)}
   .os .leads .views .chip b{font-weight:600;font-size:12px}
   .os .leads .views .seg button{min-height:44px}

@@ -63,12 +63,13 @@ export function leadNext(l: any) {
 export const isCallLike = (a: any) => a && (a.type === 'call' || (a.type === 'discussion' && a.channel === 'Call'));
 export const lastCall = (l: any) => (l.activities || []).find(isCallLike);
 export function missedInARow(l: any) { let n = 0; for (const a of (l.activities || [])) { if (a.type !== 'call') continue; if (a.outcome === 'no_answer') n++; else break; } return n; }
-export function leadToCall(l: any) {
-  if (CLOSED.includes(l.stage)) return false;
+/** Which Leads tab a lead sits in: never called, called with its next call due now, or called and waiting. */
+export function leadCallBucket(l: any): 'todo' | 'due' | 'called' {
+  if (CLOSED.includes(l.stage)) return 'called';
   const called = (l.activities || []).some((a: any) => isCallLike(a) || ['call', 'discussion', 'meeting', 'whatsapp', 'estimate'].includes(a.type)) || (l.meetings || []).some((m: any) => m.status === 'scheduled');
-  if (!called) return true;
+  if (!called) return 'todo';
   const n = leadNext(l); const d = n && n.at ? parseDT(n.at) : null;
-  return Boolean(d && d <= new Date());
+  return d && d <= new Date() ? 'due' : 'called';
 }
 export function suggestNoAnswerTime(l: any) {
   const n = missedInARow(l) + 1; const d = new Date();
